@@ -1,0 +1,115 @@
+//! One tab: a text or the bytes of a file that is none, and what is known of its file.
+
+use std::path::{Path, PathBuf};
+
+use editor::Editor;
+use files::{Encoding, LineEnding, Stamp};
+use gpui_kit::*;
+use preview::{HexView, Preview};
+use ui_kit::tr;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum View {
+    #[default]
+    Text,
+    Side,
+    Preview,
+}
+
+impl View {
+    pub fn next(self) -> Self {
+        match self {
+            Self::Text => Self::Side,
+            Self::Side => Self::Preview,
+            Self::Preview => Self::Text,
+        }
+    }
+
+    pub fn from_number(number: u8) -> Self {
+        match number {
+            1 => Self::Side,
+            2 => Self::Preview,
+            _ => Self::Text,
+        }
+    }
+}
+
+pub enum Body {
+    Text(Entity<Editor>),
+    Bytes(Entity<HexView>),
+}
+
+pub struct Document {
+    pub id: u64,
+    pub path: Option<PathBuf>,
+    pub body: Body,
+    pub encoding: Encoding,
+    pub line_ending: LineEnding,
+    /// What the file was when it was last read or written. `None`: it was not there.
+    pub stamp: Option<Stamp>,
+    pub view: View,
+    /// Made when it is first shown.
+    pub preview: Option<Entity<Preview>>,
+    /// The version of the text the preview has.
+    pub previewed: Option<u64>,
+    pub is_saving: bool,
+    pub subscriptions: Vec<Subscription>,
+}
+
+impl Document {
+    pub fn editor(&self) -> Option<&Entity<Editor>> {
+        match &self.body {
+            Body::Text(editor) => Some(editor),
+            Body::Bytes(_) => None,
+        }
+    }
+
+    pub fn is_modified(&self, cx: &App) -> bool {
+        self.editor().is_some_and(|editor| editor.read(cx).is_modified())
+    }
+
+    /// Without a name and without a text: nobody misses it.
+    pub fn is_blank(&self, cx: &App) -> bool {
+        self.path.is_none() && self.editor().is_some_and(|editor| editor.read(cx).text().len() == 0)
+    }
+
+    /// Closing it would lose something.
+    pub fn has_unsaved(&self, cx: &App) -> bool {
+        self.is_modified(cx) && !self.is_blank(cx)
+    }
+
+    pub fn is_at(&self, path: &Path) -> bool {
+        self.path.as_deref().is_some_and(|own| same_path(own, path))
+    }
+
+    pub fn title(&self, cx: &App) -> SharedString {
+        if let Some(name) = self.path.as_deref().and_then(Path::file_name) {
+            return name.to_string_lossy().into_owned().into();
+        }
+        let first = self.editor().map(|editor| {
+            let text = editor.read(cx).text();
+            text.chars().take(80).take_while(|c| *c != '\n').collect::<String>()
+        });
+        let first = first.unwrap_or_default();
+        let name = first.trim().trim_start_matches('#').trim_start();
+        if name.is_empty() {
+            tr("sans titre", "untitled").into()
+        } else {
+            name.chars().take(32).collect::<String>().into()
+        }
+    }
+}
+
+/// Windows does not tell capital letters from small ones.
+fn same_path(a: &Path, b: &Path) -> bool {
+    if cfg!(windows) {
+        a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase()
+    } else {
+        a == b
+    }
+}
+
+/// The first line, for the language of a file.
+pub fn first_line(text: &buffer::Rope) -> String {
+    text.chars().take(200).take_while(|c| *c != '\n').collect()
+}

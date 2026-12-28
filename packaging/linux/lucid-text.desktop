@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=LUCID TEXT
+GenericName=Text Editor
+GenericName[fr]=Éditeur de texte
+Comment=A very fast text editor, with a Markdown preview
+Comment[fr]=Éditeur de texte très rapide, avec un aperçu Markdown
+Exec=lucid-text %F
+Icon=lucid-text
+Terminal=false
+Categories=Utility;TextEditor;
+Keywords=text;editor;markdown;notes;
+Keywords[fr]=texte;éditeur;markdown;notes;
+MimeType=text/plain;text/markdown;
+StartupNotify=true
+StartupWMClass=lucid-text

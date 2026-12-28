@@ -1,0 +1,186 @@
+//! LUCID TEXT: starts the program, opens its window, and connects the views.
+
+mod arguments;
+mod command;
+mod demo;
+mod dialog;
+mod document;
+mod menu;
+mod saving;
+mod session;
+mod status;
+#[cfg(test)]
+mod tests;
+mod updates;
+mod workspace;
+
+use std::{path::PathBuf, sync::Arc, time::Instant};
+
+use files::{Preferences, Store};
+use gpui_kit::*;
+use win::single_instance::{self, Receiver, Start};
+
+pub use arguments::{Arguments, Demo};
+use workspace::Workspace;
+
+pub const NAME: &str = "LUCID TEXT";
+/// Of the messages between two starts.
+const PROGRAM: &str = "LucidText";
+
+pub fn version() -> &'static str {
+    env!("LUCID_TEXT_VERSION")
+}
+
+pub fn logo() -> Arc<Image> {
+    static LOGO: std::sync::LazyLock<Arc<Image>> = std::sync::LazyLock::new(|| {
+        let bytes = include_bytes!("../assets/icon/lucid-text-256.png");
+        Arc::new(Image::from_bytes(ImageFormat::Png, bytes.to_vec()))
+    });
+    LOGO.clone()
+}
+
+/// What later starts of the program ask for.
+struct Starts {
+    _receiver: Receiver,
+    files: std::sync::mpsc::Receiver<Vec<PathBuf>>,
+}
+
+pub fn start(line: Vec<PathBuf>) {
+    let started = Instant::now();
+    let folder = std::env::current_dir().unwrap_or_default();
+    let arguments = Arguments::read(&line, &folder);
+    if arguments.version {
+        println!("{NAME} {}", version());
+        return;
+    }
+    if arguments.uninstall {
+        if let Err(error) = win::install::Installation::for_user().and_then(|it| it.uninstall()) {
+            log::error!("not uninstalled: {error}");
+        }
+        return;
+    }
+    files::set_replace(win::files::replace_file);
+    let is_alone = arguments.demo.is_some() || arguments.measure;
+    let mut starts = None;
+    if !is_alone {
+        let files: Vec<String> = arguments
+            .files
+            .iter()
+            .map(|path| path.to_string_lossy().into_owned())
+            .collect();
+        let (sender, received) = std::sync::mpsc::channel();
+        let tell = move |line: Vec<String>| _ = sender.send(line.into_iter().map(PathBuf::from).collect());
+        match single_instance::start(PROGRAM, &files, tell) {
+            Start::Sent => return,
+            Start::Alone(receiver) => {
+                starts = receiver.map(|receiver| Starts {
+                    _receiver: receiver,
+                    files: received,
+                });
+            }
+        }
+    }
+    // Made-up texts must stay free of the user's own.
+    let store = if is_alone { None } else { Store::for_user().ok() };
+    // The grammars are ready when the first file needs them.
+    std::thread::spawn(syntax::prepare);
+    run(arguments, store, starts, started);
+}
+
+fn run(arguments: Arguments, store: Option<Store>, starts: Option<Starts>, started: Instant) {
+    let preferences = store.as_ref().map(Store::preferences).unwrap_or_default();
+    let application = gpui_kit::application().with_quit_mode(QuitMode::LastWindowClosed);
+    application.run(move |cx| {
+        start_widgets(cx);
+        command::bind_keys(cx);
+        editor::init(cx);
+        open(arguments, preferences, store, starts, started, cx);
+    });
+}
+
+/// The search bar uses the fields of GPUI Component, in its dark theme.
+fn start_widgets(cx: &mut App) {
+    use component::{Theme, ThemeMode, ThemeRegistry};
+    // It looks for a font that no computer has when its theme names none: a quarter of a second at each start. Any
+    // other spelling than its own default counts as a name, and systems do not tell capital letters from small ones.
+    let mut theme = Theme::default();
+    theme.font_family = ui_kit::fonts::TEXT.into();
+    theme.mono_font_family = ui_kit::fonts::MONO.to_lowercase().into();
+    cx.set_global(theme);
+    gpui_kit::init(cx);
+    let dark = ThemeRegistry::global(cx).default_dark_theme().clone();
+    Theme::global_mut(cx).dark_theme = dark;
+    Theme::change(ThemeMode::Dark, None, cx);
+}
+
+fn open(
+    arguments: Arguments,
+    preferences: Preferences,
+    store: Option<Store>,
+    starts: Option<Starts>,
+    started: Instant,
+    cx: &mut App,
+) {
+    let options = WindowOptions {
+        window_bounds: Some(bounds(&preferences, cx)),
+        titlebar: Some(TitlebarOptions {
+            title: Some(NAME.into()),
+            ..Default::default()
+        }),
+        window_min_size: Some(size(px(420.), px(260.))),
+        app_id: Some("lucid-text".into()),
+        ..Default::default()
+    };
+    let measures = arguments.measure;
+    let opened = gpui_kit::open_window(options, cx, move |window, cx| {
+        cx.new(|cx| Workspace::new(arguments, preferences, store, starts, window, cx))
+    });
+    cx.spawn(async move |cx| {
+        let (window, _) = match opened.await {
+            Ok(opened) => opened,
+            Err(error) => {
+                log::error!("the window does not open: {error:#}");
+                cx.update(|cx| cx.quit());
+                return;
+            }
+        };
+        let hwnd = window.update(cx, |_, window, _| win::window::hwnd(window));
+        // Windows calls GPUI back in these: no update may be running.
+        if let Ok(hwnd) = hwnd {
+            win::window::set_app_icon(hwnd);
+            win::window::set_dark_title(hwnd, true);
+        }
+        if measures {
+            _ = window.update(cx, |_, window, _| {
+                window.on_next_frame(move |_, cx| {
+                    println!("{:.0} ms", started.elapsed().as_secs_f64() * 1000.);
+                    cx.quit();
+                });
+            });
+        }
+    })
+    .detach();
+}
+
+/// Where the window was, unless that monitor is gone.
+fn bounds(preferences: &Preferences, cx: &App) -> WindowBounds {
+    let saved = preferences.window.map(|[x, y, width, height]| {
+        let length = |value: i32| px(value as f32);
+        Bounds::new(point(length(x), length(y)), size(length(width), length(height)))
+    });
+    let seen = saved.filter(|saved| {
+        let displays = cx.displays();
+        let title = Bounds::new(saved.origin, size(saved.size.width, px(40.)));
+        saved.size.width >= px(300.)
+            && saved.size.height >= px(200.)
+            && displays.iter().any(|display| {
+                let common = display.bounds().intersect(&title);
+                common.size.width >= px(100.) && common.size.height >= px(20.)
+            })
+    });
+    match seen {
+        Some(bounds) if preferences.maximized => WindowBounds::Maximized(bounds),
+        Some(bounds) => WindowBounds::Windowed(bounds),
+        None => WindowBounds::centered(None, size(px(1080.), px(700.)), cx),
+    }
+}

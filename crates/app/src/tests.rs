@@ -1,0 +1,228 @@
+//! The window as a user has it, without a screen: keys, files and dialogs. Everything is in a temporary folder.
+
+use std::{fs, path::PathBuf};
+
+use files::{Preferences, Store};
+use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
+use tempfile::TempDir;
+
+use crate::{Arguments, command, document::View, workspace::Workspace};
+
+struct Bench<'a> {
+    folder: TempDir,
+    workspace: Entity<Workspace>,
+    cx: &'a mut VisualTestContext,
+}
+
+fn start<'a>(folder: TempDir, files: &[&str], cx: &'a mut TestAppContext) -> Bench<'a> {
+    let store = Store::at(folder.path().join("store"));
+    let arguments = Arguments {
+        // No network.
+        measure: true,
+        files: files.iter().map(|name| folder.path().join(name)).collect(),
+        ..Default::default()
+    };
+    cx.update(|cx| {
+        if !cx.has_global::<Ready>() {
+            cx.set_global(Ready);
+            gpui_kit::init(cx);
+            command::bind_keys(cx);
+            editor::init(cx);
+        }
+    });
+    let mut workspace = None;
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        let view = cx.new(|cx| Workspace::new(arguments, store.preferences(), Some(store), None, window, cx));
+        workspace = Some(view.clone());
+        gpui_kit::base::Root::new(view, window, cx)
+    });
+    let mut bench = Bench {
+        folder,
+        workspace: workspace.unwrap(),
+        cx,
+    };
+    bench.settle();
+    bench
+}
+
+struct Ready;
+impl gpui_kit::Global for Ready {}
+
+impl Bench<'_> {
+    /// Long enough for the session to be written.
+    fn settle(&mut self) {
+        self.cx.run_until_parked();
+        self.cx.executor().advance_clock(std::time::Duration::from_secs(3));
+        self.cx.run_until_parked();
+    }
+
+    fn keys(&mut self, keys: &str) {
+        self.cx.simulate_keystrokes(keys);
+        self.cx.run_until_parked();
+    }
+
+    fn write(&mut self, text: &str) {
+        self.cx.simulate_input(text);
+        self.cx.run_until_parked();
+    }
+
+    fn path(&self, name: &str) -> PathBuf {
+        self.folder.path().join(name)
+    }
+
+    fn texts(&mut self) -> Vec<String> {
+        self.workspace.read_with(self.cx, |workspace, cx| {
+            let editors = workspace.documents.iter().filter_map(|document| document.editor());
+            editors.map(|editor| editor.read(cx).text().to_string()).collect()
+        })
+    }
+
+    fn asks(&mut self) -> bool {
+        self.workspace
+            .read_with(self.cx, |workspace, _| workspace.dialog.is_some())
+    }
+
+    fn is_modified(&mut self) -> bool {
+        self.workspace
+            .read_with(self.cx, |workspace, cx| workspace.active().unwrap().is_modified(cx))
+    }
+
+    fn closes(&mut self) -> bool {
+        let workspace = self.workspace.clone();
+        self.cx
+            .update(|window, cx| workspace.update(cx, |workspace, cx| workspace.may_close(window, cx)))
+    }
+
+    fn forget(&mut self, on: bool) {
+        self.workspace
+            .update(self.cx, |workspace, cx| workspace.set_forget(on, cx));
+        self.settle();
+    }
+}
+
+#[gpui_kit::test]
+fn ctrl_s_writes_at_once_and_asks_nothing(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    fs::write(folder.path().join("a.txt"), "one\r\ntwo\r\n").unwrap();
+    let mut bench = start(folder, &["a.txt"], cx);
+    assert_eq!(bench.texts(), ["one\ntwo\n"]);
+    bench.write("X");
+    assert!(bench.is_modified());
+    bench.keys("ctrl-s");
+    assert!(!bench.asks() && !bench.is_modified());
+    assert_eq!(fs::read(bench.path("a.txt")).unwrap(), b"Xone\r\ntwo\r\n");
+}
+
+#[gpui_kit::test]
+fn a_file_changed_elsewhere_is_never_overwritten_without_a_question(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    fs::write(folder.path().join("a.txt"), "mine").unwrap();
+    let mut bench = start(folder, &["a.txt"], cx);
+    bench.write("X");
+    fs::write(bench.path("a.txt"), "theirs, longer").unwrap();
+    bench.keys("ctrl-s");
+    assert!(bench.asks());
+    assert_eq!(fs::read(bench.path("a.txt")).unwrap(), b"theirs, longer");
+    // Escape changes nothing.
+    bench.keys("escape");
+    assert!(!bench.asks() && bench.is_modified());
+    assert_eq!(fs::read(bench.path("a.txt")).unwrap(), b"theirs, longer");
+    // "Keep mine" is the second choice.
+    bench.keys("ctrl-s");
+    bench.keys("right enter");
+    assert_eq!(fs::read(bench.path("a.txt")).unwrap(), b"Xmine");
+    assert!(!bench.is_modified());
+}
+
+#[gpui_kit::test]
+fn a_new_name_does_not_overwrite_a_file_that_came_meanwhile(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let mut bench = start(folder, &["new.md"], cx);
+    bench.write("mine");
+    fs::write(bench.path("new.md"), "theirs").unwrap();
+    bench.keys("ctrl-s");
+    assert!(bench.asks());
+    assert_eq!(fs::read(bench.path("new.md")).unwrap(), b"theirs");
+}
+
+#[gpui_kit::test]
+fn a_character_the_encoding_lacks_stops_the_save(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    fs::write(folder.path().join("old.txt"), b"caf\xE9").unwrap();
+    let mut bench = start(folder, &["old.txt"], cx);
+    assert_eq!(bench.texts(), ["café"]);
+    bench.write("→");
+    bench.keys("ctrl-s");
+    assert!(bench.asks());
+    assert_eq!(fs::read(bench.path("old.txt")).unwrap(), b"caf\xE9");
+    bench.keys("enter");
+    assert_eq!(fs::read_to_string(bench.path("old.txt")).unwrap(), "→café");
+}
+
+#[gpui_kit::test]
+fn tabs_come_back_with_the_texts_that_were_never_saved(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    fs::write(folder.path().join("a.md"), "# a").unwrap();
+    let mut bench = start(folder, &["a.md"], cx);
+    bench.keys("ctrl-shift-m ctrl-n");
+    bench.write("draft");
+    assert!(bench.closes());
+    let Bench { folder, .. } = bench;
+    let mut bench = start(folder, &[], cx);
+    assert_eq!(bench.texts(), ["# a", "draft"]);
+    assert!(bench.is_modified());
+    let view = bench.workspace.read_with(bench.cx, |it, _| it.documents[0].view);
+    assert_eq!(view, View::Side);
+}
+
+#[gpui_kit::test]
+fn nothing_is_kept_when_the_user_does_not_want_it(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    fs::write(folder.path().join("a.md"), "a").unwrap();
+    let mut bench = start(folder, &["a.md"], cx);
+    bench.keys("ctrl-n");
+    bench.write("secret draft");
+    bench.settle();
+    bench.forget(true);
+    bench.write("more secret");
+    bench.settle();
+    assert!(bench.closes(), "a text without a file does not hold the window");
+    let mut left = String::new();
+    for entry in fs::read_dir(bench.path("store")).unwrap() {
+        left += &fs::read_to_string(entry.unwrap().path()).unwrap_or_default();
+    }
+    assert!(!left.contains("secret") && !left.contains("a.md"), "{left}");
+    let Bench { folder, .. } = bench;
+    let mut bench = start(folder, &[], cx);
+    assert_eq!(bench.texts(), [""]);
+}
+
+#[gpui_kit::test]
+fn a_changed_file_holds_the_window_when_nothing_is_kept(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    fs::write(folder.path().join("a.md"), "a").unwrap();
+    let mut bench = start(folder, &["a.md"], cx);
+    bench.forget(true);
+    bench.write("X");
+    assert!(!bench.closes());
+    assert!(bench.asks());
+}
+
+#[gpui_kit::test]
+fn closing_a_changed_tab_asks_and_escape_keeps_it(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    fs::write(folder.path().join("a.md"), "a").unwrap();
+    let mut bench = start(folder, &["a.md"], cx);
+    bench.write("X");
+    bench.keys("ctrl-w escape");
+    assert_eq!(bench.texts(), ["Xa"]);
+    bench.keys("ctrl-w enter");
+    assert_eq!(fs::read(bench.path("a.md")).unwrap(), b"Xa");
+    // Never without a tab.
+    assert_eq!(bench.texts(), [""]);
+}
+
+#[test]
+fn the_text_size_of_a_new_user_is_readable() {
+    assert!((12.0..=18.0).contains(&Preferences::default().text_size));
+}

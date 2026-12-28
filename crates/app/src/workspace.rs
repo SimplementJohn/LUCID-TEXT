@@ -1,0 +1,1131 @@
+//! The window: its tabs, and what every command does.
+
+use std::{path::PathBuf, sync::Arc, time::Duration};
+
+use buffer::Rope;
+use editor::{Editor, EditorEvent};
+use files::{Content, Encoding, LineEnding, Loaded, Preferences, SavedTab, Store};
+use gpui_kit::{prelude::*, *};
+use preview::{HexView, Preview, PreviewEvent};
+use tabs::{Tab, TabBar, TabEvent};
+use ui_kit::{fonts, theme, tr};
+
+use crate::{
+    Starts,
+    arguments::{Arguments, Demo},
+    command::{Command, Run},
+    demo,
+    dialog::{Choice, Closed, Dialog},
+    document::{Body, Document, View, first_line},
+    menu::{self, Item, Menu, MenuEvent, Places},
+    session::Writer,
+    updates::Updates,
+};
+
+const TEXT_SIZES: std::ops::RangeInclusive<f32> = 8.0..=40.0;
+const LATER_STARTS: Duration = Duration::from_millis(60);
+/// Closed files that can be opened again.
+const CLOSED: usize = 30;
+
+/// Which list is open.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Opened {
+    Bar(usize),
+    Encodings,
+    LineEndings,
+    Languages,
+}
+
+pub struct Workspace {
+    pub documents: Vec<Document>,
+    pub active: u64,
+    next_id: u64,
+    closed: Vec<PathBuf>,
+    pub preferences: Preferences,
+    pub store: Option<Store>,
+    pub recent: Vec<PathBuf>,
+    tabs: Entity<TabBar>,
+    pub menu: Option<(Opened, Entity<Menu>, Subscription)>,
+    places: Places,
+    pub dialog: Option<(Entity<Dialog>, Subscription)>,
+    /// A short word in the status bar, and the task that takes it away.
+    pub said: Option<(SharedString, bool, Task<()>)>,
+    /// The share of the text when the preview is beside it.
+    share: f32,
+    divides: bool,
+    /// Nothing is remembered before the last tabs are back, or they would be lost.
+    pub is_restoring: bool,
+    pub writer: Arc<Writer>,
+    pub session_timer: Option<Task<()>>,
+    pub window_timer: Option<Task<()>>,
+    pub updates: Updates,
+    pub is_demo: bool,
+    can_close: bool,
+    focus: FocusHandle,
+    _subscriptions: Vec<Subscription>,
+}
+
+impl Workspace {
+    pub fn new(
+        arguments: Arguments,
+        preferences: Preferences,
+        store: Option<Store>,
+        starts: Option<Starts>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let tabs = cx.new(TabBar::new);
+        tabs.update(cx, |tabs, cx| tabs.set_forget(preferences.forget_tabs, cx));
+        let subscriptions = vec![
+            cx.subscribe_in(&tabs, window, Self::on_tabs),
+            cx.observe_window_activation(window, |this, window, cx| {
+                if window.is_window_active() {
+                    this.look_at_files(window, cx);
+                }
+            }),
+            cx.observe_window_bounds(window, |this, window, cx| this.remember_window(window, cx)),
+        ];
+        let weak = cx.weak_entity();
+        window.on_window_should_close(cx, move |window, cx| {
+            weak.update(cx, |this, cx| this.may_close(window, cx)).unwrap_or(true)
+        });
+        let mut this = Self {
+            documents: Vec::new(),
+            active: 0,
+            next_id: 1,
+            closed: Vec::new(),
+            recent: store.as_ref().map(Store::recent).unwrap_or_default(),
+            preferences,
+            store,
+            tabs,
+            menu: None,
+            places: Places::default(),
+            dialog: None,
+            said: None,
+            share: 0.5,
+            divides: false,
+            is_restoring: false,
+            writer: Arc::default(),
+            session_timer: None,
+            window_timer: None,
+            updates: Updates::new(),
+            is_demo: arguments.demo.is_some(),
+            can_close: false,
+            focus: cx.focus_handle(),
+            _subscriptions: subscriptions,
+        };
+        if let Some(demo) = arguments.demo {
+            this.show_demo(demo, window, cx);
+        } else {
+            this.restore(arguments.files, window, cx);
+            if !arguments.measure {
+                this.follow_updates(cx);
+            }
+        }
+        if let Some(starts) = starts {
+            this.follow_starts(starts, window, cx);
+        }
+        this
+    }
+
+    fn show_demo(&mut self, demo: Demo, window: &mut Window, cx: &mut Context<Self>) {
+        for (name, text) in [
+            ("notes.txt", demo::NOTE),
+            ("ink.rs", demo::CODE),
+            ("welcome.md", demo::MARKDOWN),
+        ] {
+            let id = self.add_text(Some(PathBuf::from(name)), Rope::from_str(text), window, cx);
+            if name == "notes.txt"
+                && let Some(editor) = self.document(id).and_then(Document::editor).cloned()
+            {
+                editor.update(cx, |editor, cx| editor.mark_modified(cx));
+            }
+        }
+        if demo == Demo::Side {
+            self.set_view(View::Side, window, cx);
+        }
+        self.show_tabs(cx);
+        cx.on_next_frame(window, move |this, window, cx| match demo {
+            Demo::Menu => this.open_menu(Opened::Bar(0), None, window, cx),
+            Demo::Dialog => this.close_tab(1, window, cx),
+            Demo::Text | Demo::Side => {}
+        });
+    }
+
+    fn follow_starts(&mut self, starts: Starts, window: &Window, cx: &mut Context<Self>) {
+        cx.spawn_in(window, async move |this, cx| {
+            loop {
+                cx.background_executor().timer(LATER_STARTS).await;
+                let Ok(files) = starts.files.try_recv() else {
+                    if this.upgrade().is_none() {
+                        break;
+                    }
+                    continue;
+                };
+                let hwnd = this.update_in(cx, |this, window, cx| {
+                    if files.is_empty() {
+                        this.add_text(None, Rope::new(), window, cx);
+                    } else {
+                        this.open_files(files, window, cx);
+                    }
+                    win::window::hwnd(window)
+                });
+                if let Ok(hwnd) = hwnd {
+                    win::window::bring_to_front(hwnd);
+                }
+            }
+        })
+        .detach();
+    }
+
+    // The tabs.
+
+    pub fn document(&self, id: u64) -> Option<&Document> {
+        self.documents.iter().find(|document| document.id == id)
+    }
+
+    pub fn document_mut(&mut self, id: u64) -> Option<&mut Document> {
+        self.documents.iter_mut().find(|document| document.id == id)
+    }
+
+    pub fn active(&self) -> Option<&Document> {
+        self.document(self.active)
+    }
+
+    pub fn editor(&self) -> Option<Entity<Editor>> {
+        self.active()?.editor().cloned()
+    }
+
+    fn add(&mut self, body: Body, path: Option<PathBuf>, window: &mut Window, cx: &mut Context<Self>) -> u64 {
+        // An empty first tab makes room for a file.
+        if path.is_some() && self.active().is_some_and(|active| active.is_blank(cx)) {
+            let blank = self.active;
+            self.documents.retain(|document| document.id != blank);
+        }
+        let id = self.next_id;
+        self.next_id += 1;
+        let after = self.documents.iter().position(|document| document.id == self.active);
+        let place = after.map_or(self.documents.len(), |index| index + 1);
+        let document = Document {
+            id,
+            path,
+            body,
+            encoding: Encoding::Utf8,
+            line_ending: LineEnding::system(),
+            stamp: None,
+            view: View::Text,
+            preview: None,
+            previewed: None,
+            is_saving: false,
+            subscriptions: Vec::new(),
+        };
+        self.documents.insert(place, document);
+        self.select(id, window, cx);
+        id
+    }
+
+    pub fn add_text(&mut self, path: Option<PathBuf>, text: Rope, window: &mut Window, cx: &mut Context<Self>) -> u64 {
+        let language = syntax::Language::of(path.as_deref(), &first_line(&text));
+        let Preferences {
+            wrap, ink, text_size, ..
+        } = self.preferences;
+        let editor = cx.new(|cx| {
+            let mut editor = Editor::new(text, window, cx);
+            editor.set_language(language, cx);
+            editor.set_wrap(wrap, cx);
+            editor.set_ink(ink, cx);
+            editor.set_text_size(text_size, cx);
+            editor
+        });
+        let id = self.add(Body::Text(editor.clone()), path, window, cx);
+        let subscription = cx.subscribe_in(&editor, window, move |this, _, event, _, cx| {
+            this.on_editor(id, event, cx);
+        });
+        if let Some(document) = self.document_mut(id) {
+            document.subscriptions.push(subscription);
+        }
+        id
+    }
+
+    pub fn add_loaded(&mut self, path: PathBuf, loaded: Loaded, window: &mut Window, cx: &mut Context<Self>) -> u64 {
+        let Loaded { content, stamp } = loaded;
+        let id = match content {
+            Content::Text {
+                text,
+                encoding,
+                line_ending,
+            } => {
+                let id = self.add_text(Some(path), text, window, cx);
+                if let Some(document) = self.document_mut(id) {
+                    document.encoding = encoding;
+                    document.line_ending = line_ending;
+                }
+                id
+            }
+            Content::Binary(bytes) => {
+                let view = cx.new(|cx| HexView::new(bytes, cx));
+                self.add(Body::Bytes(view), Some(path), window, cx)
+            }
+        };
+        if let Some(document) = self.document_mut(id) {
+            document.stamp = Some(stamp);
+        }
+        self.show_tabs(cx);
+        id
+    }
+
+    /// Puts back what a tab was.
+    pub fn restore_tab(&mut self, tab: SavedTab, loaded: Option<Loaded>, window: &mut Window, cx: &mut Context<Self>) {
+        let id = match (tab.text, loaded, tab.path) {
+            (Some(text), _, path) => {
+                let id = self.add_text(path, Rope::from_str(&text), window, cx);
+                if let Some(document) = self.document_mut(id) {
+                    document.encoding = tab.encoding;
+                    document.line_ending = tab.line_ending;
+                    document.stamp = tab.stamp;
+                    if let Some(editor) = document.editor().cloned() {
+                        editor.update(cx, |editor, cx| editor.mark_modified(cx));
+                    }
+                }
+                id
+            }
+            (None, Some(loaded), Some(path)) => self.add_loaded(path, loaded, window, cx),
+            _ => return,
+        };
+        let Some(document) = self.document_mut(id) else { return };
+        document.view = View::from_number(tab.preview);
+        if let Some(editor) = document.editor().cloned() {
+            editor.update(cx, |editor, cx| {
+                if let Some(language) = tab.language.as_deref().and_then(syntax::Language::named) {
+                    editor.set_language(language, cx);
+                }
+                editor.set_caret_offset(tab.caret, cx);
+                editor.set_top_line(tab.top_line, cx);
+            });
+        }
+    }
+
+    pub fn select(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
+        self.active = id;
+        self.show_preview(window, cx);
+        self.show_tabs(cx);
+        self.focus_text(window, cx);
+        self.session_changed(cx);
+    }
+
+    /// The keyboard goes to what the tab shows.
+    pub fn focus_text(&self, window: &mut Window, cx: &mut App) {
+        let Some(document) = self.active() else {
+            return window.focus(&self.focus, cx);
+        };
+        let handle = match (&document.body, &document.preview, document.view) {
+            (Body::Bytes(view), ..) => view.focus_handle(cx),
+            (Body::Text(_), Some(preview), View::Preview) => preview.focus_handle(cx),
+            (Body::Text(editor), ..) => editor.focus_handle(cx),
+        };
+        window.focus(&handle, cx);
+    }
+
+    /// Tells the bar what is open.
+    pub fn show_tabs(&mut self, cx: &mut Context<Self>) {
+        let shown = self.documents.iter().map(|document| Tab {
+            id: document.id,
+            title: document.title(cx),
+            hint: match &document.path {
+                Some(path) => path.to_string_lossy().into_owned().into(),
+                None => tr("Pas encore enregistré", "Not saved yet").into(),
+            },
+            modified: document.has_unsaved(cx),
+        });
+        let (shown, active) = (shown.collect(), self.active);
+        self.tabs.update(cx, |tabs, cx| tabs.set_tabs(shown, active, cx));
+        cx.notify();
+    }
+
+    fn on_tabs(&mut self, _: &Entity<TabBar>, event: &TabEvent, window: &mut Window, cx: &mut Context<Self>) {
+        match *event {
+            TabEvent::Select(id) => self.select(id, window, cx),
+            TabEvent::Close(id) => self.close_tab(id, window, cx),
+            TabEvent::New => _ = self.add_text(None, Rope::new(), window, cx),
+            TabEvent::Move { id, to } => {
+                if let Some(from) = self.documents.iter().position(|document| document.id == id) {
+                    let document = self.documents.remove(from);
+                    self.documents.insert(to.min(self.documents.len()), document);
+                    self.show_tabs(cx);
+                    self.session_changed(cx);
+                }
+            }
+            TabEvent::Forget(forget) => self.set_forget(forget, cx),
+        }
+    }
+
+    fn on_editor(&mut self, id: u64, event: &EditorEvent, cx: &mut Context<Self>) {
+        match event {
+            EditorEvent::Changed => {
+                self.feed_preview(id, cx);
+                self.show_tabs(cx);
+                self.session_changed(cx);
+            }
+            EditorEvent::Moved => {
+                self.session_changed(cx);
+                cx.notify();
+            }
+            EditorEvent::Scrolled => {
+                if let Some(document) = self.document(id)
+                    && document.view == View::Side
+                    && let (Some(editor), Some(preview)) = (document.editor(), document.preview.clone())
+                {
+                    let line = editor.read(cx).top_line();
+                    preview.update(cx, |preview, cx| preview.scroll_to_line(line, cx));
+                }
+            }
+        }
+    }
+
+    fn step_tab(&mut self, by: isize, window: &mut Window, cx: &mut Context<Self>) {
+        let count = self.documents.len() as isize;
+        let at = self.documents.iter().position(|document| document.id == self.active);
+        if let Some(at) = at {
+            let next = (at as isize + by).rem_euclid(count) as usize;
+            self.select(self.documents[next].id, window, cx);
+        }
+    }
+
+    pub fn close_tab(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(document) = self.document(id) else { return };
+        if !document.has_unsaved(cx) {
+            return self.remove(id, window, cx);
+        }
+        let title = document.title(cx);
+        self.select(id, window, cx);
+        let this = cx.weak_entity();
+        let (saves, drops) = (this.clone(), this);
+        let choices = vec![
+            Choice::new(tr("Enregistrer", "Save"), move |window, cx| {
+                _ = saves.update(cx, |this, cx| this.save(id, true, window, cx));
+            }),
+            Choice::new(tr("Ne pas enregistrer", "Do not save"), move |window, cx| {
+                _ = drops.update(cx, |this, cx| this.remove(id, window, cx));
+            }),
+            Choice::nothing(tr("Annuler", "Cancel")),
+        ];
+        let question = tr("Enregistrer les changements ?", "Save the changes?");
+        self.ask(question, title, choices, window, cx);
+    }
+
+    pub fn remove(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(index) = self.documents.iter().position(|document| document.id == id) else {
+            return;
+        };
+        let document = self.documents.remove(index);
+        if let Some(path) = document.path {
+            self.closed.push(path);
+            if self.closed.len() > CLOSED {
+                self.closed.remove(0);
+            }
+        }
+        if self.documents.is_empty() {
+            self.add_text(None, Rope::new(), window, cx);
+        } else if self.active == id {
+            let next = index.min(self.documents.len() - 1);
+            self.select(self.documents[next].id, window, cx);
+        }
+        self.show_tabs(cx);
+        self.session_changed(cx);
+    }
+
+    // Opening.
+
+    fn choose_files(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let chosen = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: true,
+            prompt: None,
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            if let Ok(Ok(Some(paths))) = chosen.await {
+                _ = this.update_in(cx, |this, window, cx| this.open_files(paths, window, cx));
+            }
+        })
+        .detach();
+    }
+
+    pub fn open_files(&mut self, paths: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
+        cx.spawn_in(window, async move |this, cx| {
+            for path in paths {
+                let known = this.update_in(cx, |this, window, cx| {
+                    let known = this.documents.iter().find(|document| document.is_at(&path));
+                    let id = known.map(|document| document.id);
+                    if let Some(id) = id {
+                        this.select(id, window, cx);
+                    }
+                    id.is_some()
+                });
+                match known {
+                    Ok(true) => continue,
+                    Ok(false) => {}
+                    Err(_) => return,
+                }
+                let from = path.clone();
+                let loaded = cx.background_executor().spawn(async move { files::load(&from) }).await;
+                _ = this.update_in(cx, |this, window, cx| match loaded {
+                    Ok(loaded) => {
+                        this.add_loaded(path.clone(), loaded, window, cx);
+                        this.note_recent(path, cx);
+                    }
+                    // `lucid-text new.md`: the file will be made by the first save.
+                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                        this.add_text(Some(path), Rope::new(), window, cx);
+                        this.say(tr("Nouveau fichier", "New file"), true, cx);
+                    }
+                    Err(error) => {
+                        let title = tr("Ce fichier ne s'ouvre pas", "This file does not open");
+                        let choices = vec![Choice::nothing("OK")];
+                        this.ask(title, format!("{}\n{error}", path.display()), choices, window, cx);
+                    }
+                });
+            }
+        })
+        .detach();
+    }
+
+    pub fn note_recent(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        self.recent.retain(|known| *known != path);
+        self.recent.insert(0, path.clone());
+        self.recent.truncate(15);
+        // What is open is not written down for who wants nothing remembered.
+        if self.preferences.forget_tabs {
+            return;
+        }
+        if let Some(store) = self.store.clone() {
+            cx.background_executor()
+                .spawn(async move {
+                    if let Err(error) = store.add_recent(&path) {
+                        log::warn!("the recent files are not saved: {error}");
+                    }
+                })
+                .detach();
+        }
+    }
+
+    // The preview.
+
+    pub fn set_view(&mut self, view: View, window: &mut Window, cx: &mut Context<Self>) {
+        let id = self.active;
+        if let Some(document) = self.document_mut(id)
+            && document.editor().is_some()
+        {
+            document.view = view;
+        }
+        self.show_preview(window, cx);
+        self.focus_text(window, cx);
+        self.session_changed(cx);
+        cx.notify();
+    }
+
+    /// Makes the preview of the active tab when it is shown.
+    fn show_preview(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (id, text_size) = (self.active, self.preferences.text_size);
+        let Some(document) = self.document(id) else { return };
+        let Some(editor) = document.editor().cloned() else {
+            return;
+        };
+        if document.view == View::Text {
+            return;
+        }
+        if document.preview.is_none() {
+            let preview = cx.new(|cx| Preview::new(window, cx));
+            preview.update(cx, |preview, cx| preview.set_text_size(text_size, cx));
+            let subscription = cx.subscribe_in(&preview, window, move |this, _, event, window, cx| {
+                this.on_preview(id, event, window, cx);
+            });
+            if let Some(document) = self.document_mut(id) {
+                document.preview = Some(preview);
+                document.subscriptions.push(subscription);
+            }
+        }
+        self.feed_preview(id, cx);
+        let line = editor.read(cx).top_line();
+        if let Some(preview) = self.document(id).and_then(|document| document.preview.clone()) {
+            preview.update(cx, |preview, cx| preview.scroll_to_line(line, cx));
+        }
+    }
+
+    fn feed_preview(&mut self, id: u64, cx: &mut Context<Self>) {
+        let Some(document) = self.document_mut(id) else { return };
+        let (Some(editor), Some(preview)) = (document.editor().cloned(), document.preview.clone()) else {
+            return;
+        };
+        let (text, version) = (editor.read(cx).text(), editor.read(cx).version());
+        if document.view == View::Text || document.previewed.replace(version) == Some(version) {
+            return;
+        }
+        let base = document
+            .path
+            .as_deref()
+            .and_then(std::path::Path::parent)
+            .map(Into::into);
+        preview.update(cx, |preview, cx| preview.set_text(text, base, cx));
+    }
+
+    fn on_preview(&mut self, id: u64, event: &PreviewEvent, window: &mut Window, cx: &mut Context<Self>) {
+        match event {
+            PreviewEvent::Scrolled(line) => {
+                if let Some(editor) = self.document(id).and_then(Document::editor).cloned() {
+                    editor.update(cx, |editor, cx| editor.set_top_line(*line, cx));
+                }
+            }
+            PreviewEvent::Open(link) => self.open_link(link, window, cx),
+        }
+    }
+
+    /// A page goes to the browser. Beside it, only texts open: a link must not start a program.
+    fn open_link(&mut self, link: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if link.starts_with("https://") || link.starts_with("http://") {
+            return win::window::open_url(link);
+        }
+        // The preview gives whole paths. A server of a link must not get the sign-in of the user.
+        let path = PathBuf::from(link);
+        let is_network = link.starts_with("\\\\") || link.starts_with("//");
+        if !is_network && path.is_absolute() && path.is_file() {
+            return self.open_files(vec![path], window, cx);
+        }
+        self.say(tr("Lien introuvable", "The link leads nowhere"), false, cx);
+    }
+
+    // Questions, short words, menus.
+
+    pub fn ask(
+        &mut self,
+        title: impl Into<SharedString>,
+        text: impl Into<SharedString>,
+        choices: Vec<Choice>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let dialog = cx.new(|cx| Dialog::new(title, text, choices, cx));
+        self.show_dialog(dialog, window, cx);
+    }
+
+    fn show_dialog(&mut self, dialog: Entity<Dialog>, window: &mut Window, cx: &mut Context<Self>) {
+        self.menu = None;
+        let subscription = cx.subscribe_in(&dialog, window, |this, _, _: &Closed, window, cx| {
+            this.dialog = None;
+            this.focus_text(window, cx);
+            cx.notify();
+        });
+        window.focus(&dialog.focus_handle(cx), cx);
+        self.dialog = Some((dialog, subscription));
+        cx.notify();
+    }
+
+    /// For a moment, in the status bar.
+    pub fn say(&mut self, text: impl Into<SharedString>, is_good: bool, cx: &mut Context<Self>) {
+        let lasts = Duration::from_millis(if is_good { 2200 } else { 5000 });
+        let gone = cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(lasts).await;
+            _ = this.update(cx, |this, cx| {
+                this.said = None;
+                cx.notify();
+            });
+        });
+        self.said = Some((text.into(), is_good, gone));
+        cx.notify();
+    }
+
+    pub fn open_menu(
+        &mut self,
+        opened: Opened,
+        at: Option<Point<Pixels>>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.dialog.is_some() {
+            return;
+        }
+        let (items, at, anchor) = match opened {
+            Opened::Bar(index) => {
+                let at = self.places.borrow().get(index).copied().unwrap_or_default();
+                (self.bar_items(index, cx), at, Anchor::TopLeft)
+            }
+            Opened::Encodings => (self.encoding_items(cx), at.unwrap_or_default(), Anchor::BottomRight),
+            Opened::LineEndings => (self.line_ending_items(), at.unwrap_or_default(), Anchor::BottomRight),
+            Opened::Languages => (self.language_items(cx), at.unwrap_or_default(), Anchor::BottomRight),
+        };
+        let menu = cx.new(|cx| Menu::new(items, at, anchor, cx));
+        let subscription = cx.subscribe_in(&menu, window, |this, _, event, window, cx| match event {
+            MenuEvent::Chosen(command) => {
+                this.close_menu(window, cx);
+                this.run(command.clone(), window, cx);
+            }
+            MenuEvent::Closed => this.close_menu(window, cx),
+            MenuEvent::Beside(by) => {
+                if let Some((Opened::Bar(index), ..)) = this.menu {
+                    let next = (index as isize + by).rem_euclid(titles().len() as isize) as usize;
+                    this.open_menu(Opened::Bar(next), None, window, cx);
+                }
+            }
+        });
+        window.focus(&menu.focus_handle(cx), cx);
+        self.menu = Some((opened, menu, subscription));
+        cx.notify();
+    }
+
+    fn close_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.menu.take().is_some() {
+            self.focus_text(window, cx);
+            cx.notify();
+        }
+    }
+
+    fn bar_items(&self, index: usize, cx: &App) -> Vec<Item> {
+        let has_text = self.editor().is_some();
+        let view = self.active().map(|document| document.view).unwrap_or_default();
+        match index {
+            0 => {
+                let mut recent: Vec<_> = self
+                    .recent
+                    .iter()
+                    .enumerate()
+                    .map(|(index, path)| Item::new(path.to_string_lossy().into_owned(), "", Command::OpenRecent(index)))
+                    .collect();
+                if !recent.is_empty() {
+                    recent.push(Item::Line);
+                    recent.push(Item::new(
+                        tr("Effacer la liste", "Clear the list"),
+                        "",
+                        Command::ClearRecent,
+                    ));
+                }
+                vec![
+                    Item::new(tr("Nouveau", "New"), "Ctrl+N", Command::New),
+                    Item::new(tr("Ouvrir...", "Open..."), "Ctrl+O", Command::Open),
+                    Item::More {
+                        label: tr("Récents", "Open Recent").into(),
+                        items: recent,
+                    },
+                    Item::Line,
+                    Item::new(tr("Enregistrer", "Save"), "Ctrl+S", Command::Save).enabled(has_text),
+                    Item::new(tr("Enregistrer sous...", "Save As..."), "Ctrl+Shift+S", Command::SaveAs)
+                        .enabled(has_text),
+                    Item::Line,
+                    Item::new(tr("Fermer l'onglet", "Close Tab"), "Ctrl+W", Command::CloseTab),
+                    Item::new(tr("Quitter", "Exit"), "Ctrl+Q", Command::Quit),
+                ]
+            }
+            1 => vec![
+                Item::new(tr("Annuler", "Undo"), "Ctrl+Z", Command::Undo).enabled(has_text),
+                Item::new(tr("Rétablir", "Redo"), "Ctrl+Y", Command::Redo).enabled(has_text),
+                Item::Line,
+                Item::new(tr("Couper", "Cut"), "Ctrl+X", Command::Cut).enabled(has_text),
+                Item::new(tr("Copier", "Copy"), "Ctrl+C", Command::Copy).enabled(has_text),
+                Item::new(tr("Coller", "Paste"), "Ctrl+V", Command::Paste).enabled(has_text),
+                Item::new(tr("Tout sélectionner", "Select All"), "Ctrl+A", Command::SelectAll).enabled(has_text),
+                Item::Line,
+                Item::new(tr("Rechercher...", "Find..."), "Ctrl+F", Command::Find).enabled(has_text),
+                Item::new(tr("Remplacer...", "Replace..."), "Ctrl+H", Command::Replace).enabled(has_text),
+                Item::new(tr("Aller à la ligne...", "Go to Line..."), "Ctrl+G", Command::GotoLine).enabled(has_text),
+            ],
+            2 => vec![
+                Item::new(
+                    tr("Aperçu Markdown", "Markdown Preview"),
+                    "Ctrl+Shift+M",
+                    Command::NextPreview,
+                )
+                .enabled(has_text)
+                .checked(view != View::Text),
+                Item::Line,
+                Item::new(tr("Retour à la ligne", "Word Wrap"), "Alt+Z", Command::Wrap).checked(self.preferences.wrap),
+                Item::new(tr("Effet d'écriture", "Typing Effect"), "", Command::Ink).checked(self.preferences.ink),
+                Item::Line,
+                Item::new(tr("Agrandir", "Zoom In"), "Ctrl++", Command::LargerText),
+                Item::new(tr("Réduire", "Zoom Out"), "Ctrl+-", Command::SmallerText),
+                Item::new(tr("Taille normale", "Normal Size"), "Ctrl+0", Command::NormalText),
+            ],
+            _ => {
+                let mut items = vec![
+                    Item::new("GitHub", "", Command::GitHub),
+                    Item::new(
+                        tr("Rechercher une mise à jour", "Check for Updates"),
+                        "",
+                        Command::CheckUpdates,
+                    ),
+                    Item::new(
+                        tr("Mises à jour automatiques", "Automatic Updates"),
+                        "",
+                        Command::AutomaticUpdates,
+                    )
+                    .checked(self.preferences.automatic_updates),
+                    Item::Line,
+                ];
+                if self.can_install(cx) {
+                    items.push(Item::new(
+                        tr("Installer sur cet ordinateur...", "Install on This Computer..."),
+                        "",
+                        Command::Install,
+                    ));
+                }
+                items.push(Item::new(tr("À propos", "About"), "", Command::About));
+                items
+            }
+        }
+    }
+
+    // What a command does.
+
+    pub fn run(&mut self, command: Command, window: &mut Window, cx: &mut Context<Self>) {
+        if self.dialog.is_some() {
+            return;
+        }
+        self.menu = None;
+        let editor = self.editor();
+        macro_rules! edit {
+            ($($call:tt)*) => {
+                if let Some(editor) = editor {
+                    self.focus_text(window, cx);
+                    editor.update(cx, |editor, cx| editor.$($call)*(window, cx));
+                }
+            };
+        }
+        match command {
+            Command::New => _ = self.add_text(None, Rope::new(), window, cx),
+            Command::Open => self.choose_files(window, cx),
+            Command::OpenRecent(index) => {
+                if let Some(path) = self.recent.get(index).cloned() {
+                    self.open_files(vec![path], window, cx);
+                }
+            }
+            Command::ClearRecent => {
+                self.recent.clear();
+                if let Some(Err(error)) = self.store.as_ref().map(Store::clear_recent) {
+                    log::warn!("the recent files are not cleared: {error}");
+                }
+            }
+            Command::Save => self.save(self.active, false, window, cx),
+            Command::SaveAs => self.save_as(self.active, false, window, cx),
+            Command::CloseTab => self.close_tab(self.active, window, cx),
+            Command::ReopenTab => {
+                if let Some(path) = self.closed.pop() {
+                    self.open_files(vec![path], window, cx);
+                }
+            }
+            Command::Quit => {
+                if self.may_close(window, cx) {
+                    window.remove_window();
+                }
+            }
+            Command::Undo => edit!(undo),
+            Command::Redo => edit!(redo),
+            Command::Cut => edit!(cut),
+            Command::Copy => edit!(copy),
+            Command::Paste => edit!(paste),
+            Command::SelectAll => edit!(select_all),
+            Command::Find | Command::Replace | Command::GotoLine => {
+                if self.active().is_some_and(|document| document.view == View::Preview) {
+                    self.set_view(View::Side, window, cx);
+                }
+                if let Some(editor) = editor {
+                    editor.update(cx, |editor, cx| match command {
+                        Command::GotoLine => editor.show_goto(window, cx),
+                        _ => editor.show_find(command == Command::Replace, window, cx),
+                    });
+                }
+            }
+            Command::NextTab => self.step_tab(1, window, cx),
+            Command::PreviousTab => self.step_tab(-1, window, cx),
+            Command::NextPreview => {
+                let view = self.active().map(|document| document.view).unwrap_or_default();
+                self.set_view(view.next(), window, cx);
+            }
+            Command::Wrap => {
+                self.preferences.wrap = !self.preferences.wrap;
+                self.apply_preferences(cx);
+            }
+            Command::Ink => {
+                self.preferences.ink = !self.preferences.ink;
+                self.apply_preferences(cx);
+            }
+            Command::LargerText => self.set_text_size(self.preferences.text_size + 1., cx),
+            Command::SmallerText => self.set_text_size(self.preferences.text_size - 1., cx),
+            Command::NormalText => self.set_text_size(Preferences::default().text_size, cx),
+            Command::GitHub => win::window::open_url(updater::REPOSITORY_URL),
+            Command::CheckUpdates => self.check_for_updates(true, cx),
+            Command::AutomaticUpdates => {
+                self.preferences.automatic_updates = !self.preferences.automatic_updates;
+                self.save_preferences(cx);
+                if self.preferences.automatic_updates {
+                    self.check_for_updates(false, cx);
+                }
+            }
+            Command::Install => self.install(window, cx),
+            Command::About => self.about(window, cx),
+            Command::ReadAs(encoding) => self.read_as(encoding, window, cx),
+            Command::SaveIn(encoding) => self.change_format(cx, |document| document.encoding = encoding),
+            Command::EndLines(ending) => self.change_format(cx, |document| document.line_ending = ending),
+            Command::Speak(language) => {
+                if let Some(editor) = editor {
+                    editor.update(cx, |editor, cx| editor.set_language(language, cx));
+                    self.session_changed(cx);
+                }
+            }
+        }
+        cx.notify();
+    }
+
+    fn change_format(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut Document)) {
+        let id = self.active;
+        let Some(document) = self.document_mut(id) else { return };
+        let before = (document.encoding, document.line_ending);
+        change(document);
+        if before != (document.encoding, document.line_ending)
+            && let Some(editor) = document.editor().cloned()
+        {
+            let is_mixed = before.1 == LineEnding::Mixed && document.line_ending != LineEnding::Mixed;
+            editor.update(cx, |editor, cx| {
+                // A mixed text kept every `\r` as it was: they are line endings like the others now.
+                if is_mixed {
+                    let text = editor.text().to_string().replace("\r\n", "\n").replace('\r', "\n");
+                    editor.replace_all_text(Rope::from_str(&text), cx);
+                }
+                editor.mark_modified(cx);
+            });
+            self.show_tabs(cx);
+            self.session_changed(cx);
+        }
+    }
+
+    fn set_text_size(&mut self, size: f32, cx: &mut Context<Self>) {
+        self.preferences.text_size = size.clamp(*TEXT_SIZES.start(), *TEXT_SIZES.end());
+        self.apply_preferences(cx);
+    }
+
+    fn apply_preferences(&mut self, cx: &mut Context<Self>) {
+        let Preferences {
+            wrap, ink, text_size, ..
+        } = self.preferences;
+        for document in &self.documents {
+            if let Some(editor) = document.editor() {
+                editor.update(cx, |editor, cx| {
+                    editor.set_wrap(wrap, cx);
+                    editor.set_ink(ink, cx);
+                    editor.set_text_size(text_size, cx);
+                });
+            }
+            if let Some(preview) = &document.preview {
+                preview.update(cx, |preview, cx| preview.set_text_size(text_size, cx));
+            }
+        }
+        self.save_preferences(cx);
+    }
+
+    fn about(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let text = format!(
+            "Version {}\n{}\n{}",
+            crate::version(),
+            tr(
+                "Un éditeur de texte rapide, en Rust. Licence MIT.",
+                "A fast text editor, in Rust. MIT license.",
+            ),
+            tr(
+                "Non affilié à Sublime HQ ni à la Rust Foundation.",
+                "Not affiliated with Sublime HQ or the Rust Foundation.",
+            ),
+        );
+        let choices = vec![
+            Choice::nothing("OK"),
+            Choice::new("GitHub", |_, _| win::window::open_url(updater::REPOSITORY_URL)),
+        ];
+        let dialog = cx.new(|cx| Dialog::new(crate::NAME, text, choices, cx).with_logo());
+        self.show_dialog(dialog, window, cx);
+    }
+
+    // The end.
+
+    pub fn may_close(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.can_close || self.is_demo {
+            return true;
+        }
+        if self.dialog.is_some() {
+            return false;
+        }
+        self.remember_window(window, cx);
+        if self.preferences.forget_tabs || self.store.is_none() {
+            // Texts without a file were never meant to stay: the button says so.
+            let unsaved = |document: &&Document| document.has_unsaved(cx) && document.path.is_some();
+            let names: Vec<String> = self
+                .documents
+                .iter()
+                .filter(unsaved)
+                .map(|document| document.title(cx).to_string())
+                .collect();
+            if names.is_empty() {
+                return true;
+            }
+            self.ask_to_quit(names.join("\n"), window, cx);
+            return false;
+        }
+        match self.keep_session_now(cx) {
+            Ok(()) => true,
+            Err(error) => {
+                log::error!("the session is not saved: {error}");
+                let any = self.documents.iter().any(|document| document.has_unsaved(cx));
+                if any {
+                    let text = tr(
+                        "Les textes non enregistrés ne peuvent pas être gardés pour la prochaine fois.",
+                        "The unsaved texts cannot be kept for the next time.",
+                    );
+                    self.ask_to_quit(format!("{text}\n{error}"), window, cx);
+                }
+                !any
+            }
+        }
+    }
+
+    fn ask_to_quit(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
+        let this = cx.weak_entity();
+        let choices = vec![
+            Choice::nothing(tr("Rester", "Stay")),
+            Choice::new(
+                tr("Quitter sans enregistrer", "Exit without saving"),
+                move |window, cx| {
+                    _ = this.update(cx, |this, _| this.can_close = true);
+                    window.remove_window();
+                },
+            ),
+            Choice::nothing(tr("Annuler", "Cancel")),
+        ];
+        self.ask(
+            tr("Changements non enregistrés", "Unsaved changes"),
+            text,
+            choices,
+            window,
+            cx,
+        );
+    }
+
+    fn divide(&mut self, event: &MouseMoveEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.divides {
+            return;
+        }
+        if event.pressed_button != Some(MouseButton::Left) {
+            self.divides = false;
+            return;
+        }
+        self.share = (event.position.x / window.viewport_size().width).clamp(0.2, 0.8);
+        cx.notify();
+    }
+
+    fn body(&self, cx: &mut Context<Self>) -> AnyElement {
+        let Some(document) = self.active() else {
+            return div().into_any_element();
+        };
+        let editor = match &document.body {
+            Body::Bytes(view) => return view.clone().into_any_element(),
+            Body::Text(editor) => editor.clone(),
+        };
+        match (document.view, document.preview.clone()) {
+            (View::Side, Some(preview)) => div()
+                .size_full()
+                .flex()
+                .on_mouse_move(cx.listener(Self::divide))
+                .child(div().h_full().flex_none().w(relative(self.share)).child(editor))
+                .child(
+                    div()
+                        .id("divider")
+                        .h_full()
+                        .flex_none()
+                        .w(px(5.))
+                        .cursor_col_resize()
+                        .bg(theme::tab_bar())
+                        .hover(|divider| divider.bg(theme::accent()))
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(|this, _, window, _| {
+                                window.prevent_default();
+                                this.divides = true;
+                            }),
+                        ),
+                )
+                .child(div().h_full().flex_1().min_w_0().child(preview))
+                .into_any_element(),
+            (View::Preview, Some(preview)) => preview.into_any_element(),
+            _ => editor.into_any_element(),
+        }
+    }
+}
+
+fn titles() -> [&'static str; 4] {
+    [
+        tr("Fichier", "File"),
+        tr("Édition", "Edit"),
+        tr("Affichage", "View"),
+        tr("Aide", "Help"),
+    ]
+}
+
+impl Render for Workspace {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let title = match self.active() {
+            Some(document) => {
+                let shown = match &document.path {
+                    Some(path) => path.to_string_lossy().into_owned(),
+                    None => document.title(cx).to_string(),
+                };
+                let mark = if document.has_unsaved(cx) { " •" } else { "" };
+                format!("{shown}{mark} - {}", crate::NAME)
+            }
+            None => crate::NAME.to_owned(),
+        };
+        window.set_window_title(&title);
+        let open = match self.menu {
+            Some((Opened::Bar(index), ..)) => Some(index),
+            _ => None,
+        };
+        let this = cx.weak_entity();
+        let bar = menu::bar(titles(), open, &self.places, move |index, is_click, window, cx| {
+            _ = this.update(cx, |this, cx| match (open, is_click) {
+                (Some(shown), true) if shown == index => this.close_menu(window, cx),
+                (Some(shown), false) if shown != index => this.open_menu(Opened::Bar(index), None, window, cx),
+                (_, true) => this.open_menu(Opened::Bar(index), None, window, cx),
+                _ => {}
+            });
+        });
+        div()
+            .key_context("Lucid")
+            .track_focus(&self.focus)
+            .on_action(cx.listener(|this, run: &Run, window, cx| this.run(run.0.clone(), window, cx)))
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                if event.keystroke.key == "f10" && this.menu.is_none() {
+                    this.open_menu(Opened::Bar(0), None, window, cx);
+                }
+            }))
+            .on_scroll(cx.listener(|this, event: &ScrollEvent, window, cx| {
+                let by = event.delta.pixel_delta(px(20.)).y;
+                if event.modifiers.control && by != px(0.) {
+                    let command = if by > px(0.) {
+                        Command::LargerText
+                    } else {
+                        Command::SmallerText
+                    };
+                    this.run(command, window, cx);
+                }
+            }))
+            .on_drop(cx.listener(|this, paths: &ExternalPaths, window, cx| {
+                this.open_files(paths.paths().to_vec(), window, cx);
+            }))
+            .relative()
+            .size_full()
+            .flex()
+            .flex_col()
+            .font_family(fonts::TEXT)
+            .text_size(px(fonts::SIZE))
+            .bg(theme::ground())
+            .child(bar)
+            .child(self.tabs.clone())
+            .child(div().flex_1().min_h_0().w_full().child(self.body(cx)))
+            .child(self.status_bar(cx))
+            .children(self.menu.as_ref().map(|(_, menu, _)| menu.clone()))
+            .children(self.dialog.as_ref().map(|(dialog, _)| dialog.clone()))
+    }
+}

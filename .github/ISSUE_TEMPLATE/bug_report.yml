@@ -1,0 +1,66 @@
+name: Bug report
+description: Something does not work as it should
+title: "Bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Leave out your own texts, names, addresses and file paths, also in screenshots.
+        A security problem goes to [Report a vulnerability](https://github.com/SimplementJohn/LUCID-TEXT/security/advisories/new) instead.
+  - type: dropdown
+    id: lost-text
+    attributes:
+      label: Did you lose text, or was a file damaged?
+      description: These reports come first.
+      options:
+        - "No"
+        - "Yes"
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Steps to reproduce and what you saw, with the exact error text if there is one.
+      placeholder: 1. Open … 2. Type … 3. …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+      description: What should have happened.
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: LUCID TEXT version
+      description: The release or nightly tag, or the commit you built.
+      placeholder: "v0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      description: Windows or Linux, and its version. Add "ARM64" if it is an ARM computer, and "Wayland" or "X11" on Linux.
+      placeholder: "Windows 11 25H2"
+    validations:
+      required: true
+  - type: input
+    id: file
+    attributes:
+      label: The file
+      description: Its kind, size, encoding and line endings, as the status bar shows them, and whether it is on a network drive. Not its content.
+      placeholder: "Markdown, 40 KB, UTF-8, CRLF"
+    validations:
+      required: false
+  - type: textarea
+    id: details
+    attributes:
+      label: Anything else
+      description: Scaling of the monitor, relevant options, a screenshot without private data.
+    validations:
+      required: false

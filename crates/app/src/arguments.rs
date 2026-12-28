@@ -1,0 +1,68 @@
+//! The command line.
+
+use std::path::{Path, PathBuf};
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Arguments {
+    /// Made-up texts, and nothing of the user's.
+    pub demo: Option<Demo>,
+    pub uninstall: bool,
+    pub version: bool,
+    /// Writes how long the first frame took, then ends.
+    pub measure: bool,
+    pub files: Vec<PathBuf>,
+}
+
+/// What the demo shows, for the pictures of the README.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Demo {
+    Text,
+    Side,
+    Menu,
+    Dialog,
+}
+
+impl Arguments {
+    /// `folder`: where the program was started, for relative paths.
+    pub fn read(line: &[PathBuf], folder: &Path) -> Self {
+        let mut arguments = Self::default();
+        let mut only_files = false;
+        for argument in line {
+            match argument.to_str() {
+                _ if only_files => arguments.files.push(folder.join(argument)),
+                Some("--") => only_files = true,
+                Some("--demo") => arguments.demo = Some(Demo::Text),
+                Some("--demo=side") => arguments.demo = Some(Demo::Side),
+                Some("--demo=menu") => arguments.demo = Some(Demo::Menu),
+                Some("--demo=dialog") => arguments.demo = Some(Demo::Dialog),
+                Some("--uninstall") => arguments.uninstall = true,
+                Some("--version") => arguments.version = true,
+                Some("--measure") => arguments.measure = true,
+                _ => arguments.files.push(folder.join(argument)),
+            }
+        }
+        arguments
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn files_are_found_from_the_folder_of_the_start() {
+        let folder = std::env::temp_dir();
+        let line = ["--demo", "a.md", "--", "--version"].map(PathBuf::from);
+        let arguments = Arguments::read(&line, &folder);
+        assert_eq!(arguments.demo, Some(Demo::Text));
+        assert_eq!(arguments.files, [folder.join("a.md"), folder.join("--version")]);
+        assert!(!arguments.version);
+    }
+
+    #[test]
+    fn a_whole_path_stays_as_it_is() {
+        let whole = std::env::temp_dir().join("b.txt");
+        let arguments = Arguments::read(std::slice::from_ref(&whole), Path::new("elsewhere"));
+        assert_eq!(arguments.files, [whole]);
+    }
+}

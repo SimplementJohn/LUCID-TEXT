@@ -1,0 +1,24 @@
+# Decisions
+
+Short notes for choices that are easy to argue about again. `ROADMAP.md` says what we build. `GUARDRAILS.md` says what must never happen to a text. A decision record says why we took one reasonable path over another.
+
+Write one when a future contributor would otherwise have to guess. Skip it for a bug fix, a refactoring, or anything `GUARDRAILS.md` already settles.
+
+## How to add one
+
+1. Copy `0000-template.md` to `NNNN-short-title.md`, with the next free number.
+2. Fill in `status` and `date`. The status starts as `proposed` and becomes `accepted` when the pull request is merged.
+3. If a later decision replaces it, set the old one to `superseded` and fill in `superseded-by`. Do not rewrite it.
+
+## Records
+
+| | Decision |
+|---|---|
+| [0001](0001-gpui-and-own-text-view.md) | GPUI, with a text view of our own |
+| [0002](0002-rope-and-visible-lines.md) | A rope, and work for the visible lines only |
+| [0003](0003-typing-effect.md) | The typing effect |
+| [0004](0004-safe-saving.md) | Saving that never loses a text |
+| [0005](0005-tabs-kept-or-not.md) | Tabs that are kept, or not at all |
+| [0006](0006-syntect.md) | Colours with syntect |
+| [0007](0007-updates-from-github.md) | Updates from GitHub |
+| [0008](0008-installs-itself.md) | The program installs itself |

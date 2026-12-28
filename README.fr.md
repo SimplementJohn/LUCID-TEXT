@@ -1,0 +1,177 @@
+<div align="center">
+
+<img src="crates/app/assets/icon/lucid-text-256.png" alt="Logo de LUCID TEXT" width="120">
+
+# LUCID TEXT
+
+**Un éditeur de texte très rapide, en Rust. Des onglets, tous les fichiers texte, et un aperçu Markdown à côté du texte quand vous le voulez.**
+
+[![Test](https://github.com/SimplementJohn/LUCID-TEXT/actions/workflows/test.yml/badge.svg)](https://github.com/SimplementJohn/LUCID-TEXT/actions/workflows/test.yml)
+[![Release](https://img.shields.io/github/v/release/SimplementJohn/LUCID-TEXT?color=f9ae58)](https://github.com/SimplementJohn/LUCID-TEXT/releases/latest)
+[![Rust](https://img.shields.io/badge/Rust-2024-dea584?logo=rust&logoColor=white)](https://www.rust-lang.org/)
+[![GPUI](https://img.shields.io/badge/UI-GPUI-c4642d)](https://www.gpui.rs/)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-3b3b3b)](#installer)
+[![License: MIT](https://img.shields.io/badge/license-MIT-2ea043)](LICENSE)
+
+[Installer](#installer) · [Fonctions](#fonctions) · [Raccourcis](#raccourcis) · [Mises à jour](#mises-à-jour) · [Limites](#limites) · [Compiler](#compiler) · [English](README.md)
+
+<a href="https://github.com/SimplementJohn/LUCID-TEXT/releases/latest"><img src="docs/images/hero.png" alt="LUCID TEXT avec un fichier Markdown et son aperçu côte à côte" width="900"></a><br>
+<sub>Un fichier Markdown, avec son aperçu à côté.</sub>
+
+</div>
+
+> [!NOTE]
+> LUCID TEXT est un projet indépendant, sans lien avec Sublime HQ. Il ne contient aucun fichier, icône ou code du programme Sublime Text. Toutes les images montrent des textes inventés.
+
+> [!WARNING]
+> **Le projet est jeune.** C'est une première version. Gardez une copie de ce qui compte, et [dites ce qui ne va pas](https://github.com/SimplementJohn/LUCID-TEXT/issues).
+
+Parfois il faut un bloc-notes tout de suite, parfois on lit un long `.md`. LUCID TEXT fait les deux dans une petite fenêtre, avec quatre menus : Fichier, Édition, Affichage, Aide.
+
+## Installer
+
+Tout est dans la [dernière version](https://github.com/SimplementJohn/LUCID-TEXT/releases/latest) :
+
+| Système | Fichier |
+|---|---|
+| Windows 10 et 11 | `windows-x64.exe`, ou `windows-arm64.exe` |
+| Ubuntu 22.04, Debian 12 et plus récents | `linux-x64.deb` |
+| Autres systèmes Linux | `linux-x64.AppImage` |
+
+**Windows.** Lancez le `.exe` : il marche tel quel. Pour le garder, choisissez **Installer sur cet ordinateur...** dans le menu Aide. Aucun droit d'administrateur n'est demandé. LUCID TEXT est alors dans le menu Démarrer, dans « Ouvrir avec » pour les fichiers Markdown, texte et autres fichiers texte courants, et dans les paramètres de Windows, où vous pouvez le désinstaller. Ce qui ouvre vos fichiers reste votre choix.
+
+Le programme n'a pas de signature Authenticode : Windows peut afficher « Windows a protégé votre ordinateur » au premier lancement. [Vérifiez d'abord le téléchargement](#vérifier-un-téléchargement).
+
+**Ubuntu et Debian.** `sudo apt install ./lucid-text-*-linux-x64.deb`
+
+**AppImage.** Autorisez l'exécution du fichier, lancez-le, puis choisissez **Installer sur cet ordinateur...** dans le menu Aide. `~/.local/share/lucid-text/LUCID-TEXT.AppImage --uninstall` le retire.
+
+## Fonctions
+
+| | |
+|---|---|
+| **Rapide** | Une image coûte autant pour dix lignes que pour un million : seul ce que vous voyez est dessiné. Les fichiers sont lus en arrière-plan |
+| **Tout texte** | UTF-8, UTF-16 et Windows-1252, en LF ou CRLF. Chaque fichier garde les siens. Un fichier qui n'est pas du texte est montré en octets |
+| **Markdown** | [Aperçu](#markdown-à-côté-du-texte) à côté du texte, seul, ou pas du tout |
+| **Onglets** | Ils [reviennent](#des-onglets-qui-reviennent-ou-pas), avec les textes jamais enregistrés. Ou rien n'est gardé : un bouton |
+| **Enregistrer** | `Ctrl+S`, tout de suite et sans question, [et jamais une moitié de fichier](#enregistrer) |
+| **Écrire** | Les lettres [apparaissent en douceur](#leffet-décriture), et le curseur glisse |
+| **Code** | Des couleurs pour de nombreux langages, plusieurs curseurs, recherche et remplacement avec expressions régulières |
+| **Discret** | Ni compte, ni télémétrie, ni extension. En français ou en anglais, comme votre système |
+
+<!-- figures -->
+
+### Markdown à côté du texte
+
+<p align="center">
+  <img src="docs/images/markdown.png" alt="Un texte Markdown et son aperçu côte à côte"><br>
+  <sub>Le texte à gauche, son aperçu à droite.</sub>
+</p>
+
+`Ctrl+Maj+M` passe du texte aux deux côte à côte, puis à l'aperçu seul, et revient. Les deux côtés défilent ensemble. Les tableaux, les listes de tâches et les blocs de code en couleurs sont montrés, ainsi que les images de votre ordinateur. Une image du web n'est pas chargée : son serveur saurait que vous avez ouvert le texte.
+
+### L'effet d'écriture
+
+<p align="center">
+  <img src="docs/images/typing.png" alt="Des lettres qui apparaissent pendant la frappe"><br>
+  <sub>Les dernières lettres sont encore en train d’apparaître.</sub>
+</p>
+
+Ce que vous tapez apparaît en douceur, ce que vous effacez s'en va de même, et le curseur glisse. Ce n'est qu'un dessin : une lettre est dans le texte dès que la touche est pressée. L'effet vient du terminal SSH de [RUSTY-RDC](https://github.com/SimplementJohn/RUSTY-RDC). Il s'arrête quand les animations sont désactivées dans votre système, et le menu Affichage le coupe.
+
+### Des onglets qui reviennent, ou pas
+
+<p align="center">
+  <img src="docs/images/tabs.png" alt="La barre des onglets avec son bouton"><br>
+  <sub>La barre des onglets. Le bouton décide s’ils sont gardés.</sub>
+</p>
+
+Fermez la fenêtre sans y penser : vos onglets sont là la fois suivante, avec les textes jamais enregistrés. Sur un ordinateur partagé, pressez **Ne pas garder les onglets** dans la barre. Rien n'est alors retenu, ni texte ni nom de fichier, et ce qui était gardé est effacé. La fermeture demande quand même avant de perdre les changements d'un fichier. Un texte qui n'a jamais eu de fichier, lui, disparaît.
+
+### Enregistrer
+
+Le nouveau texte est écrit à côté de l'ancien fichier et ne prend sa place qu'une fois complet. Si un autre programme a changé le fichier entre-temps, LUCID TEXT demande au lieu de l'écraser. Si l'encodage du fichier n'a pas l'un de vos caractères, il dit lequel et propose l'UTF-8.
+
+### Quatre menus, pas plus
+
+<p align="center">
+  <img src="docs/images/menu.png" alt="Le menu Fichier"><br>
+  <sub>Le menu Fichier.</sub>
+</p>
+
+Le reste est dans la barre d'état : cliquez l'encodage, les fins de ligne ou le langage pour les changer.
+
+## Raccourcis
+
+| Raccourci | Effet |
+|---|---|
+| `Ctrl+N`, `Ctrl+O` | Nouvel onglet, ouvrir |
+| `Ctrl+S`, `Ctrl+Maj+S` | Enregistrer, enregistrer sous |
+| `Ctrl+W`, `Ctrl+Maj+T` | Fermer l'onglet, rouvrir l'onglet fermé |
+| `Ctrl+Tab`, `Ctrl+Maj+Tab` | Onglet suivant, précédent |
+| `Ctrl+Maj+M` | Texte, côte à côte, aperçu |
+| `Alt+Z` | Retour à la ligne |
+| `Ctrl++`, `Ctrl+-`, `Ctrl+0` | Agrandir, réduire, taille normale |
+| `Ctrl+F`, `F3`, `Maj+F3` | Rechercher, suivant, précédent |
+| `Ctrl+H`, `Ctrl+G` | Remplacer, aller à une ligne |
+| `Ctrl+D` | Sélectionner le mot, puis le même plus loin, avec un curseur sur chacun |
+| `Ctrl`+clic | Un curseur de plus |
+| `Ctrl+L` | Sélectionner la ligne |
+| `Ctrl+Maj+D`, `Ctrl+Maj+K` | Dupliquer, supprimer la ligne |
+
+## Mises à jour
+
+LUCID TEXT cherche une nouvelle version sur GitHub peu après le lancement, puis toutes les quelques heures. Le menu Aide l'arrête. Une mise à jour signée par ce projet est mise en place et sert au lancement suivant. Le programme ne redémarre jamais tout seul : vous êtes peut-être en train d'écrire.
+
+> [!IMPORTANT]
+> Le projet n'a **pas encore de clé de signature**. D'ici là, le programme annonce une nouvelle version et n'en installe aucune : téléchargez-la dans les [versions](https://github.com/SimplementJohn/LUCID-TEXT/releases). Un `.deb` se met toujours à jour ainsi.
+
+### Vérifier un téléchargement
+
+Chaque fichier est construit par GitHub depuis les sources, avec une attestation :
+
+```sh
+gh attestation verify lucid-text-<version>-windows-x64.exe --repo SimplementJohn/LUCID-TEXT
+```
+
+Ou comparez son empreinte avec la ligne de `SHA256SUMS` : `Get-FileHash <fichier>` sous Windows, `sha256sum <fichier>` sous Linux. Le détail est dans [SECURITY.md](SECURITY.md).
+
+## Vos données
+
+Les réglages, les fichiers récents et les onglets gardés sont dans `%APPDATA%\Lucid Text`, sous Linux dans `~/.config/lucid-text`. Les textes gardés y sont **tels quels, non chiffrés**. « Ne pas garder les onglets » les efface.
+
+La seule connexion est la recherche de mises à jour, vers GitHub. Aucune télémétrie.
+
+## Limites
+
+- Pas de macOS.
+- Un seul thème, sombre.
+- Ni extensions, ni serveur de langage, ni arbre de dossiers : voir [ROADMAP.md](ROADMAP.md#out-of-scope).
+- Une ligne de plus de 4 096 octets n'a pas de couleurs. PowerShell n'en a pas encore non plus.
+- Le texte suit une grille de cases égales : l'arabe et les autres écritures liées s'affichent mal.
+- L'aperçu s'arrête à 16 Mo de Markdown, et son texte ne se sélectionne pas encore.
+- Les couleurs suivent des motifs et ne comprennent pas le code : un code inhabituel peut être mal coloré.
+- L'encodage d'un fichier sans marque est deviné. S'il est faux, cliquez-le dans la barre d'état et relisez le fichier avec un autre.
+- Pas encore essayé : Windows 10, un ordinateur ARM64, et l'usage quotidien sur un bureau Linux.
+
+## Compiler
+
+Il faut [rustup](https://rustup.rs/), et sous Windows les [Build Tools for Visual Studio](https://visualstudio.microsoft.com/downloads/) avec « Développement Desktop en C++ ». Sous Ubuntu ou Debian : `xargs sudo apt install -y < packaging/linux/build-packages.txt`.
+
+```sh
+git clone https://github.com/SimplementJohn/LUCID-TEXT
+cd LUCID-TEXT
+cargo run -p app              # le programme
+cargo run -p app -- --demo    # avec des textes inventés
+cargo build -p app --release  # target/release/lucid-text.exe
+```
+
+Le détail, le plan du code et les choix de conception sont dans le [README anglais](README.md#how-it-works) et dans [docs/decisions](docs/decisions/README.md).
+
+## Contribuer
+
+Les issues et les pull requests sont les bienvenues, en français ou en anglais. Commencez par [CONTRIBUTING.md](CONTRIBUTING.md), puis [GUARDRAILS.md](GUARDRAILS.md).
+
+## Licence
+
+[MIT](LICENSE). Les parties qui viennent d'autres projets sont nommées dans [NOTICE](NOTICE).

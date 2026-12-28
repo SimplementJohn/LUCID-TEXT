@@ -1,0 +1,239 @@
+<div align="center">
+
+<img src="crates/app/assets/icon/lucid-text-256.png" alt="LUCID TEXT logo" width="120">
+
+# LUCID TEXT
+
+**A very fast text editor in Rust. Tabs, any text file, and a Markdown preview beside the text when you want one.**
+
+[![Test](https://github.com/SimplementJohn/LUCID-TEXT/actions/workflows/test.yml/badge.svg)](https://github.com/SimplementJohn/LUCID-TEXT/actions/workflows/test.yml)
+[![Release](https://img.shields.io/github/v/release/SimplementJohn/LUCID-TEXT?color=f9ae58)](https://github.com/SimplementJohn/LUCID-TEXT/releases/latest)
+[![Rust](https://img.shields.io/badge/Rust-2024-dea584?logo=rust&logoColor=white)](https://www.rust-lang.org/)
+[![GPUI](https://img.shields.io/badge/UI-GPUI-c4642d)](https://www.gpui.rs/)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-3b3b3b)](#install)
+[![License: MIT](https://img.shields.io/badge/license-MIT-2ea043)](LICENSE)
+
+[Install](#install) · [Features](#features) · [Shortcuts](#shortcuts) · [How it works](#how-it-works) · [Updates](#updates) · [Limitations](#limitations) · [Build](#build-from-source) · [Roadmap](ROADMAP.md) · [Français](README.fr.md)
+
+<a href="https://github.com/SimplementJohn/LUCID-TEXT/releases/latest"><img src="docs/images/hero.png" alt="LUCID TEXT with a Markdown file and its preview side by side" width="900"></a><br>
+<sub>A Markdown file, with its preview beside it.</sub>
+
+</div>
+
+> [!NOTE]
+> LUCID TEXT is an independent project, not affiliated with Sublime HQ. It contains no file, icon or code of the program Sublime Text. Every picture here shows made-up texts.
+
+> [!WARNING]
+> **Status: early.** This is a first version. Keep a backup of what matters, and [say what goes wrong](https://github.com/SimplementJohn/LUCID-TEXT/issues).
+
+Sometimes you need a quick notepad, sometimes you read a long `.md`. LUCID TEXT does both in one small window, and has four menus: File, Edit, View, Help.
+
+## Install
+
+Everything is in the [latest release](https://github.com/SimplementJohn/LUCID-TEXT/releases/latest):
+
+| System | File |
+|---|---|
+| Windows 10 and 11 | `windows-x64.exe`, or `windows-arm64.exe` |
+| Ubuntu 22.04, Debian 12 and newer | `linux-x64.deb` |
+| Other Linux systems | `linux-x64.AppImage` |
+
+**Windows.** Start the `.exe`: it runs as it is. To keep it, choose **Install on This Computer...** in the Help menu. It needs no administrator rights. LUCID TEXT is then in the Start menu, in "Open with" for Markdown, text and other common text files, and in the settings of Windows, where you can uninstall it. What opens your files stays your choice.
+
+The program has no Authenticode signature: Windows may show "Windows protected your PC" at the first start. [Verify the download](#verify-a-download) first.
+
+**Ubuntu and Debian.** `sudo apt install ./lucid-text-*-linux-x64.deb`
+
+**AppImage.** Allow the file to run, start it, and choose **Install on This Computer...** in the Help menu to have it in the menu of your applications. `~/.local/share/lucid-text/LUCID-TEXT.AppImage --uninstall` removes it.
+
+## Features
+
+| | |
+|---|---|
+| **Fast** | A frame costs the same for ten lines or a million: only what you see is drawn. Files are read in the background |
+| **Any text** | UTF-8, UTF-16 and Windows-1252, with LF or CRLF. Each file keeps what it has. A file that is not text is shown as bytes |
+| **Markdown** | [Preview](#markdown-beside-the-text) beside the text, alone, or not at all |
+| **Tabs** | They [come back](#tabs-that-come-back-or-not), with the texts you never saved. Or nothing is kept: one button |
+| **Saving** | `Ctrl+S`, at once and without a question, [and never half a file](#saving) |
+| **Typing** | Letters [appear softly](#the-typing-effect), and the caret glides |
+| **Code** | Colours for many languages, several carets, search and replace with regular expressions |
+| **Quiet** | No account, no telemetry, no plugin. English and French, as your system |
+
+<!-- figures -->
+
+### Markdown beside the text
+
+<p align="center">
+  <img src="docs/images/markdown.png" alt="A Markdown text and its preview side by side"><br>
+  <sub>The text on the left, its preview on the right.</sub>
+</p>
+
+`Ctrl+Shift+M` goes from the text to both side by side, to the preview alone, and back. The two sides scroll together. Tables, task lists and code blocks with their colours are shown, and pictures that are on your computer. A picture on the web is not loaded: it would tell its server that you opened the text.
+
+### The typing effect
+
+<p align="center">
+  <img src="docs/images/typing.png" alt="Letters that appear while they are typed"><br>
+  <sub>The last letters are still appearing.</sub>
+</p>
+
+What you type fades in, what you erase fades out, and the caret glides between them. It is only a drawing: a letter is in the text as soon as you press the key. The effect comes from the SSH terminal of [RUSTY-RDC](https://github.com/SimplementJohn/RUSTY-RDC). It stops when animations are off in your system, and the View menu turns it off.
+
+### Tabs that come back, or not
+
+<p align="center">
+  <img src="docs/images/tabs.png" alt="The bar of the tabs with its button"><br>
+  <sub>The bar of the tabs. The button decides whether they are kept.</sub>
+</p>
+
+Close the window without a thought: your tabs are there the next time, and so are the texts you never saved. For a shared computer, press **Do not keep tabs** in the bar. Then nothing is remembered, neither texts nor names of files, and what was kept is erased. Closing still asks before the changes of a file are lost. A text that never had a file is simply gone.
+
+### Saving
+
+The new text is written beside the old file and takes its place only once it is complete. If another program changed the file meanwhile, LUCID TEXT asks instead of overwriting it. If the encoding of the file lacks one of your characters, it says which one, and proposes UTF-8.
+
+### Four menus, no more
+
+<p align="center">
+  <img src="docs/images/menu.png" alt="The File menu"><br>
+  <sub>The File menu.</sub>
+</p>
+
+The rest is in the status bar: click the encoding, the line endings or the language to change them.
+
+## Shortcuts
+
+| File and tabs | |
+|---|---|
+| `Ctrl+N` | New tab |
+| `Ctrl+O` | Open |
+| `Ctrl+S`, `Ctrl+Shift+S` | Save, save as |
+| `Ctrl+W` | Close the tab |
+| `Ctrl+Shift+T` | Open the closed tab again |
+| `Ctrl+Tab`, `Ctrl+Shift+Tab` | Next tab, previous tab |
+
+| View | |
+|---|---|
+| `Ctrl+Shift+M` | Text, side by side, preview |
+| `Alt+Z` | Word wrap |
+| `Ctrl++`, `Ctrl+-`, `Ctrl+0` | Larger, smaller, normal size |
+
+| Text | |
+|---|---|
+| `Ctrl+F`, `F3`, `Shift+F3` | Find, next, previous |
+| `Ctrl+H` | Replace |
+| `Ctrl+G` | Go to a line |
+| `Ctrl+D` | Select the word, then the next same one, with a caret in each |
+| `Ctrl`+click | One more caret |
+| `Ctrl+L` | Select the line |
+| `Ctrl+Shift+D` | Duplicate the line |
+| `Ctrl+Shift+K` | Delete the line |
+
+## Command line
+
+```text
+lucid-text [options] [file...]
+```
+
+| Option | Effect |
+|---|---|
+| `--demo` | Made-up texts. Nothing of yours is read or kept |
+| `--uninstall` | Removes the program of this user. Texts and settings stay |
+| `--version` | Prints the version |
+
+If LUCID TEXT runs already, its window takes the files.
+
+## How it works
+
+```mermaid
+flowchart TD
+    app["app: window, menus, saving, --demo"]
+    subgraph ui["crates/ui"]
+        editor["editor: the text, the typing effect"]
+        tabs["tabs"]
+        preview["preview: Markdown, bytes"]
+        uikit["ui-kit: colours, fonts"]
+    end
+    buffer["buffer: rope, carets, undo, search"]
+    files["files: encodings, saving, session"]
+    syntax["syntax: languages"]
+    updater["updater"]
+    win["win: Windows and Linux"]
+    app --> ui
+    app --> files
+    app --> updater
+    editor --> buffer
+    editor --> syntax
+    preview --> syntax
+    editor --> uikit
+    tabs --> uikit
+    preview --> uikit
+    uikit --> win
+```
+
+The text is a rope: a letter typed at the start of a large file moves nothing behind it, and a copy for the background is almost free. Reading, saving, colouring and the preview each work on such a copy, so the window never waits for them. [GPUI](https://www.gpui.rs/) draws on the graphics card.
+
+The reasons behind the main choices are in [docs/decisions](docs/decisions/README.md), and what must never happen to your texts is in [GUARDRAILS.md](GUARDRAILS.md).
+
+## Updates
+
+LUCID TEXT looks for a new version on GitHub, shortly after the start and then every few hours. The Help menu turns that off. An update that is signed by this project is put in place, and runs from the next start on. The program never restarts by itself: you may be writing.
+
+> [!IMPORTANT]
+> The project has **no signing key yet**. Until then the program tells you about a new version and installs none: download it from the [releases](https://github.com/SimplementJohn/LUCID-TEXT/releases). A `.deb` is always updated that way.
+
+### Verify a download
+
+Every file is built by GitHub from the tagged source, with an attestation:
+
+```sh
+gh attestation verify lucid-text-<version>-windows-x64.exe --repo SimplementJohn/LUCID-TEXT
+```
+
+Or compare its checksum with the line in `SHA256SUMS`: `Get-FileHash <file>` on Windows, `sha256sum <file>` on Linux. More in [SECURITY.md](SECURITY.md).
+
+## Your data
+
+Settings, recent files and kept tabs are in `%APPDATA%\Lucid Text`, on Linux in `~/.config/lucid-text`. Kept texts are there **as they are, not encrypted**. "Do not keep tabs" erases them.
+
+The only connection is the check for updates, to GitHub. No telemetry.
+
+## Limitations
+
+- No macOS.
+- One dark theme.
+- No plugins, no language server, no tree of folders: see [out of scope](ROADMAP.md#out-of-scope).
+- A line of more than 4,096 bytes has no colours. PowerShell has none yet either.
+- Text sits on a grid of equal cells: Arabic and other joined scripts do not look right.
+- The preview stops at 16 MB of Markdown, and its text cannot be selected yet.
+- Colours follow patterns and do not understand the code: unusual code can be coloured wrongly.
+- The encoding of a file without a mark is a guess. If it is wrong, click it in the status bar and read the file again with another one.
+- Under Linux, "Uninstall" is a command, not a button.
+- Not tried yet: Windows 10, an ARM64 computer, and daily use on a Linux desktop.
+
+## Build from source
+
+On Windows 10 or 11 you need:
+
+- [rustup](https://rustup.rs/). It installs the Rust version pinned in [rust-toolchain.toml](rust-toolchain.toml) by itself
+- [Build Tools for Visual Studio](https://visualstudio.microsoft.com/downloads/) with "Desktop development with C++", which includes the Windows SDK
+
+```sh
+git clone https://github.com/SimplementJohn/LUCID-TEXT
+cd LUCID-TEXT
+cargo run -p app              # the program
+cargo run -p app -- --demo    # with made-up texts, for screenshots
+cargo build -p app --release  # target/release/lucid-text.exe
+```
+
+On Ubuntu or Debian you need rustup and `xargs sudo apt install -y < packaging/linux/build-packages.txt`. `packaging/linux/package.sh` makes the `.deb` and the AppImage.
+
+NASM is not needed on Windows x64. Building **on an ARM64 computer** may also need CMake and clang (LLVM). If the repository is on a network drive, point `CARGO_TARGET_DIR` at a local folder: the build is very slow otherwise.
+
+## Contributing
+
+Issues and pull requests are welcome, in English or in French. Start with [CONTRIBUTING.md](CONTRIBUTING.md), then [GUARDRAILS.md](GUARDRAILS.md).
+
+## License
+
+[MIT](LICENSE). The updater, the installation and the typing effect come from [RUSTY-RDC](https://github.com/SimplementJohn/RUSTY-RDC), the project workflow from [rusty-teams](https://github.com/danieldaeschle/rusty-teams) by Daniel Däschle, the grammars from the projects that [two-face](https://github.com/CosmicHorrorDev/two-face) and bat bring together. See [NOTICE](NOTICE).

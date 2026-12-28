@@ -1,0 +1,5 @@
+//! Made-up texts, for the pictures of the README.
+
+pub const MARKDOWN: &str = include_str!("../assets/demo/welcome.md");
+pub const CODE: &str = include_str!("../assets/demo/ink.rs");
+pub const NOTE: &str = "Buy coffee\nCall Ada about the release\nWater the plants\n";

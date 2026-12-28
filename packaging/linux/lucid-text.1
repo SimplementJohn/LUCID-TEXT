@@ -1,0 +1,29 @@
+.TH LUCID-TEXT 1 "" "" "User Commands"
+.SH NAME
+lucid\-text \- very fast text editor with a Markdown preview
+.SH SYNOPSIS
+.B lucid\-text
+.RI [ options ]
+.RI [ file ...]
+.SH DESCRIPTION
+Opens each
+.I file
+in a tab. Without one, the tabs of the last time come back, unless they are not
+kept. When the program runs already, its window takes the files.
+.SH OPTIONS
+.TP
+.B \-\-demo
+Shows made-up texts. Nothing is read or kept.
+.TP
+.B \-\-uninstall
+Removes an AppImage installed for this user. Texts and settings stay.
+.TP
+.B \-\-version
+Prints the version.
+.SH FILES
+.TP
+.I ~/.config/lucid\-text
+Settings, the list of recent files, and the tabs of the last time with the texts
+that were not saved.
+.SH SEE ALSO
+https://github.com/SimplementJohn/LUCID\-TEXT
