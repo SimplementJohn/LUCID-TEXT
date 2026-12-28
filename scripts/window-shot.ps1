@@ -58,7 +58,7 @@ if ($Keys.Count -gt 0) {
     foreach ($key in $Keys) { [System.Windows.Forms.SendKeys]::SendWait($key); Start-Sleep -Milliseconds 400 }
     Start-Sleep -Seconds 1
 }
-$virtualKeys = @{ UP = 0x26; DOWN = 0x28; ENTER = 0x0D; TAB = 0x09; ESC = 0x1B; F2 = 0x71; BACK = 0x08 }
+$virtualKeys = @{ UP = 0x26; DOWN = 0x28; LEFT = 0x25; RIGHT = 0x27; ENTER = 0x0D; TAB = 0x09; ESC = 0x1B; F2 = 0x71; F10 = 0x79; BACK = 0x08 }
 foreach ($key in ($PostKeys | ForEach-Object { $_ -split ',' })) {
     if ($virtualKeys.ContainsKey($key)) {
         [void][Shot]::PostMessage($process.MainWindowHandle, 0x100, [IntPtr]$virtualKeys[$key], [IntPtr]0x01000001)

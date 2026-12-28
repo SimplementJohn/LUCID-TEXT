@@ -6,13 +6,13 @@ What we are building, in order. No dates. LUCID TEXT stays small and fast: what 
 
 The boxes are ticked once the code is there and was tried in the program.
 
-- [ ] Any text file, in tabs, with its encoding and line endings kept
+- [x] Any text file, in tabs, with its encoding and line endings kept
 - [ ] Saving that never loses a text
-- [ ] Tabs that come back, or that are not kept at all
-- [ ] The typing effect
+- [x] Tabs that come back, or that are not kept at all
+- [x] The typing effect
 - [ ] Several carets, search and replace, colours for code
-- [ ] A Markdown preview, beside the text or alone
-- [ ] Bytes of a file that is not text
+- [x] A Markdown preview, beside the text or alone
+- [x] Bytes of a file that is not text
 - [ ] Installs itself for the current user
 - [ ] Updates from GitHub, once the project has its key
 

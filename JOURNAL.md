@@ -16,6 +16,7 @@ Où en est LUCID TEXT, jour par jour. Le plus récent en premier. Les règles de
 - Relecture complète par une session neuve : 14 défauts trouvés, tous traités. Les plus graves : un texte tapé pendant le retour des onglets était perdu, fermer pendant un enregistrement le coupait, deux programmes pouvaient écraser leurs onglets.
 - Essai réel du programme sous Windows 11 : un second lancement ne donnait pas ses fichiers au premier. Corrigé, puis réessayé : 42 ms.
 - Démarrage : de 0,62 s à 0,4 s. L'objectif de 0,3 s n'est pas atteint, le reste est l'ouverture du pilote graphique.
+- Dépôt GitHub créé, privé pour l'instant. Première CI verte sous Windows et Linux.
 - Pas encore essayé : une mise à jour de bout en bout, Windows 10, un PC ARM, un vrai bureau Linux.
 
 ## 2026-12-28
