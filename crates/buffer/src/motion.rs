@@ -23,10 +23,26 @@ pub fn line_end(text: &Rope, offset: usize) -> usize {
 
 pub fn end_of_line(text: &Rope, line: usize) -> usize {
     if line + 1 < text.len_lines(LF) {
-        text.line_to_byte_idx(line + 1, LF) - 1
+        whole_break(text, text.line_to_byte_idx(line + 1, LF) - 1)
     } else {
         text.len()
     }
+}
+
+/// The start of the next line, or the end of the text.
+pub fn next_line(text: &Rope, offset: usize) -> usize {
+    let line = text.byte_to_line_idx(offset, LF) + 1;
+    if line < text.len_lines(LF) {
+        text.line_to_byte_idx(line, LF)
+    } else {
+        text.len()
+    }
+}
+
+/// A text with several kinds of line endings has its `\r\n` as they are. They are one character: never between them.
+pub fn whole_break(text: &Rope, offset: usize) -> usize {
+    let is_inside = offset > 0 && text.get_byte(offset) == Some(b'\n') && text.byte(offset - 1) == b'\r';
+    offset - usize::from(is_inside)
 }
 
 /// The first character of the line that is no space, or the end of the line.
@@ -49,6 +65,9 @@ pub fn next_character(text: &Rope, offset: usize) -> usize {
         return text.len();
     }
     let (first, second) = (text.byte(offset), text.get_byte(offset + 1));
+    if first == b'\r' && second == Some(b'\n') {
+        return offset + 2;
+    }
     if first == b'\n' || first < 0x80 && second.is_none_or(|byte| byte < 0x80) {
         return offset + 1;
     }
@@ -62,7 +81,7 @@ pub fn previous_character(text: &Rope, offset: usize) -> usize {
         return 0;
     }
     if text.byte(offset - 1) < 0x80 {
-        return offset - 1;
+        return whole_break(text, offset - 1);
     }
     let start = text.ceil_char_boundary(offset.saturating_sub(AROUND).max(line_start(text, offset)));
     let around = text.slice(start..offset).to_string();
@@ -90,6 +109,13 @@ fn class(c: char) -> Class {
 
 /// The end of the word, after the spaces before it. A line break is a stop of its own.
 pub fn next_word(text: &Rope, offset: usize) -> usize {
+    if text.get_byte(offset) == Some(b'\r') && text.get_byte(offset + 1) == Some(b'\n') {
+        return offset + 2;
+    }
+    whole_break(text, next_word_or_break(text, offset))
+}
+
+fn next_word_or_break(text: &Rope, offset: usize) -> usize {
     let mut at = offset;
     let mut characters = text.chars_at(offset).take_while(|c| *c != '\n').peekable();
     while let Some(c) = characters.next_if(|c| class(*c) == Class::Space) {
@@ -113,7 +139,11 @@ pub fn previous_word(text: &Rope, offset: usize) -> usize {
         at -= c.len_utf8();
     }
     let Some(kind) = characters.peek().map(|c| class(*c)) else {
-        return if at == offset { offset.saturating_sub(1) } else { at };
+        return if at == offset {
+            whole_break(text, offset.saturating_sub(1))
+        } else {
+            at
+        };
     };
     at - characters
         .take_while(|c| class(*c) == kind)
@@ -135,7 +165,8 @@ pub fn word_at(text: &Rope, offset: usize) -> Range<usize> {
     let before = text.chars_at(offset).reversed().take_while(same);
     let after = text.chars_at(offset).take_while(same);
     let length = |c: char| c.len_utf8();
-    offset - before.map(length).sum::<usize>()..offset + after.map(length).sum::<usize>()
+    let end = whole_break(text, offset + after.map(length).sum::<usize>());
+    offset - before.map(length).sum::<usize>()..end.max(offset)
 }
 
 /// The bracket beside the caret, and the one that belongs to it.

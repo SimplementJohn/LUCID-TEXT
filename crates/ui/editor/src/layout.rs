@@ -414,7 +414,8 @@ impl Layouts {
     pub fn place(&mut self, text: &Rope, offset: usize) -> Place {
         let at = text.byte_to_line_idx(offset, LF);
         let start = text.line_to_byte_idx(at, LF);
-        let (row, column) = self.line(text, at).place(offset - start);
+        let end = motion::end_of_line(text, at);
+        let (row, column) = self.line(text, at).place(offset.min(end) - start);
         Place { line: at, row, column }
     }
 

@@ -11,6 +11,8 @@ use crate::{Encoding, LineEnding, Stamp};
 
 /// How much of a file tells whether it is a text.
 const HEAD: usize = 8 * 1024;
+/// A text needs several times its size in memory, and running out of it would end the program.
+const MAX_TEXT: usize = 1 << 30;
 
 pub enum Content {
     Text {
@@ -29,7 +31,11 @@ pub struct Loaded {
 /// Finds the encoding. Saving the result unchanged gives the same bytes. Blocks: not for the interface thread.
 pub fn load(path: &Path) -> io::Result<Loaded> {
     let (bytes, stamp) = read(path)?;
-    let content = match detect(&bytes) {
+    let is_large = bytes.len() > MAX_TEXT;
+    if is_large && is_text(&bytes[..HEAD]) {
+        return Err(io::ErrorKind::FileTooLarge.into());
+    }
+    let content = match detect(&bytes).filter(|_| !is_large) {
         Some((encoding, text)) => into_text(&text, encoding),
         None => Content::Binary(bytes),
     };
@@ -41,6 +47,9 @@ pub fn load(path: &Path) -> io::Result<Loaded> {
 /// kind `InvalidData`.
 pub fn load_as(path: &Path, encoding: Encoding) -> io::Result<Loaded> {
     let (bytes, stamp) = read(path)?;
+    if bytes.len() > MAX_TEXT {
+        return Err(io::ErrorKind::FileTooLarge.into());
+    }
     let (marked, unmarked) = encoding.variants();
     let (encoding, content) = match bytes.strip_prefix(marked.mark()) {
         Some(content) => (marked, content),

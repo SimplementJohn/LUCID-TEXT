@@ -11,6 +11,13 @@ Où en est LUCID TEXT, jour par jour. Le plus récent en premier. Les règles de
   3. [ ] Essayer sur Windows 10, un PC ARM et un vrai bureau Linux
 - **À savoir** : même base que RUSTY-RDC pour le dépôt, les mises à jour et l'installation. La clé de RUSTY-RDC ne sert jamais ici.
 
+## 2026-12-29
+
+- Relecture complète par une session neuve : 14 défauts trouvés, tous traités. Les plus graves : un texte tapé pendant le retour des onglets était perdu, fermer pendant un enregistrement le coupait, deux programmes pouvaient écraser leurs onglets.
+- Essai réel du programme sous Windows 11 : un second lancement ne donnait pas ses fichiers au premier. Corrigé, puis réessayé : 42 ms.
+- Démarrage : de 0,62 s à 0,4 s. L'objectif de 0,3 s n'est pas atteint, le reste est l'ouverture du pilote graphique.
+- Pas encore essayé : une mise à jour de bout en bout, Windows 10, un PC ARM, un vrai bureau Linux.
+
 ## 2026-12-28
 
 - Début du projet : un éditeur de texte très rapide, avec un aperçu Markdown à côté du texte quand on le veut.

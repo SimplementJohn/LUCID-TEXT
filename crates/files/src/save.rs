@@ -27,12 +27,16 @@ pub enum SaveError {
 
 type Replace = fn(from: &Path, to: &Path) -> io::Result<()>;
 
-static REPLACE: OnceLock<Replace> = OnceLock::new();
+/// Whether the file has other names, on Windows.
+type IsShared = fn(&Path) -> bool;
+
+static REPLACE: OnceLock<(Replace, IsShared)> = OnceLock::new();
 
 /// Puts a complete new file in the place of an existing one, better than a rename can: on Windows, `ReplaceFileW` keeps
-/// the access rights and the other streams of the file. A rename follows if it fails. Only the first call counts.
-pub fn set_replace(replace: Replace) {
-    _ = REPLACE.set(replace);
+/// the access rights and the other streams of the file. A rename follows if it fails. A file for which `is_shared` says
+/// that it has other names is written in place, so that they all keep the same text. Only the first call counts.
+pub fn set_replace(replace: Replace, is_shared: IsShared) {
+    _ = REPLACE.set((replace, is_shared));
 }
 
 /// Writes the text so that at any moment the disk has the old file or the new one, complete. `expected` is what the
@@ -166,6 +170,9 @@ fn temporary(target: &Path, old: Option<&Metadata>) -> io::Result<NamedTempFile>
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
     if let Some(old) = old {
+        if REPLACE.get().is_some_and(|(_, is_shared)| is_shared(target)) {
+            return Err(io::Error::other("the other names of the file would keep the old text"));
+        }
         // Hidden, system, archive, not indexed: those that can be given at the start.
         #[cfg(windows)]
         options.attributes(old.file_attributes() & 0x2026);
@@ -197,7 +204,7 @@ fn temporary(target: &Path, old: Option<&Metadata>) -> io::Result<NamedTempFile>
 
 fn replace(file: NamedTempFile, target: &Path, exists: bool) -> io::Result<()> {
     let mut file = file.into_temp_path();
-    let kept = exists && REPLACE.get().is_some_and(|replace| replace(&file, target).is_ok());
+    let kept = exists && REPLACE.get().is_some_and(|(replace, _)| replace(&file, target).is_ok());
     let renamed = if kept { Ok(()) } else { fs::rename(&file, target) };
     // `ReplaceFileW` can fail with the old file already gone: the new text is then in the temporary file only.
     if renamed.is_ok() || (exists && !target.exists()) {

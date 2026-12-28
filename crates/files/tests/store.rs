@@ -185,6 +185,16 @@ fn recent_files_are_few_and_once() {
 }
 
 #[test]
+fn the_tabs_belong_to_one_program() {
+    let (_folder, store) = store();
+    let first = store.own();
+    assert!(first.is_some());
+    assert!(store.own().is_none());
+    drop(first);
+    assert!(store.own().is_some());
+}
+
+#[test]
 fn a_path_that_is_no_unicode() {
     #[cfg(windows)]
     let path: std::ffi::OsString = std::os::windows::ffi::OsStringExt::from_wide(&[0x43, 0x3A, 0x5C, 0xD800, 0x61]);

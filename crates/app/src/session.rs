@@ -4,10 +4,10 @@ use std::{
     io,
     path::PathBuf,
     sync::{
-        Mutex, PoisonError,
+        Arc, Mutex, PoisonError,
         atomic::{AtomicU64, Ordering},
     },
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use buffer::Rope;
@@ -32,7 +32,7 @@ impl Writer {
         self.asked.fetch_add(1, Ordering::Relaxed) + 1
     }
 
-    fn write(&self, turn: u64, write: impl FnOnce() -> io::Result<()>) -> io::Result<()> {
+    pub fn write(&self, turn: u64, write: impl FnOnce() -> io::Result<()>) -> io::Result<()> {
         let mut written = self.written.lock().unwrap_or_else(PoisonError::into_inner);
         if turn <= *written {
             return Ok(());
@@ -40,6 +40,53 @@ impl Writer {
         write()?;
         *written = turn;
         Ok(())
+    }
+
+    /// Adds to what is there, unless it was replaced since.
+    pub fn add(&self, turn: u64, write: impl FnOnce() -> io::Result<()>) -> io::Result<()> {
+        let written = self.written.lock().unwrap_or_else(PoisonError::into_inner);
+        if turn <= *written { Ok(()) } else { write() }
+    }
+
+    /// For a write in the background.
+    pub fn turn(self: &Arc<Self>) -> (Arc<Self>, u64) {
+        (self.clone(), self.ask())
+    }
+}
+
+/// What goes to the disk in the background.
+#[derive(Default)]
+pub struct Writers {
+    pub session: Arc<Writer>,
+    pub recent: Arc<Writer>,
+    pub preferences: Arc<Writer>,
+    /// One more owner for each text that is being saved.
+    saves: Arc<()>,
+}
+
+impl Writers {
+    /// Nothing of the tabs and of the names of files stays, also when one of the two fails.
+    fn clear(&self, store: &Store) -> io::Result<()> {
+        let session = self.session.write(self.session.ask(), || store.clear_session());
+        let recent = self.recent.write(self.recent.ask(), || store.clear_recent());
+        session.and(recent)
+    }
+
+    /// Under way until the result is dropped.
+    pub fn save(&self) -> Arc<()> {
+        self.saves.clone()
+    }
+
+    pub fn is_saving(&self) -> bool {
+        Arc::strong_count(&self.saves) > 1
+    }
+
+    /// Only when the program ends: it stops the window.
+    pub fn wait_for_saves(&self, patience: Duration) {
+        let start = Instant::now();
+        while self.is_saving() && start.elapsed() < patience {
+            std::thread::sleep(Duration::from_millis(10));
+        }
     }
 }
 
@@ -95,43 +142,70 @@ impl Workspace {
         if self.preferences.forget_tabs || self.is_restoring || self.store.is_none() {
             return;
         }
+        self.session_is_old = true;
+        // Not later with each key: who writes without a pause must not lose it all in a crash.
+        if self.session_timer.is_some() {
+            return;
+        }
         self.session_timer = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(PAUSE).await;
-            _ = this.update(cx, |this, cx| {
-                if this.preferences.forget_tabs {
-                    return;
+            loop {
+                cx.background_executor().timer(PAUSE).await;
+                match this.update(cx, |this, cx| this.write_session(cx)) {
+                    Ok(Some(written)) => written.await,
+                    _ => return,
                 }
-                let Some(store) = this.store.clone() else { return };
-                let (kept, active) = this.kept(cx);
-                let (writer, turn) = (this.writer.clone(), this.writer.ask());
-                cx.background_executor()
-                    .spawn(async move {
-                        let session = session(kept, active);
-                        if let Err(error) = writer.write(turn, || store.save_session(&session)) {
-                            log::error!("the session is not saved: {error}");
-                        }
-                    })
-                    .detach();
-            });
+            }
         }));
+    }
+
+    /// `None` when all is written.
+    fn write_session(&mut self, cx: &mut Context<Self>) -> Option<Task<()>> {
+        let store = self
+            .store
+            .clone()
+            .filter(|_| self.session_is_old && !self.preferences.forget_tabs);
+        let Some(store) = store else {
+            self.session_timer = None;
+            return None;
+        };
+        self.session_is_old = false;
+        let (kept, active) = self.kept(cx);
+        let (writer, turn) = self.writers.session.turn();
+        Some(cx.background_executor().spawn(async move {
+            let session = session(kept, active);
+            if let Err(error) = writer.write(turn, || store.save_session(&session)) {
+                log::error!("the session is not saved: {error}");
+            }
+        }))
     }
 
     /// Before the window closes.
     pub fn keep_session_now(&mut self, cx: &mut Context<Self>) -> io::Result<()> {
         self.session_timer = None;
         let Some(store) = self.store.clone() else { return Ok(()) };
-        // The old session is still the right one.
-        if self.is_restoring {
-            return Ok(());
-        }
         let (kept, active) = self.kept(cx);
-        let session = session(kept, active);
-        self.writer.write(self.writer.ask(), || store.save_session(&session))
+        let mut session = session(kept, active);
+        if self.is_restoring {
+            // The tabs of the last time are not back yet: they stay, and what was written meanwhile goes after them.
+            if session.tabs.is_empty() {
+                return Ok(());
+            }
+            // Read once: closing the window and ending the program both come here.
+            let old = self
+                .not_restored
+                .get_or_insert_with(|| store.session().unwrap_or_default());
+            let mut old = old.clone();
+            session.active += old.tabs.len();
+            old.tabs.append(&mut session.tabs);
+            session.tabs = old.tabs;
+        }
+        let writer = &self.writers.session;
+        writer.write(writer.ask(), || store.save_session(&session))
     }
 
     pub fn set_forget(&mut self, forget: bool, cx: &mut Context<Self>) {
         self.preferences.forget_tabs = forget;
-        self.save_preferences(cx);
+        self.save_preferences_now();
         if !forget {
             self.say(
                 tr(
@@ -145,11 +219,8 @@ impl Workspace {
         }
         self.session_timer = None;
         if let Some(store) = self.store.clone() {
-            let cleared = self.writer.write(self.writer.ask(), || {
-                store.clear_session()?;
-                store.clear_recent()
-            });
-            if let Err(error) = cleared {
+            self.recent.clear();
+            if let Err(error) = self.writers.clear(&store) {
                 log::error!("the session is not cleared: {error}");
                 let text = tr(
                     "La mémoire des onglets n'est pas effacée",
@@ -172,6 +243,19 @@ impl Workspace {
     pub fn restore(&mut self, files: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
         let store = self.store.clone().filter(|_| !self.preferences.forget_tabs);
         let Some(store) = store else {
+            // What a crash may have left.
+            if let Some(store) = self.store.clone() {
+                let (session, recent) = (self.writers.session.turn(), self.writers.recent.turn());
+                cx.background_executor()
+                    .spawn(async move {
+                        let session = session.0.write(session.1, || store.clear_session());
+                        let recent = recent.0.write(recent.1, || store.clear_recent());
+                        if let Err(error) = session.and(recent) {
+                            log::error!("the session is not cleared: {error}");
+                        }
+                    })
+                    .detach();
+            }
             self.first_tab(files, window, cx);
             return;
         };
@@ -190,6 +274,7 @@ impl Workspace {
                 }
                 this.is_restoring = false;
                 this.first_tab(files, window, cx);
+                this.session_changed(cx);
                 if missing > 0 {
                     let text = tr("Fichiers introuvables", "Files that are gone");
                     this.say(format!("{text} : {missing}"), false, cx);
@@ -208,14 +293,34 @@ impl Workspace {
         }
     }
 
-    pub fn save_preferences(&self, cx: &mut Context<Self>) {
+    /// A moment later: the wheel changes the size of the text many times in a row.
+    pub fn save_preferences(&mut self, cx: &mut Context<Self>) {
+        self.preferences_timer = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(PAUSE).await;
+            let written = this.update(cx, |this, cx| {
+                let store = this.store.clone()?;
+                let preferences = this.preferences.clone();
+                let (writer, turn) = this.writers.preferences.turn();
+                Some(cx.background_executor().spawn(async move {
+                    if let Err(error) = writer.write(turn, || store.save_preferences(&preferences)) {
+                        log::warn!("the preferences are not saved: {error}");
+                    }
+                }))
+            });
+            if let Ok(Some(written)) = written {
+                written.await;
+            }
+        }));
+        cx.notify();
+    }
+
+    pub fn save_preferences_now(&mut self) {
+        self.preferences_timer = None;
         let Some(store) = self.store.clone() else { return };
-        let preferences = self.preferences.clone();
-        // Small, and in order.
-        if let Err(error) = store.save_preferences(&preferences) {
+        let writer = &self.writers.preferences;
+        if let Err(error) = writer.write(writer.ask(), || store.save_preferences(&self.preferences)) {
             log::warn!("the preferences are not saved: {error}");
         }
-        cx.notify();
     }
 
     pub fn remember_window(&mut self, window: &Window, cx: &mut Context<Self>) {
@@ -235,10 +340,7 @@ impl Workspace {
             return;
         }
         (self.preferences.window, self.preferences.maximized) = (Some(place), maximized);
-        self.window_timer = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(PAUSE).await;
-            _ = this.update(cx, |this, cx| this.save_preferences(cx));
-        }));
+        self.save_preferences(cx);
     }
 }
 

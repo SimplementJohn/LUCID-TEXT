@@ -59,7 +59,14 @@ Le programme n'a pas de signature Authenticode : Windows peut afficher « Window
 | **Code** | Des couleurs pour de nombreux langages, plusieurs curseurs, recherche et remplacement avec expressions régulières |
 | **Discret** | Ni compte, ni télémétrie, ni extension. En français ou en anglais, comme votre système |
 
-<!-- figures -->
+Mesuré sur le PC Windows 11 du mainteneur, avec la version finale :
+
+| | |
+|---|---|
+| Du lancement à la première image | environ 0,4 s, surtout pour ouvrir le pilote graphique |
+| Lire un fichier texte de 100 Mo | 0,13 s |
+| Y taper une lettre, changement et dessin | 0,3 ms |
+| L'enregistrer | 0,16 s |
 
 ### Markdown à côté du texte
 
@@ -86,7 +93,7 @@ Ce que vous tapez apparaît en douceur, ce que vous effacez s'en va de même, et
   <sub>La barre des onglets. Le bouton décide s’ils sont gardés.</sub>
 </p>
 
-Fermez la fenêtre sans y penser : vos onglets sont là la fois suivante, avec les textes jamais enregistrés. Sur un ordinateur partagé, pressez **Ne pas garder les onglets** dans la barre. Rien n'est alors retenu, ni texte ni nom de fichier, et ce qui était gardé est effacé. La fermeture demande quand même avant de perdre les changements d'un fichier. Un texte qui n'a jamais eu de fichier, lui, disparaît.
+Fermez la fenêtre sans y penser : vos onglets sont là la fois suivante, avec les textes jamais enregistrés. Sur un ordinateur partagé, pressez **Ne pas garder les onglets** dans la barre. Rien n'est alors retenu, ni texte ni nom de fichier, et ce qui était gardé est effacé. La fermeture demande quand même avant de perdre les changements d'un fichier. Un texte qui n'a jamais eu de fichier, lui, disparaît. Deux limites : Windows tient sa propre liste de fichiers récents, que LUCID TEXT ne touche pas, et rien n'est demandé quand Windows s'arrête.
 
 ### Enregistrer
 
@@ -146,6 +153,7 @@ La seule connexion est la recherche de mises à jour, vers GitHub. Aucune télé
 
 - Pas de macOS.
 - Un seul thème, sombre.
+- Un texte de plus de 1 Go ne s'ouvre pas.
 - Ni extensions, ni serveur de langage, ni arbre de dossiers : voir [ROADMAP.md](ROADMAP.md#out-of-scope).
 - Une ligne de plus de 4 096 octets n'a pas de couleurs. PowerShell n'en a pas encore non plus.
 - Le texte suit une grille de cases égales : l'arabe et les autres écritures liées s'affichent mal.

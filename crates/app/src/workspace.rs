@@ -1,6 +1,6 @@
 //! The window: its tabs, and what every command does.
 
-use std::{path::PathBuf, sync::Arc, time::Duration};
+use std::{path::PathBuf, time::Duration};
 
 use buffer::Rope;
 use editor::{Editor, EditorEvent};
@@ -16,14 +16,16 @@ use crate::{
     command::{Command, Run},
     demo,
     dialog::{Choice, Closed, Dialog},
-    document::{Body, Document, View, first_line},
+    document::{Body, Document, View, first_line, same_path},
     menu::{self, Item, Menu, MenuEvent, Places},
-    session::Writer,
+    session::Writers,
     updates::Updates,
 };
 
 const TEXT_SIZES: std::ops::RangeInclusive<f32> = 8.0..=40.0;
 const LATER_STARTS: Duration = Duration::from_millis(60);
+/// How often to look whether a save has ended.
+const SAVES: Duration = Duration::from_millis(50);
 /// Closed files that can be opened again.
 const CLOSED: usize = 30;
 
@@ -55,9 +57,15 @@ pub struct Workspace {
     divides: bool,
     /// Nothing is remembered before the last tabs are back, or they would be lost.
     pub is_restoring: bool,
-    pub writer: Arc<Writer>,
+    /// The tabs of the last time, when the window closes before they are back.
+    pub not_restored: Option<files::Session>,
+    pub writers: Writers,
+    /// Runs while something of the session is still to be written.
     pub session_timer: Option<Task<()>>,
-    pub window_timer: Option<Task<()>>,
+    pub session_is_old: bool,
+    pub preferences_timer: Option<Task<()>>,
+    /// The window goes when this ends.
+    closing: Option<Task<()>>,
     pub updates: Updates,
     pub is_demo: bool,
     can_close: bool,
@@ -84,6 +92,11 @@ impl Workspace {
                 }
             }),
             cx.observe_window_bounds(window, |this, window, cx| this.remember_window(window, cx)),
+            // Also when the system shuts down, which does not ask the window.
+            cx.on_app_quit(|this, cx| {
+                this.keep_all(cx);
+                std::future::ready(())
+            }),
         ];
         let weak = cx.weak_entity();
         window.on_window_should_close(cx, move |window, cx| {
@@ -105,9 +118,12 @@ impl Workspace {
             share: 0.5,
             divides: false,
             is_restoring: false,
-            writer: Arc::default(),
+            not_restored: None,
+            writers: Writers::default(),
             session_timer: None,
-            window_timer: None,
+            session_is_old: false,
+            preferences_timer: None,
+            closing: None,
             updates: Updates::new(),
             is_demo: arguments.demo.is_some(),
             can_close: false,
@@ -118,6 +134,13 @@ impl Workspace {
             this.show_demo(demo, window, cx);
         } else {
             this.restore(arguments.files, window, cx);
+            if this.store.is_none() && !arguments.measure {
+                let text = tr(
+                    "Rien ne sera gardé à la fermeture",
+                    "Nothing will be kept when you close",
+                );
+                this.say(text, false, cx);
+            }
             if !arguments.measure {
                 this.follow_updates(cx);
             }
@@ -148,12 +171,18 @@ impl Workspace {
         cx.on_next_frame(window, move |this, window, cx| match demo {
             Demo::Menu => this.open_menu(Opened::Bar(0), None, window, cx),
             Demo::Dialog => this.close_tab(1, window, cx),
+            Demo::Tabs => {
+                this.tabs.update(cx, |tabs, cx| tabs.set_forget(true, cx));
+                this.set_forget(true, cx);
+            }
             Demo::Text | Demo::Side => {}
         });
     }
 
     fn follow_starts(&mut self, starts: Starts, window: &Window, cx: &mut Context<Self>) {
         cx.spawn_in(window, async move |this, cx| {
+            // All of it: with only `files` in here, the receiver would be dropped and later starts reach nobody.
+            let starts = starts;
             loop {
                 cx.background_executor().timer(LATER_STARTS).await;
                 let Ok(files) = starts.files.try_recv() else {
@@ -393,6 +422,15 @@ impl Workspace {
 
     pub fn close_tab(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
         let Some(document) = self.document(id) else { return };
+        if document.is_saving {
+            // It may fail, and the text is then only here.
+            cx.spawn_in(window, async move |this, cx| {
+                cx.background_executor().timer(SAVES).await;
+                _ = this.update_in(cx, |this, window, cx| this.close_tab(id, window, cx));
+            })
+            .detach();
+            return;
+        }
         if !document.has_unsaved(cx) {
             return self.remove(id, window, cx);
         }
@@ -491,7 +529,7 @@ impl Workspace {
     }
 
     pub fn note_recent(&mut self, path: PathBuf, cx: &mut Context<Self>) {
-        self.recent.retain(|known| *known != path);
+        self.recent.retain(|known| !same_path(known, &path));
         self.recent.insert(0, path.clone());
         self.recent.truncate(15);
         // What is open is not written down for who wants nothing remembered.
@@ -499,9 +537,10 @@ impl Workspace {
             return;
         }
         if let Some(store) = self.store.clone() {
+            let (writer, turn) = self.writers.recent.turn();
             cx.background_executor()
                 .spawn(async move {
-                    if let Err(error) = store.add_recent(&path) {
+                    if let Err(error) = writer.add(turn, || store.add_recent(&path)) {
                         log::warn!("the recent files are not saved: {error}");
                     }
                 })
@@ -588,10 +627,22 @@ impl Workspace {
         // The preview gives whole paths. A server of a link must not get the sign-in of the user.
         let path = PathBuf::from(link);
         let is_network = link.starts_with("\\\\") || link.starts_with("//");
-        if !is_network && path.is_absolute() && path.is_file() {
-            return self.open_files(vec![path], window, cx);
-        }
-        self.say(tr("Lien introuvable", "The link leads nowhere"), false, cx);
+        cx.spawn_in(window, async move |this, cx| {
+            // The drive may take its time.
+            let look = path.clone();
+            let work = cx
+                .background_executor()
+                .spawn(async move { !is_network && look.is_absolute() && look.is_file() });
+            let is_there = work.await;
+            _ = this.update_in(cx, |this, window, cx| {
+                if is_there {
+                    this.open_files(vec![path], window, cx);
+                } else {
+                    this.say(tr("Lien introuvable", "The link leads nowhere"), false, cx);
+                }
+            });
+        })
+        .detach();
     }
 
     // Questions, short words, menus.
@@ -798,8 +849,15 @@ impl Workspace {
             }
             Command::ClearRecent => {
                 self.recent.clear();
-                if let Some(Err(error)) = self.store.as_ref().map(Store::clear_recent) {
-                    log::warn!("the recent files are not cleared: {error}");
+                if let Some(store) = self.store.clone() {
+                    let (writer, turn) = self.writers.recent.turn();
+                    cx.background_executor()
+                        .spawn(async move {
+                            if let Err(error) = writer.write(turn, || store.clear_recent()) {
+                                log::warn!("the recent files are not cleared: {error}");
+                            }
+                        })
+                        .detach();
                 }
             }
             Command::Save => self.save(self.active, false, window, cx),
@@ -949,10 +1007,17 @@ impl Workspace {
         if self.dialog.is_some() {
             return false;
         }
+        if self.documents.iter().any(|document| document.is_saving) || self.writers.is_saving() {
+            // The end of the program would cut them off.
+            self.close_after_saving(window, cx);
+            return false;
+        }
         self.remember_window(window, cx);
+        self.save_preferences_now();
         if self.preferences.forget_tabs || self.store.is_none() {
             // Texts without a file were never meant to stay: the button says so.
-            let unsaved = |document: &&Document| document.has_unsaved(cx) && document.path.is_some();
+            let is_meant = self.preferences.forget_tabs;
+            let unsaved = |document: &&Document| document.has_unsaved(cx) && (document.path.is_some() || !is_meant);
             let names: Vec<String> = self
                 .documents
                 .iter()
@@ -980,6 +1045,39 @@ impl Workspace {
                 !any
             }
         }
+    }
+
+    fn close_after_saving(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.closing.is_some() {
+            return;
+        }
+        self.say(tr("Enregistrement en cours...", "Saving..."), true, cx);
+        self.closing = Some(cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor().timer(SAVES).await;
+            _ = this.update_in(cx, |this, window, cx| {
+                this.closing = None;
+                // Asks as always if a save failed.
+                if this.may_close(window, cx) {
+                    window.remove_window();
+                }
+            });
+        }));
+    }
+
+    /// The program ends, whoever wants it.
+    fn keep_all(&mut self, cx: &mut Context<Self>) {
+        if self.is_demo {
+            return;
+        }
+        self.save_preferences_now();
+        if !self.preferences.forget_tabs
+            && !self.can_close
+            && let Err(error) = self.keep_session_now(cx)
+        {
+            log::error!("the session is not saved: {error}");
+        }
+        // Windows gives a program five seconds.
+        self.writers.wait_for_saves(Duration::from_secs(3));
     }
 
     fn ask_to_quit(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {

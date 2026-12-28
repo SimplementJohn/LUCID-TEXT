@@ -403,7 +403,7 @@ impl Buffer {
                 end = text.line_to_byte_idx(block.end, LF);
             } else if block.start > 0 {
                 // The last line has no break of its own.
-                start -= 1;
+                start = motion::end_of_line(text, block.start - 1);
             }
             edits.push(Edit {
                 start,
@@ -459,8 +459,7 @@ impl Buffer {
         let text = self.text();
         let selections = self.selections().map(|selection| {
             let start = motion::line_start(text, selection.start());
-            let end = (motion::line_end(text, selection.end()) + 1).min(text.len());
-            Selection::new(start, end)
+            Selection::new(start, motion::next_line(text, selection.end()))
         });
         self.select(selections);
     }

@@ -8,9 +8,15 @@ pub enum Language {
     French,
 }
 
+static LANGUAGE: OnceLock<Language> = OnceLock::new();
+
+/// Before the first text: in place of the language of the system.
+pub fn choose(language: Language) {
+    _ = LANGUAGE.set(language);
+}
+
 /// English when nothing is closer.
 pub fn language() -> Language {
-    static LANGUAGE: OnceLock<Language> = OnceLock::new();
     *LANGUAGE.get_or_init(of_system)
 }
 

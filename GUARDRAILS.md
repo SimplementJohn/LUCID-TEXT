@@ -17,9 +17,9 @@ People trust an editor with the only copy of what they wrote. Speed and looks co
 
 ## Closing, crashing, updating
 
-1. With kept tabs, a text that was never saved comes back at the next start, also after a crash. At most the last moments are lost.
+1. With kept tabs, a text that was never saved comes back at the next start, also after a crash. At most the last moments are lost. The program does not end while a file is being written.
 2. With "Do not keep tabs", closing asks before the changes of a file are lost. A text that never had a file goes without a question, and the hint of the button says so.
-3. With "Do not keep tabs", nothing is remembered: no text, no name of a file, no list of recent files. What was kept before is erased when it is turned on.
+3. With "Do not keep tabs", nothing is remembered: no text, no name of a file, no list of recent files. What was kept before is erased when it is turned on. The lists that the system itself keeps are not ours.
 4. The program never restarts by itself. An update waits for the next start: somebody may be writing.
 5. A list of tabs that cannot be read is set aside, never written over.
 

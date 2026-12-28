@@ -59,7 +59,14 @@ The program has no Authenticode signature: Windows may show "Windows protected y
 | **Code** | Colours for many languages, several carets, search and replace with regular expressions |
 | **Quiet** | No account, no telemetry, no plugin. English and French, as your system |
 
-<!-- figures -->
+Measured on the Windows 11 computer of the maintainer, with the release build:
+
+| | |
+|---|---|
+| Start until the first picture | about 0.4 s, most of it to open the graphics driver |
+| Read a text file of 100 MB | 0.13 s |
+| Type a letter in it, change and drawing | 0.3 ms |
+| Save it | 0.16 s |
 
 ### Markdown beside the text
 
@@ -86,7 +93,7 @@ What you type fades in, what you erase fades out, and the caret glides between t
   <sub>The bar of the tabs. The button decides whether they are kept.</sub>
 </p>
 
-Close the window without a thought: your tabs are there the next time, and so are the texts you never saved. For a shared computer, press **Do not keep tabs** in the bar. Then nothing is remembered, neither texts nor names of files, and what was kept is erased. Closing still asks before the changes of a file are lost. A text that never had a file is simply gone.
+Close the window without a thought: your tabs are there the next time, and so are the texts you never saved. For a shared computer, press **Do not keep tabs** in the bar. Then nothing is remembered, neither texts nor names of files, and what was kept is erased. Closing still asks before the changes of a file are lost. A text that never had a file is simply gone. Two limits: Windows has its own list of recent files, which LUCID TEXT does not touch, and it asks nothing when it shuts down.
 
 ### Saving
 
@@ -138,6 +145,7 @@ lucid-text [options] [file...]
 | Option | Effect |
 |---|---|
 | `--demo` | Made-up texts. Nothing of yours is read or kept |
+| `--lang=en`, `--lang=fr` | The language of the interface, instead of the one of the system |
 | `--uninstall` | Removes the program of this user. Texts and settings stay |
 | `--version` | Prints the version |
 
@@ -202,6 +210,7 @@ The only connection is the check for updates, to GitHub. No telemetry.
 
 - No macOS.
 - One dark theme.
+- A text of more than 1 GB does not open.
 - No plugins, no language server, no tree of folders: see [out of scope](ROADMAP.md#out-of-scope).
 - A line of more than 4,096 bytes has no colours. PowerShell has none yet either.
 - Text sits on a grid of equal cells: Arabic and other joined scripts do not look right.

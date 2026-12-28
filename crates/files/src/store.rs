@@ -26,6 +26,8 @@ const UNREADABLE: &str = "session.unreadable.json";
 const PREFERENCES: &str = "preferences.json";
 const RECENT: &str = "recent.json";
 const LOCK: &str = "lock";
+/// Locked as long as the program that has the tabs runs.
+const OWNER: &str = "owner";
 
 /// The open tabs.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -110,6 +112,27 @@ impl Store {
         &self.folder
     }
 
+    /// The tabs belong to one program at a time: two would overwrite each other's. Holds them until the file is
+    /// dropped, or the program ends in any way. `None`: another one has them.
+    pub fn own(&self) -> Option<File> {
+        _ = fs::create_dir_all(&self.folder);
+        let file = File::options()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(self.folder.join(OWNER))
+            .ok()?;
+        for _ in 0..50 {
+            match file.try_lock() {
+                // Some drives have no locks.
+                Ok(()) | Err(fs::TryLockError::Error(_)) => return Some(file),
+                // The one before may be ending.
+                Err(fs::TryLockError::WouldBlock) => thread::sleep(Duration::from_millis(10)),
+            }
+        }
+        None
+    }
+
     /// `None` when nothing was kept, or nothing of it can be read.
     pub fn session(&self) -> Option<Session> {
         let _lock = self.lock();
@@ -131,6 +154,10 @@ impl Store {
 
     /// Deletes every copy, also what a crash may have left.
     pub fn clear_session(&self) -> io::Result<()> {
+        self.clear("session.")
+    }
+
+    fn clear(&self, start: &str) -> io::Result<()> {
         let _lock = self.lock();
         let entries = match fs::read_dir(&self.folder) {
             Ok(entries) => entries,
@@ -140,7 +167,7 @@ impl Store {
         let mut result = Ok(());
         for entry in entries {
             let entry = entry?;
-            if entry.file_name().to_string_lossy().starts_with("session.") {
+            if entry.file_name().to_string_lossy().starts_with(start) {
                 result = result.and(patiently(|| fs::remove_file(entry.path())));
             }
         }
@@ -181,11 +208,7 @@ impl Store {
     }
 
     pub fn clear_recent(&self) -> io::Result<()> {
-        let _lock = self.lock();
-        match patiently(|| fs::remove_file(self.folder.join(RECENT))) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-            _ => Ok(()),
-        }
+        self.clear("recent.")
     }
 
     fn read_recent(&self) -> Vec<PathBuf> {

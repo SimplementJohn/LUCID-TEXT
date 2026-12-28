@@ -2,10 +2,14 @@
 
 use std::path::{Path, PathBuf};
 
+use win::i18n::Language;
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Arguments {
     /// Made-up texts, and nothing of the user's.
     pub demo: Option<Demo>,
+    /// In place of the one of the system.
+    pub language: Option<Language>,
     pub uninstall: bool,
     pub version: bool,
     /// Writes how long the first frame took, then ends.
@@ -20,6 +24,7 @@ pub enum Demo {
     Side,
     Menu,
     Dialog,
+    Tabs,
 }
 
 impl Arguments {
@@ -35,6 +40,9 @@ impl Arguments {
                 Some("--demo=side") => arguments.demo = Some(Demo::Side),
                 Some("--demo=menu") => arguments.demo = Some(Demo::Menu),
                 Some("--demo=dialog") => arguments.demo = Some(Demo::Dialog),
+                Some("--demo=tabs") => arguments.demo = Some(Demo::Tabs),
+                Some("--lang=en") => arguments.language = Some(Language::English),
+                Some("--lang=fr") => arguments.language = Some(Language::French),
                 Some("--uninstall") => arguments.uninstall = true,
                 Some("--version") => arguments.version = true,
                 Some("--measure") => arguments.measure = true,

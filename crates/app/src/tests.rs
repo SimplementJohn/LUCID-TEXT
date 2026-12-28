@@ -6,7 +6,12 @@ use files::{Preferences, Store};
 use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
 use tempfile::TempDir;
 
-use crate::{Arguments, command, document::View, workspace::Workspace};
+use crate::{
+    Arguments,
+    command::{self, Command},
+    document::View,
+    workspace::Workspace,
+};
 
 struct Bench<'a> {
     folder: TempDir,
@@ -225,4 +230,139 @@ fn closing_a_changed_tab_asks_and_escape_keeps_it(cx: &mut TestAppContext) {
 #[test]
 fn the_text_size_of_a_new_user_is_readable() {
     assert!((12.0..=18.0).contains(&Preferences::default().text_size));
+}
+
+#[gpui_kit::test]
+fn a_mixed_line_ending_stays_whole(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    fs::write(folder.path().join("a.txt"), "one\r\ntwo\nthree\n").unwrap();
+    let mut bench = start(folder, &["a.txt"], cx);
+    bench.keys("end");
+    bench.write("X");
+    bench.keys("ctrl-s");
+    assert_eq!(fs::read(bench.path("a.txt")).unwrap(), b"oneX\r\ntwo\nthree\n");
+}
+
+#[gpui_kit::test]
+fn another_encoding_during_a_save_is_still_to_be_saved(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    fs::write(folder.path().join("a.txt"), "one\n").unwrap();
+    let mut bench = start(folder, &["a.txt"], cx);
+    bench.write("X");
+    let workspace = bench.workspace.clone();
+    bench.cx.update(|window, cx| {
+        workspace.update(cx, |workspace, cx| {
+            workspace.save(workspace.active, false, window, cx);
+            workspace.run(Command::SaveIn(files::Encoding::Utf16Le), window, cx);
+        });
+    });
+    bench.cx.run_until_parked();
+    assert_eq!(fs::read(bench.path("a.txt")).unwrap(), b"Xone\n");
+    assert!(bench.is_modified());
+}
+
+#[gpui_kit::test]
+fn the_window_waits_for_a_save(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let mut bench = start(folder, &[], cx);
+    bench.forget(true);
+    bench.write("precious");
+    let path = bench.path("new.txt");
+    bench.keys("ctrl-s");
+    let chosen = path.clone();
+    bench.cx.simulate_new_path_selection(move |_| Some(chosen));
+    let workspace = bench.workspace.clone();
+    let is_saving =
+        |cx: &VisualTestContext| workspace.read_with(cx, |workspace, _| workspace.active().unwrap().is_saving);
+    while !is_saving(bench.cx) {
+        assert!(bench.cx.executor().tick(), "the save never starts");
+    }
+    assert!(!bench.closes() && !bench.asks());
+    bench.settle();
+    assert_eq!(fs::read(&path).unwrap(), b"precious");
+    // And then goes by itself.
+    assert!(bench.cx.windows().is_empty());
+}
+
+#[gpui_kit::test]
+fn a_text_written_before_the_last_tabs_are_back_is_kept(cx: &mut TestAppContext) {
+    for closes in [true, false] {
+        let folder = tempfile::tempdir().unwrap();
+        fs::write(folder.path().join("a.md"), "a").unwrap();
+        let Bench { folder, .. } = start(folder, &["a.md"], cx);
+        let store = Store::at(folder.path().join("store"));
+        let own = store.clone();
+        let (_, cx) = cx.add_window_view(|window, cx| {
+            let view = cx.new(|cx| {
+                let arguments = Arguments {
+                    measure: true,
+                    ..Default::default()
+                };
+                let mut workspace = Workspace::new(arguments, store.preferences(), Some(store), None, window, cx);
+                assert!(workspace.is_restoring);
+                workspace.run(Command::New, window, cx);
+                workspace.editor().unwrap().update(cx, |editor, cx| {
+                    editor.replace_all_text(buffer::Rope::from_str("typed early"), cx);
+                });
+                // The window, then the end of the program.
+                for _ in 0..if closes { 2 } else { 0 } {
+                    assert!(workspace.may_close(window, cx));
+                }
+                workspace
+            });
+            gpui_kit::base::Root::new(view, window, cx)
+        });
+        if !closes {
+            cx.run_until_parked();
+            cx.executor().advance_clock(std::time::Duration::from_secs(3));
+            cx.run_until_parked();
+        }
+        let tabs = own.session().unwrap().tabs.into_iter();
+        let mut texts: Vec<_> = tabs.map(|tab| tab.text).collect();
+        texts.sort();
+        assert_eq!(texts, [None, Some("typed early".to_owned())]);
+    }
+}
+
+#[gpui_kit::test]
+fn no_name_of_a_file_comes_after_the_button(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let mut bench = start(folder, &[], cx);
+    let path = bench.path("private.md");
+    bench.workspace.update(bench.cx, |workspace, cx| {
+        workspace.note_recent(path, cx);
+        workspace.set_forget(true, cx);
+    });
+    bench.settle();
+    assert!(!bench.path("store/recent.json").exists());
+}
+
+#[gpui_kit::test]
+fn who_writes_without_a_pause_is_kept_too(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let mut bench = start(folder, &[], cx);
+    for _ in 0..20 {
+        bench.write("x");
+        bench.cx.executor().advance_clock(std::time::Duration::from_millis(300));
+        bench.cx.run_until_parked();
+    }
+    let kept = fs::read_to_string(bench.path("store/session.json")).unwrap();
+    assert!(kept.contains("xxxxxxxxxx"), "{kept}");
+}
+
+#[gpui_kit::test]
+fn a_new_name_and_utf_8_ask_once(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    fs::write(folder.path().join("a.txt"), b"caf\xE9").unwrap();
+    let mut bench = start(folder, &["a.txt"], cx);
+    bench.write("→");
+    bench.keys("ctrl-shift-s");
+    let path = bench.path("b.txt");
+    let chosen = path.clone();
+    bench.cx.simulate_new_path_selection(move |_| Some(chosen));
+    bench.cx.run_until_parked();
+    assert!(bench.asks());
+    bench.keys("enter");
+    assert!(!bench.asks());
+    assert_eq!(fs::read_to_string(&path).unwrap(), "→café");
 }

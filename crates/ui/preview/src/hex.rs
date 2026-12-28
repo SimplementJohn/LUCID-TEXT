@@ -1,7 +1,5 @@
 //! The bytes of a file that is no text.
 
-use std::rc::Rc;
-
 use gpui_kit::*;
 use ui_kit::{fonts, theme, tr};
 
@@ -15,7 +13,7 @@ const SIZE: f32 = 13.;
 /// the `f32` of a list can tell apart.
 pub struct HexView {
     focus: FocusHandle,
-    bytes: Rc<[u8]>,
+    bytes: Vec<u8>,
     /// Pixels above the view.
     above: f64,
     height: f64,
@@ -31,7 +29,7 @@ impl HexView {
     pub fn new(bytes: Vec<u8>, cx: &mut Context<Self>) -> Self {
         Self {
             focus: cx.focus_handle(),
-            bytes: bytes.into(),
+            bytes,
             above: 0.,
             height: 0.,
         }

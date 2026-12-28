@@ -397,3 +397,25 @@ fn a_text_from_disk_keeps_the_caret_and_can_be_undone() {
     text.undo();
     assert_eq!(marked(&text), "one\ntwo|\nthree");
 }
+
+/// A text with several kinds of line endings has them as they are.
+#[test]
+fn a_return_and_its_line_feed_stay_together() {
+    let text = Rope::from_str("one\r\n\r\ntwo\nx\r\nlast");
+    assert_eq!(next_character(&text, 3), 5);
+    assert_eq!(previous_character(&text, 5), 3);
+    assert_eq!(next_word(&text, 3), 5);
+    assert_eq!(previous_word(&text, 5), 3);
+    assert_eq!([word_at(&text, 3), word_at(&text, 5)], [0..3, 5..5]);
+    let after = |marked: &str, change: fn(&mut Buffer)| {
+        let mut buffer = buffer(marked);
+        change(&mut buffer);
+        buffer.text().to_string()
+    };
+    assert_eq!(after("a\r\nb|", Buffer::delete_lines), "a");
+    assert_eq!(after("a|\r\nb\r\nc", |it| it.move_lines(false)), "b\na\r\nc");
+    assert_eq!(after("a\r\nb|\r\nc", |it| it.move_lines(true)), "b\na\r\nc");
+    let mut lines = buffer("a|\r\nb");
+    lines.select_lines();
+    assert_eq!(lines.selections().main().range(), 0..3);
+}

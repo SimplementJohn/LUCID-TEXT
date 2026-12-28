@@ -89,7 +89,7 @@ impl By {
         match self {
             Self::Character => offset..offset,
             Self::Word => motion::word_at(text, offset),
-            Self::Line => motion::line_start(text, offset)..(motion::line_end(text, offset) + 1).min(text.len()),
+            Self::Line => motion::line_start(text, offset)..motion::next_line(text, offset),
         }
     }
 }

@@ -49,6 +49,9 @@ pub fn start(line: Vec<PathBuf>) {
     let started = Instant::now();
     let folder = std::env::current_dir().unwrap_or_default();
     let arguments = Arguments::read(&line, &folder);
+    if let Some(language) = arguments.language {
+        win::i18n::choose(language);
+    }
     if arguments.version {
         println!("{NAME} {}", version());
         return;
@@ -59,7 +62,7 @@ pub fn start(line: Vec<PathBuf>) {
         }
         return;
     }
-    files::set_replace(win::files::replace_file);
+    files::set_replace(win::files::replace_file, win::files::is_shared);
     let is_alone = arguments.demo.is_some() || arguments.measure;
     let mut starts = None;
     if !is_alone {
@@ -82,13 +85,18 @@ pub fn start(line: Vec<PathBuf>) {
     }
     // Made-up texts must stay free of the user's own.
     let store = if is_alone { None } else { Store::for_user().ok() };
+    // Until the end of the program.
+    let owner = store.as_ref().and_then(Store::own);
     // The grammars are ready when the first file needs them.
     std::thread::spawn(syntax::prepare);
-    run(arguments, store, starts, started);
+    let preferences = store.as_ref().map(Store::preferences).unwrap_or_default();
+    // Another one that cannot be reached has the tabs, as one that runs with more rights.
+    let store = store.filter(|_| owner.is_some());
+    run(arguments, preferences, store, starts, started);
+    drop(owner);
 }
 
-fn run(arguments: Arguments, store: Option<Store>, starts: Option<Starts>, started: Instant) {
-    let preferences = store.as_ref().map(Store::preferences).unwrap_or_default();
+fn run(arguments: Arguments, preferences: Preferences, store: Option<Store>, starts: Option<Starts>, started: Instant) {
     let application = gpui_kit::application().with_quit_mode(QuitMode::LastWindowClosed);
     application.run(move |cx| {
         start_widgets(cx);

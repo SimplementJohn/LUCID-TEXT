@@ -14,6 +14,34 @@ pub fn replace_file(from: &Path, to: &Path) -> io::Result<()> {
     replace(from, to)
 }
 
+/// Whether the file has another name somewhere (a hard link): putting a new file in its place would separate them.
+pub fn is_shared(path: &Path) -> bool {
+    names(path).is_ok_and(|names| names > 1)
+}
+
+#[cfg(not(windows))]
+fn names(path: &Path) -> io::Result<u64> {
+    use std::os::unix::fs::MetadataExt as _;
+
+    Ok(std::fs::metadata(path)?.nlink())
+}
+
+#[cfg(windows)]
+fn names(path: &Path) -> io::Result<u64> {
+    use std::os::windows::io::AsRawHandle as _;
+
+    use windows::Win32::{
+        Foundation::HANDLE,
+        Storage::FileSystem::{BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle},
+    };
+
+    let file = std::fs::File::open(path)?;
+    let mut found = BY_HANDLE_FILE_INFORMATION::default();
+    // SAFETY: the handle is open until `file` is dropped, and `found` outlives the call.
+    unsafe { GetFileInformationByHandle(HANDLE(file.as_raw_handle()), &mut found) }?;
+    Ok(found.nNumberOfLinks.into())
+}
+
 #[cfg(not(windows))]
 fn replace(from: &Path, to: &Path) -> io::Result<()> {
     std::fs::rename(from, to)
@@ -84,6 +112,17 @@ mod tests {
             assert_eq!(fs::read_to_string(&to).unwrap(), text);
             assert!(!from.exists());
         }
+    }
+
+    #[test]
+    fn another_name_is_seen() {
+        let folder = tempfile::tempdir().unwrap();
+        let (one, other) = (folder.path().join("a"), folder.path().join("b"));
+        fs::write(&one, "x").unwrap();
+        assert!(!is_shared(&one));
+        fs::hard_link(&one, &other).unwrap();
+        assert!(is_shared(&one) && is_shared(&other));
+        assert!(!is_shared(&folder.path().join("missing")));
     }
 
     #[test]

@@ -94,7 +94,9 @@ impl Search {
     pub fn replacement(&self, text: &Rope, range: Range<usize>, with: &str) -> Option<String> {
         // Whole lines: an expression may look at what is around.
         let start = motion::line_start(text, range.start);
-        let lines = text.slice(start..motion::line_end(text, range.end)).to_string();
+        let lines = text
+            .slice(start..motion::line_end(text, range.end).max(range.end))
+            .to_string();
         let captures = self.regex.captures_at(&lines, range.start - start)?;
         let whole = captures.get(0)?.range();
         ((start + whole.start..start + whole.end) == range).then(|| self.expand(&captures, &self.template(with)))

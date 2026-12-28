@@ -76,8 +76,10 @@ impl Workspace {
         let (encoding, line_ending) = (document.encoding, document.line_ending);
         let expected = document.stamp.clone();
         let target = path.clone();
+        let under_way = self.writers.save();
         cx.spawn_in(window, async move |this, cx| {
             let work = cx.background_executor().spawn(async move {
+                let _under_way = under_way;
                 // It was not there when the tab was opened: somebody else made it.
                 if !replaces && expected.is_none() && target.exists() {
                     return Err(SaveError::Changed);
@@ -96,34 +98,40 @@ impl Workspace {
                         document.path = Some(path.clone());
                         // The folder of the pictures may be another one.
                         document.previewed = None;
+                        let is_other_format = (document.encoding, document.line_ending) != (encoding, line_ending);
                         editor.update(cx, |editor, cx| {
                             if is_new {
                                 let first = crate::document::first_line(&editor.text());
                                 editor.set_language(syntax::Language::of(Some(&path), &first), cx);
                             }
                             editor.mark_saved(version, cx);
+                            if is_other_format {
+                                editor.mark_modified(cx);
+                            }
                         });
                         this.say(tr("Enregistré", "Saved"), true, cx);
                         this.note_recent(path, cx);
                         this.session_changed(cx);
                         // What was typed meanwhile is not on the disk.
-                        if closes && editor.read(cx).version() == version {
+                        if closes && !editor.read(cx).is_modified() {
                             this.remove(id, window, cx);
                         } else {
                             this.show_tabs(cx);
                         }
                     }
-                    Err(error) => this.not_saved(id, path, closes, error, window, cx),
+                    Err(error) => this.not_saved(id, path, replaces, closes, error, window, cx),
                 }
             });
         })
         .detach();
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn not_saved(
         &mut self,
         id: u64,
         path: PathBuf,
+        replaces: bool,
         closes: bool,
         error: SaveError,
         window: &mut Window,
@@ -177,7 +185,7 @@ impl Workspace {
                             if let Some(document) = this.document_mut(id) {
                                 document.encoding = Encoding::Utf8;
                             }
-                            this.write(id, path, false, closes, window, cx);
+                            this.write(id, path, replaces, closes, window, cx);
                         });
                     }),
                     cancel,
