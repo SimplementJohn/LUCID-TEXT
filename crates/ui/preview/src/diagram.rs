@@ -107,7 +107,7 @@ impl DiagramView {
     pub fn set_text(&mut self, text: Rope, cx: &mut Context<Self>) {
         let delay = if self.drawing.is_some() { DELAY } else { Duration::ZERO };
         let svg = cx.svg_renderer();
-        let paper = u32::from(theme::ground());
+        let paper = u32::from(theme::night());
         self.reading = cx.spawn(async move |view, cx| {
             if !delay.is_zero() {
                 cx.background_executor().timer(delay).await;
@@ -371,10 +371,10 @@ impl Render for DiagramView {
             .size_full()
             .flex()
             .flex_col()
-            .bg(if self.is_light { theme::paper() } else { theme::ground() })
+            .bg(if self.is_light { theme::paper() } else { theme::night() })
             .text_color(theme::text())
-            .font_family(fonts::TEXT)
-            .text_size(px(fonts::SIZE))
+            .font_family(fonts::text())
+            .text_size(px(fonts::size()))
             .child(self.head(cx))
             .child(
                 div()
@@ -458,7 +458,7 @@ impl Pen<'_> {
         if self.is_light {
             drawio::WHITE
         } else {
-            theme::ground().into()
+            theme::night().into()
         }
     }
 
@@ -785,7 +785,7 @@ fn run(run: &drawio::Run) -> TextRun {
             } else {
                 FontStyle::Normal
             },
-            ..font(fonts::TEXT)
+            ..font(fonts::text())
         },
         color: colour,
         background_color: run.ground.map(|ground| rgba(ground).into()),

@@ -536,7 +536,7 @@ impl Render for Wizard {
             .flex_col()
             .bg(theme::setup_page())
             .text_color(theme::setup_text())
-            .font_family(fonts::TEXT)
+            .font_family(fonts::text())
             .text_size(px(13.))
             .line_height(px(19.))
             .child(div().flex_1().min_h_0().flex().child(side).child(page))

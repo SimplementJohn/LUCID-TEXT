@@ -69,7 +69,7 @@ impl Updates {
             is_working: false,
             postponed: None,
             is_installed,
-            can_be_installed: installation.is_ok() && !is_installed,
+            can_be_installed: installation.is_ok() && !is_installed && !crate::add_on::is_running(),
         }
     }
 

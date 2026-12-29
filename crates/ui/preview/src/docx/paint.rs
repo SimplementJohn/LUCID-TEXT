@@ -480,10 +480,10 @@ impl Painter<'_> {
         if name.is_empty() || bounds.size.height < px(14.) {
             return;
         }
-        let run = run(font(fonts::TEXT), colour, name.len());
+        let run = run(font(fonts::text()), colour, name.len());
         let line = window
             .text_system()
-            .shape_line(name.replace('\n', " ").into(), px(fonts::SIZE), &[run], None);
+            .shape_line(name.replace('\n', " ").into(), px(fonts::size()), &[run], None);
         if line.width < bounds.size.width {
             let at = bounds.center() - point(line.width / 2., px(9.));
             _ = line.paint(at, px(18.), TextAlign::Left, None, window, cx);

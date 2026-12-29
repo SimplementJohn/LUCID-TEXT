@@ -90,6 +90,7 @@ Le programme n'a pas de signature Authenticode : Windows peut afficher « Window
 | **Enregistrer** | `Ctrl+S`, tout de suite et sans question, [et jamais une moitié de fichier](#enregistrer) |
 | **Écrire** | Les lettres [apparaissent en douceur](#leffet-décriture), et le curseur glisse |
 | **Code** | Des couleurs pour de nombreux langages, plusieurs curseurs, recherche et remplacement avec expressions régulières |
+| **Thèmes** | [Quatre](#thèmes), du blanc au noir |
 | **Discret** | Ni compte, ni télémétrie, ni extension. 35 langues, comme votre système |
 
 Mesuré sur le PC Windows 11 du mainteneur, avec la version finale :
@@ -196,6 +197,19 @@ Le reste est dans la barre d'état : cliquez l'encodage, les fins de ligne ou le
 
 Il démarre dans la langue de votre ordinateur, ou en anglais s'il ne la connaît pas. Le globe, ou **Affichage > Langue**, en propose 35 : les 24 langues de l'Union européenne, l'albanais, le biélorusse, le catalan, le coréen, l'islandais, le macédonien, le norvégien, le russe, le serbe, le turc et l'ukrainien. Le français et l'anglais sont écrits à la main ; les autres sont traduits par IA et pas encore relus par des personnes dont c'est la langue. Une correction, c'est une ligne dans [`crates/win/languages`](crates/win/languages).
 
+### Thèmes
+
+<p align="center">
+  <img src="docs/images/themes.webp" alt="La même fenêtre dans les thèmes LUCID-TEXT, Clair, Sombre et Noir"><br>
+  <sub>LUCID-TEXT, Clair, Sombre et Noir.</sub>
+</p>
+
+**Affichage > Thème** change les couleurs tout de suite. LUCID-TEXT est celui du départ. En Clair, les documents et les schémas s'ouvrent sur blanc.
+
+### Dans rustyfiles
+
+LUCID-TEXT peut aussi être un module du gestionnaire de fichiers [rustyfiles](https://github.com/gelenmedya/rustyfiles), dès qu'il est dans sa boutique. Il prend alors ses couleurs, son accent, sa police, la taille de ses textes, la matière de ses fenêtres et sa langue, et les suit en direct. rustyfiles l'installe, le met à jour et le retire : LUCID-TEXT n'y cherche aucune mise à jour et n'ouvre aucune connexion. Un autre thème reste possible. Les fichiers `addon-x64.zip` et `addon-arm64.zip` d'une version sont pour cette boutique.
+
 ## Raccourcis
 
 | Raccourci | Effet |
@@ -239,7 +253,7 @@ La seule connexion est la recherche de mises à jour, vers GitHub. Aucune télé
 ## Limites
 
 - Pas de macOS.
-- Un seul thème, sombre.
+- En module de rustyfiles : son HyperGlass devient de l'acrylique, et « Ouvrir avec » ne le propose pas.
 - Un texte de plus de 1 Go ne s'ouvre pas.
 - Ni extensions, ni serveur de langage, ni arbre de dossiers : voir [ROADMAP.md](ROADMAP.md#out-of-scope).
 - Une ligne de plus de 4 096 octets n'a pas de couleurs. PowerShell n'en a pas encore non plus.

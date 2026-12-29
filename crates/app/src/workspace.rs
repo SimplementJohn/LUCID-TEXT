@@ -17,10 +17,16 @@ use preview::{
     TableEvent, TableView,
 };
 use tabs::{Tab, TabBar, TabEvent};
-use ui_kit::{fonts, theme, tr};
+use ui_kit::{
+    fonts,
+    host::{self, Look},
+    theme::{self, Theme},
+    tr,
+};
 use win::i18n::Language;
 
 use crate::{
+    add_on::{self, Told},
     arguments::{Arguments, Demo},
     command::{Command, Run},
     demo,
@@ -105,6 +111,8 @@ pub struct Workspace {
     next: Option<PathBuf>,
     /// Takes the files of later starts, as long as this window is there.
     starts: Option<Task<()>>,
+    /// What rustyfiles looks like, when this is its add-on.
+    told: Option<Told>,
     pub is_demo: bool,
     can_close: bool,
     focus: FocusHandle,
@@ -125,6 +133,7 @@ impl Workspace {
         tabs.update(cx, |tabs, cx| {
             tabs.set_forget(preferences.forget_tabs, cx);
             tabs.set_auto_save(preferences.auto_save, cx);
+            tabs.set_updates(!add_on::is_running(), cx);
         });
         cx.observe_self(|this, cx| {
             let told = this.updates.told();
@@ -188,11 +197,17 @@ impl Workspace {
             updates: Updates::new(),
             next: None,
             starts: None,
+            told: add_on::told(),
             is_demo: arguments.demo.is_some(),
             can_close: false,
             focus: cx.focus_handle(),
             _subscriptions: subscriptions,
         };
+        if let Some(theme) = arguments.theme {
+            this.preferences.theme = Some(theme.code().to_owned());
+        }
+        // Already in its colours when it is drawn for the first time.
+        host::follow(this.look().as_ref());
         if let Some(demo) = arguments.demo {
             this.show_demo(demo, window, cx);
         } else {
@@ -205,10 +220,12 @@ impl Workspace {
                 );
                 this.say(text, false, cx);
             }
-            if !arguments.measure {
+            // rustyfiles installs its add-ons and updates them.
+            if !arguments.measure && !add_on::is_running() {
                 this.follow_updates(cx);
             }
         }
+        this.follow_rustyfiles(window, cx);
         this.starts = starts.map(|starts| this.follow_starts(starts, window, cx));
         this
     }
@@ -848,7 +865,7 @@ impl Workspace {
 
     fn add_pages(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) -> Entity<PagesView> {
         let pages = cx.new(PagesView::new);
-        pages.update(cx, |pages, cx| pages.set_light(self.preferences.light_pages, cx));
+        pages.update(cx, |pages, cx| pages.set_light(self.has_light_pages(), cx));
         let subscription = cx.subscribe(&pages, |this, _, event: &LightEvent, cx| {
             this.set_light_pages(event.0, cx)
         });
@@ -868,7 +885,7 @@ impl Workspace {
         let path = self.document(id).and_then(|document| document.path.as_deref());
         let base = path.and_then(Path::parent).map(Path::to_owned);
         docx.update(cx, |docx, cx| {
-            docx.set_light(self.preferences.light_pages, cx);
+            docx.set_light(self.has_light_pages(), cx);
             docx.set_bytes(bytes, base, cx);
         });
         let light = cx.subscribe(&docx, |this, _, event: &LightEvent, cx| {
@@ -898,7 +915,7 @@ impl Workspace {
 
     fn add_diagram(&mut self, id: u64, cx: &mut Context<Self>) {
         let diagram = cx.new(DiagramView::new);
-        diagram.update(cx, |diagram, cx| diagram.set_light(self.preferences.light_diagrams, cx));
+        diagram.update(cx, |diagram, cx| diagram.set_light(self.has_light_diagrams(), cx));
         let subscription = cx.subscribe(&diagram, |this, _, event: &DiagramEvent, cx| {
             let DiagramEvent::Light(light) = *event;
             this.preferences.light_diagrams = light;
@@ -1215,11 +1232,17 @@ impl Workspace {
                 Item::new(tr("Réduire", "Zoom Out"), "Ctrl+-", Command::SmallerText),
                 Item::new(tr("Taille normale", "Normal Size"), "Ctrl+0", Command::NormalText),
                 Item::Line,
+                Item::More {
+                    label: tr("Thème", "Theme").into(),
+                    items: self.theme_items(),
+                },
                 Item::new(tr("Langue...", "Language..."), "", Command::ShowTongues),
             ],
             _ => {
                 let mut items = vec![Item::new("GitHub", "", Command::GitHub)];
-                items.extend(self.update_items());
+                if !add_on::is_running() {
+                    items.extend(self.update_items());
+                }
                 items.push(Item::Line);
                 if self.can_install(cx) {
                     items.push(Item::new(
@@ -1239,6 +1262,25 @@ impl Workspace {
                 items
             }
         }
+    }
+
+    /// The one that was chosen, or the first one.
+    fn theme(&self) -> Theme {
+        let chosen = self.preferences.theme.as_deref().and_then(Theme::of);
+        match chosen {
+            Some(Theme::Rustyfiles) | None if self.told.is_some() => Theme::Rustyfiles,
+            Some(Theme::Rustyfiles) | None => Theme::Lucid,
+            Some(theme) => theme,
+        }
+    }
+
+    fn theme_items(&self) -> Vec<Item> {
+        let shown = self.theme();
+        Theme::ALL
+            .into_iter()
+            .filter(|theme| *theme != Theme::Rustyfiles || self.told.is_some())
+            .map(|theme| Item::new(theme.name(), "", Command::Theme(theme)).checked(theme == shown))
+            .collect()
     }
 
     fn update_items(&self) -> Vec<Item> {
@@ -1379,6 +1421,11 @@ impl Workspace {
             Command::ReadAs(encoding) => self.read_as(encoding, window, cx),
             Command::SaveIn(encoding) => self.change_format(cx, |document| document.encoding = encoding),
             Command::EndLines(ending) => self.change_format(cx, |document| document.line_ending = ending),
+            Command::Theme(theme) => {
+                self.preferences.theme = Some(theme.code().to_owned());
+                self.save_preferences(cx);
+                self.dress(window, cx);
+            }
             Command::ShowTongues => self.open_menu(Opened::Tongues, None, window, cx),
             Command::Tongue(language) => self.set_tongue(language, window, cx),
             Command::Speak(language) => {
@@ -1452,8 +1499,13 @@ impl Workspace {
 
     fn set_tongue(&mut self, language: Option<Language>, window: &mut Window, cx: &mut Context<Self>) {
         self.preferences.language = language.map(|language| language.code().to_owned());
-        win::i18n::choose(language.unwrap_or_else(Language::of_system));
         self.save_preferences(cx);
+        self.speak(language.unwrap_or_else(win::i18n::by_default), window, cx);
+        self.focus_text(window, cx);
+    }
+
+    fn speak(&mut self, language: Language, window: &mut Window, cx: &mut Context<Self>) {
+        win::i18n::choose(language);
         for document in &self.documents {
             if let Some(editor) = document.editor() {
                 editor.update(cx, |editor, cx| editor.change_language(window, cx));
@@ -1465,7 +1517,58 @@ impl Workspace {
         self.show_tabs(cx);
         // Also what is kept from the last picture.
         window.refresh();
-        self.focus_text(window, cx);
+    }
+
+    /// rustyfiles has another look, or another language.
+    pub fn take_look(&mut self, told: Told, window: &mut Window, cx: &mut Context<Self>) {
+        if self.told.as_ref() == Some(&told) {
+            return;
+        }
+        win::i18n::follow(told.language);
+        if self.preferences.language.is_none() && win::i18n::language() != told.language {
+            self.speak(told.language, window, cx);
+        }
+        self.told = Some(told);
+        if self.theme() == Theme::Rustyfiles {
+            self.dress(window, cx);
+        }
+    }
+
+    /// `None`: our own colours.
+    pub fn look(&self) -> Option<Look> {
+        match self.theme() {
+            Theme::Rustyfiles => self.told.as_ref().map(|told| told.look.clone()),
+            theme => theme.look(),
+        }
+    }
+
+    /// Gives the window its theme.
+    pub fn dress(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let look = self.look();
+        host::follow(look.as_ref());
+        for document in &self.documents {
+            if let Some(diagram) = &document.diagram {
+                diagram.update(cx, |diagram, cx| diagram.set_light(self.has_light_diagrams(), cx));
+            }
+            if let Some(pages) = &document.pages {
+                pages.update(cx, |pages, cx| pages.set_light(self.has_light_pages(), cx));
+            }
+            if let Some(docx) = &document.docx {
+                docx.update(cx, |docx, cx| docx.set_light(self.has_light_pages(), cx));
+            }
+        }
+        let window = window.window_handle();
+        cx.spawn(async move |_, cx| host::dress(look.as_ref(), &window, cx))
+            .detach();
+    }
+
+    /// Dark pages are for a dark program. The moon still changes one that is open.
+    fn has_light_pages(&self) -> bool {
+        self.preferences.light_pages || !theme::is_dark()
+    }
+
+    fn has_light_diagrams(&self) -> bool {
+        self.preferences.light_diagrams || !theme::is_dark()
     }
 
     fn about(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -1819,9 +1922,9 @@ impl Render for Workspace {
             .size_full()
             .flex()
             .flex_col()
-            .font_family(fonts::TEXT)
-            .text_size(px(fonts::SIZE))
-            .bg(theme::ground())
+            .font_family(fonts::text())
+            .text_size(px(fonts::size()))
+            .when(!theme::lets_through(), |all| all.bg(theme::ground()))
             .child(bar)
             // Drawn again only when it changes, and not with each blink of the caret.
             .child(
@@ -1831,7 +1934,14 @@ impl Render for Workspace {
             )
             .children(self.strip(cx))
             .children(self.notice_strip(cx))
-            .child(div().flex_1().min_h_0().w_full().child(self.body(cx)))
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
+                    .bg(theme::ground())
+                    .child(self.body(cx)),
+            )
             .child(self.status_bar(cx))
             .children(self.menu.as_ref().map(|(_, menu, _)| menu.clone()))
             .children(self.dialog.as_ref().map(|(dialog, _)| dialog.clone()))

@@ -161,8 +161,8 @@ impl Render for HexView {
                     .px(px(16.))
                     .py(px(7.))
                     .bg(theme::panel())
-                    .font_family(fonts::TEXT)
-                    .text_size(px(fonts::SIZE))
+                    .font_family(fonts::text())
+                    .text_size(px(fonts::size()))
                     .text_color(theme::accent())
                     .child(notice),
             )

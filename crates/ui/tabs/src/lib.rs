@@ -55,6 +55,7 @@ pub struct TabBar {
     forget: bool,
     auto_save: bool,
     /// What is said about a new version, when there is one.
+    has_updates: bool,
     update: Option<SharedString>,
     scroll: ScrollHandle,
     /// The gap where the carried tab would land, from 0 to the number of tabs.
@@ -81,8 +82,8 @@ impl Render for Carried {
             .rounded(px(6.))
             .bg(theme::tab_hover())
             .text_color(theme::tab_text_active())
-            .font_family(fonts::TEXT)
-            .text_size(px(fonts::SIZE))
+            .font_family(fonts::text())
+            .text_size(px(fonts::size()))
             .truncate()
             .child(self.title.clone())
     }
@@ -95,6 +96,7 @@ impl TabBar {
             active: 0,
             forget: false,
             auto_save: false,
+            has_updates: true,
             update: None,
             scroll: ScrollHandle::new(),
             landing: None,
@@ -129,6 +131,12 @@ impl TabBar {
             self.auto_save = on;
             cx.notify();
         }
+    }
+
+    /// Whether the program looks for new versions of itself.
+    pub fn set_updates(&mut self, has: bool, cx: &mut Context<Self>) {
+        self.has_updates = has;
+        cx.notify();
     }
 
     pub fn set_update(&mut self, update: Option<SharedString>, cx: &mut Context<Self>) {
@@ -470,8 +478,8 @@ impl Render for TabBar {
             .h(px(HEIGHT))
             .px(px(4.))
             .bg(theme::tab_bar())
-            .font_family(fonts::TEXT)
-            .text_size(px(fonts::SIZE))
+            .font_family(fonts::text())
+            .text_size(px(fonts::size()))
             // The text below keeps the focus.
             .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
             .child(
@@ -492,7 +500,7 @@ impl Render for TabBar {
                     .on_click(cx.listener(|this, _, _, cx| this.open_list(cx)))
                     .children(self.list(window, cx)),
             )
-            .child(self.update_button(cx))
+            .children(self.has_updates.then(|| self.update_button(cx)))
             .child(self.save_button(cx))
             .child(self.forget_button(cx))
     }

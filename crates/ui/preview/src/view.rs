@@ -555,7 +555,7 @@ impl Render for Preview {
             .overflow_hidden()
             .bg(theme::ground())
             .text_color(theme::text())
-            .font_family(fonts::TEXT);
+            .font_family(fonts::text());
         if self.document.rows.is_empty() && self.part.is_none() {
             return page.children(self.is_read.then(|| {
                 div()

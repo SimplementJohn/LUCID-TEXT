@@ -1119,3 +1119,17 @@ fn the_chosen_language_is_kept(cx: &mut TestAppContext) {
             .read_with(bench.cx, |workspace, _| workspace.menu.is_none())
     );
 }
+
+#[gpui_kit::test]
+fn the_chosen_theme_is_kept(cx: &mut TestAppContext) {
+    use ui_kit::theme::Theme;
+    let mut bench = start(tempfile::tempdir().unwrap(), &[], cx);
+    let store = Store::at(bench.path("store"));
+    bench.command(Command::Theme(Theme::Light));
+    bench.settle();
+    assert_eq!(store.preferences().theme.as_deref(), Some("light"));
+    bench.command(Command::Theme(Theme::Lucid));
+    bench.settle();
+    assert_eq!(store.preferences().theme.as_deref(), Some("lucid-text"));
+    assert!(ui_kit::theme::is_dark());
+}

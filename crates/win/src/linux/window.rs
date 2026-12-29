@@ -23,6 +23,21 @@ pub fn set_app_icon(_: isize) {}
 /// The title bar belongs to the desktop, which has one theme for all.
 pub fn set_dark_title(_: isize, _: bool) {}
 
+/// What the system draws behind a window. Here nothing does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Backdrop {
+    Mica,
+    MicaAlt,
+    Acrylic,
+}
+
+pub fn set_backdrop(_: isize, _: Option<Backdrop>) -> bool {
+    false
+}
+
+/// Only Windows has rustyfiles with its add-ons.
+pub fn close_programs_of(_: &Path, _: std::time::Duration) {}
+
 /// Whether the user wants animations. GTK and KDE each have their own setting. This one is common to those who want
 /// none.
 pub fn has_animations() -> bool {

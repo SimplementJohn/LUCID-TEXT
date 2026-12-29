@@ -517,8 +517,8 @@ impl Editor {
                 .px(px(8.))
                 .py(px(6.))
                 .bg(theme::panel())
-                .font_family(fonts::TEXT)
-                .text_size(px(fonts::SIZE))
+                .font_family(fonts::text())
+                .text_size(px(fonts::size()))
                 .text_color(theme::text())
                 .on_action(cx.listener(|editor, _: &CloseBar, window, cx| editor.close_bar(window, cx))),
         )

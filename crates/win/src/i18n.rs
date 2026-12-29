@@ -160,6 +160,22 @@ impl Language {
     }
 }
 
+/// The language of rustyfiles, for its add-on.
+static HOST: AtomicUsize = AtomicUsize::new(NOT_CHOSEN);
+
+/// From now on [`by_default`] is this one.
+pub fn follow(language: Language) {
+    HOST.store(language.0, Ordering::Relaxed);
+}
+
+/// The language for who has chosen none.
+pub fn by_default() -> Language {
+    match HOST.load(Ordering::Relaxed) {
+        NOT_CHOSEN => Language::of_system(),
+        index => Language(index),
+    }
+}
+
 /// In place of the language of the system, from the next text on.
 pub fn choose(language: Language) {
     LANGUAGE.store(language.0, Ordering::Relaxed);
@@ -168,9 +184,9 @@ pub fn choose(language: Language) {
 pub fn language() -> Language {
     match LANGUAGE.load(Ordering::Relaxed) {
         NOT_CHOSEN => {
-            let system = Language::of_system();
-            choose(system);
-            system
+            let language = by_default();
+            choose(language);
+            language
         }
         index => Language(index),
     }

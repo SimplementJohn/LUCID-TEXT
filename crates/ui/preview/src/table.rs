@@ -470,8 +470,8 @@ impl Render for TableView {
             .flex_col()
             .bg(theme::ground())
             .text_color(theme::text())
-            .font_family(fonts::TEXT)
-            .text_size(px(fonts::SIZE))
+            .font_family(fonts::text())
+            .text_size(px(fonts::size()))
             .child(self.head(cx))
             .child(
                 div()

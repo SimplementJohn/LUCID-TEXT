@@ -53,6 +53,7 @@ pub enum Command {
     EndLines(LineEnding),
     Speak(syntax::Language),
     /// The list of the languages of the program.
+    Theme(ui_kit::theme::Theme),
     ShowTongues,
     /// The language of the program. `None`: the one of the system.
     Tongue(Option<win::i18n::Language>),

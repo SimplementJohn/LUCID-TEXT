@@ -2,7 +2,7 @@
 
 Usage: python scripts/readme-pictures.py <folder with the pictures>
 
-The pictures are those of --demo=<name>, as <name>.png, and <name>-light.png after a click on the moon. The folder t has
+The pictures are those of --demo=<name>, as <name>.png, and <name>-light.png after a click on the moon. theme-<name>.png is --demo=side with --theme=<name>. The folder t has
 the frames of the typing effect, 0000.bmp and so on, and times.txt with the milliseconds of each.
 """
 
@@ -62,6 +62,21 @@ def hero(front: Image.Image, left: Image.Image, right: Image.Image) -> Image.Ima
     return result
 
 
+def bands(pictures: list[Image.Image]) -> Image.Image:
+    """One window, a slanted band of it for each theme."""
+    width, height = pictures[0].size
+    slant, result = height * 0.14, pictures[0].copy()
+    for index, picture in enumerate(pictures[1:], 1):
+        middle = width * index / len(pictures)
+        line = [(middle + slant, 0), (middle - slant, height)]
+        mask = Image.new("L", (width * 2, height * 2))
+        shape = [*line, (width, height), (width, 0)]
+        ImageDraw.Draw(mask).polygon([(x * 2, y * 2) for x, y in shape], fill=255)
+        result.paste(picture, (0, 0), mask.resize((width, height), Image.LANCZOS))
+        ImageDraw.Draw(result).line(line, fill=(249, 174, 88), width=3)
+    return result
+
+
 def typing(folder: Path) -> None:
     times = [int(time) for time in (folder / "times.txt").read_text().split(",")]
     box = (8, 91, 600, 131)
@@ -91,6 +106,7 @@ def main() -> None:
         save(name, framed(halves(shot[name], shot[f"{name}-light"])))
     for name, source in (("markdown", "side"), ("write", "write"), ("json", "json"), ("svg", "svg"), ("setup", "setup")):
         save(name, framed(shot[source]))
+    save("themes", framed(bands([shot[f"theme-{name}"] for name in ("lucid-text", "light", "dark", "black")])))
     save("menu", framed(shot["menu"].crop((0, 0, 640, 300))))
     save("tabs", framed(shot["json"].crop((0, 0, 1080, 110))))
     save("update", framed(shot["update"].crop((0, 0, 1080, 230))))

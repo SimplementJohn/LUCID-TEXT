@@ -90,6 +90,7 @@ The program has no Authenticode signature: Windows may show "Windows protected y
 | **Saving** | `Ctrl+S`, at once and without a question, [and never half a file](#saving) |
 | **Typing** | Letters [appear softly](#the-typing-effect), and the caret glides |
 | **Code** | Colours for many languages, several carets, search and replace with regular expressions |
+| **Themes** | [Four of them](#themes), from white to black |
 | **Quiet** | No account, no telemetry, no plugin. 35 languages, as your system |
 
 Measured on the Windows 11 computer of the maintainer, with the release build:
@@ -196,6 +197,19 @@ The rest is in the status bar: click the encoding, the line endings or the langu
 
 It starts in the language of your computer, or in English when it does not know that one. The globe, or **View > Language**, has 35: the 24 languages of the European Union, Albanian, Belarusian, Catalan, Icelandic, Korean, Macedonian, Norwegian, Russian, Serbian, Turkish and Ukrainian. English and French are written by hand; the others are translated by AI and not yet read by native speakers. A correction is one line in [`crates/win/languages`](crates/win/languages).
 
+### Themes
+
+<p align="center">
+  <img src="docs/images/themes.webp" alt="The same window in the themes LUCID-TEXT, Light, Dark and Black"><br>
+  <sub>LUCID-TEXT, Light, Dark and Black.</sub>
+</p>
+
+**View > Theme** changes the colours at once. LUCID-TEXT is the first one. In Light, documents and diagrams open on white.
+
+### In rustyfiles
+
+LUCID-TEXT can also be an add-on of the file manager [rustyfiles](https://github.com/gelenmedya/rustyfiles), once it is in its add-on store. It then takes the colours, accent, font, text size, window material and language of rustyfiles and follows them while it runs. rustyfiles installs it, updates it and removes it: LUCID-TEXT looks for no update there and opens no connection. Another theme is still yours to choose. The files `addon-x64.zip` and `addon-arm64.zip` of a release are for this store.
+
 ## Shortcuts
 
 | File and tabs | |
@@ -234,6 +248,7 @@ lucid-text [options] [file...]
 |---|---|
 | `--demo` | Made-up texts. Nothing of yours is read or kept |
 | `--lang=en`, `--lang=ko`… | The language of the interface for this start, by its code |
+| `--theme=light` | The theme: `lucid-text`, `light`, `dark` or `black` |
 | `--uninstall` | Asks, then removes the program of this user. Texts and settings stay |
 | `--uninstall --quiet` | The same, without a question |
 | `--version` | Prints the version |
@@ -299,7 +314,7 @@ The only connection is the check for updates, to GitHub. No telemetry.
 ## Limitations
 
 - No macOS.
-- One dark theme.
+- As an add-on of rustyfiles: its HyperGlass is drawn as acrylic, and there is no entry in "Open with".
 - A text of more than 1 GB does not open.
 - No plugins, no language server, no tree of folders: see [out of scope](ROADMAP.md#out-of-scope).
 - A line of more than 4,096 bytes has no colours. PowerShell has none yet either.

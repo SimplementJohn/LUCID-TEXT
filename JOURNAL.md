@@ -4,13 +4,14 @@ Où en est LUCID-TEXT, jour par jour. Le plus récent en premier. Les règles de
 
 ## Où on en est
 
-- **Version publiée** : 0.13.0.
+- **Version publiée** : 0.14.0.
 - **Ensuite, dans l'ordre** (détail dans `ROADMAP.md`) :
   1. [ ] Essayer sur Windows 10, un PC ARM et un vrai bureau Linux
   2. [ ] Mesurer les chiffres du README sur de vrais ordinateurs
   3. [ ] Décider : laisser ou non le programme en veille après la fermeture, pour un démarrage immédiat
   4. [ ] Exporter l'aperçu en HTML
-  5. [ ] Faire relire les traductions par des personnes dont c'est la langue
+  5. [ ] Suivre la demande d'entrée dans la boutique de rustyfiles, puis lui proposer chaque nouvelle version
+  6. [ ] Faire relire les traductions par des personnes dont c'est la langue
 - **À savoir** : même base que RUSTY-RDC pour le dépôt, les mises à jour et l'installation. La clé de RUSTY-RDC ne sert jamais ici.
 
 ## 2026-12-29
@@ -56,6 +57,10 @@ Où en est LUCID-TEXT, jour par jour. Le plus récent en premier. Les règles de
 - README refait en français et en anglais : toutes les images reprises avec la 0.12.0 publiée, vue à l'écran pour la première fois, une galerie en tête, l'effet d'écriture animé. `scripts/readme-pictures.py` les compose.
 - Version 0.13.0 : 35 langues, celles d'Europe et le coréen. La langue du PC par défaut, une autre avec le globe de la barre d'état ou Affichage > Langue, sans redémarrer. Traductions faites par IA, pas relues par des natifs. Vus dans une fenêtre réelle : allemand, coréen, finnois, grec, hongrois, maltais, néerlandais et russe ; les autres par les tests seulement.
 - Corrigé dans la 0.13.0 : dans un tableau JSON, « 2 champs » était coupé.
+- Logo : sous 40 pixels, la lettre seule passait pour l'ancien logo dans la barre des tâches et le menu Démarrer. Dessin entier à toutes les tailles dès la 0.14.0, et Windows est prié de redessiner les raccourcis à chaque mise à jour.
+- Mise à jour réelle de la 0.12.0 à la 0.13.0 : en place en 15 s, redémarrée, empreinte de la version publiée.
+- Version 0.14.0 : Affichage > Thème, avec LUCID-TEXT au départ, puis Clair, Sombre et Noir.
+- Version 0.14.0 : le même programme est aussi un module de rustyfiles. Il suit son apparence et sa langue, ne se met pas à jour seul et ne touche pas au registre. Essayé dans un dossier de modules imité, avec une copie construite ici : `look.json` changé en marche (clair, allemand puis coréen, Mica, texte plus grand), second lancement, retrait pendant qu'il tourne. Le texte jamais enregistré est resté dans les brouillons.
 - Pas encore essayé : Windows 10, un PC ARM, un vrai bureau Linux, l'application par défaut sous Linux.
 
 ## 2026-12-28

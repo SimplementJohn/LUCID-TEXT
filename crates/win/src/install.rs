@@ -17,8 +17,8 @@ use windows::{
         },
         UI::Shell::{
             ASSOCF_NONE, ASSOCSTR_PROGID, AssocQueryStringW, FOLDERID_Desktop, FOLDERID_Programs,
-            FOLDERID_UserProgramFiles, IShellLinkW, KF_FLAG_CREATE, SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify,
-            SHGetKnownFolderPath, ShellLink,
+            FOLDERID_UserProgramFiles, IShellLinkW, KF_FLAG_CREATE, SHCNE_ASSOCCHANGED, SHCNE_UPDATEITEM, SHCNF_IDLIST,
+            SHCNF_PATHW, SHChangeNotify, SHGetKnownFolderPath, ShellLink,
         },
     },
     core::{GUID, HSTRING, Interface, PWSTR},
@@ -183,6 +183,9 @@ impl Installation {
         }
         self.forget_old_name(&self.program())?;
         tell_explorer();
+        for changed in [self.program(), self.shortcut(), self.desktop_shortcut()] {
+            draw_again(&changed);
+        }
         Ok(())
     }
 
@@ -368,6 +371,13 @@ fn shortcut(place: &Path, program: &Path) -> io::Result<()> {
     };
     let written = std::thread::spawn(write).join();
     Ok(written.map_err(|_| io::Error::other("the shortcut thread stopped"))??)
+}
+
+/// Explorer keeps the pictures of files: a new version may have another logo.
+fn draw_again(path: &Path) {
+    let path = HSTRING::from(path);
+    // SAFETY: the path ends with a NUL and lives longer than the call.
+    unsafe { SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW, Some(path.as_ptr().cast()), None) };
 }
 
 /// Explorer reads the lists again.

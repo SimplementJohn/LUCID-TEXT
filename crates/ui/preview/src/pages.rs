@@ -401,7 +401,7 @@ impl PagesView {
             if let Some(name) = &page.name {
                 let run = TextRun {
                     len: name.len(),
-                    font: font(fonts::TEXT),
+                    font: font(fonts::text()),
                     color: theme::faint_text().into(),
                     background_color: None,
                     underline: None,
@@ -409,7 +409,7 @@ impl PagesView {
                 };
                 let line = window
                     .text_system()
-                    .shape_line(name.clone(), px(fonts::SIZE), &[run], None);
+                    .shape_line(name.clone(), px(fonts::size()), &[run], None);
                 let at = point(bounds.right() + px(12.), bounds.center().y - px(9.));
                 _ = line.paint(at, px(18.), TextAlign::Left, None, window, cx);
             }
@@ -626,8 +626,8 @@ impl Render for PagesView {
             .flex_col()
             .bg(theme::ground())
             .text_color(theme::text())
-            .font_family(fonts::TEXT)
-            .text_size(px(fonts::SIZE))
+            .font_family(fonts::text())
+            .text_size(px(fonts::size()))
             .child(self.head(cx))
             .child(
                 div()

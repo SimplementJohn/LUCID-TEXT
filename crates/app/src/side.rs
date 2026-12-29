@@ -21,8 +21,8 @@ impl Render for Ghost {
             .rounded(px(4.))
             .bg(theme::strip_button())
             .text_color(theme::strip_button_text())
-            .font_family(fonts::TEXT)
-            .text_size(px(fonts::SIZE))
+            .font_family(fonts::text())
+            .text_size(px(fonts::size()))
             .child(tr("Aperçu", "Preview"))
     }
 }
@@ -40,8 +40,8 @@ impl Render for Hint {
             .border_color(theme::border())
             .bg(theme::menu())
             .text_color(theme::menu_text())
-            .font_family(fonts::TEXT)
-            .text_size(px(fonts::SIZE))
+            .font_family(fonts::text())
+            .text_size(px(fonts::size()))
             .child(self.0)
     }
 }

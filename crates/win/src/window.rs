@@ -2,28 +2,41 @@
 
 use std::{
     collections::HashMap,
-    path::Path,
+    path::{Path, PathBuf},
     sync::{Mutex, PoisonError},
+    time::{Duration, Instant},
 };
 
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use windows::{
     Win32::{
-        Foundation::{HWND, LPARAM, WPARAM},
-        Graphics::Dwm::{DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute},
-        System::LibraryLoader::GetModuleHandleW,
+        Foundation::{CloseHandle, HWND, LPARAM, WAIT_OBJECT_0, WPARAM},
+        Graphics::Dwm::{
+            DWM_SYSTEMBACKDROP_TYPE, DWMSBT_AUTO, DWMSBT_MAINWINDOW, DWMSBT_TABBEDWINDOW, DWMSBT_TRANSIENTWINDOW,
+            DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_USE_IMMERSIVE_DARK_MODE, DwmExtendFrameIntoClientArea,
+            DwmSetWindowAttribute,
+        },
+        System::{
+            LibraryLoader::GetModuleHandleW,
+            Threading::{
+                OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE,
+                QueryFullProcessImageNameW, WaitForSingleObject,
+            },
+        },
         UI::{
+            Controls::MARGINS,
             HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi},
             WindowsAndMessaging::{
-                GetCaretBlinkTime, ICON_BIG, ICON_SMALL, IDYES, IMAGE_ICON, IsIconic, LR_DEFAULTCOLOR, LoadImageW,
-                MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION, MB_SETFOREGROUND, MB_YESNO, MESSAGEBOX_RESULT,
-                MESSAGEBOX_STYLE, MessageBoxW, SM_CXICON, SM_CXSMICON, SPI_GETCLIENTAREAANIMATION, SW_RESTORE,
+                EnumWindows, GetCaretBlinkTime, GetWindowThreadProcessId, ICON_BIG, ICON_SMALL, IDYES, IMAGE_ICON,
+                IsIconic, IsWindowVisible, LR_DEFAULTCOLOR, LoadImageW, MB_ICONERROR, MB_ICONINFORMATION,
+                MB_ICONQUESTION, MB_SETFOREGROUND, MB_YESNO, MESSAGEBOX_RESULT, MESSAGEBOX_STYLE, MessageBoxW,
+                PostMessageW, SM_CXICON, SM_CXSMICON, SPI_GETCLIENTAREAANIMATION, SW_RESTORE,
                 SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SendMessageW, SetForegroundWindow, ShowWindow,
-                SystemParametersInfoW, WM_SETICON,
+                SystemParametersInfoW, WM_CLOSE, WM_SETICON,
             },
         },
     },
-    core::{BOOL, HSTRING, PCWSTR},
+    core::{BOOL, HSTRING, PCWSTR, PWSTR},
 };
 
 use crate::{address, shell};
@@ -88,6 +101,101 @@ pub fn set_dark_title(hwnd: isize, dark: bool) {
             size_of::<BOOL>() as u32,
         )
     };
+}
+
+/// What Windows draws behind a window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Backdrop {
+    Mica,
+    MicaAlt,
+    Acrylic,
+}
+
+/// Also puts it behind the content, not only behind the title bar. `false`: this Windows has none, before 11 22H2, and
+/// the window must not be transparent.
+pub fn set_backdrop(hwnd: isize, backdrop: Option<Backdrop>) -> bool {
+    let kind = match backdrop {
+        None => DWMSBT_AUTO,
+        Some(Backdrop::Mica) => DWMSBT_MAINWINDOW,
+        Some(Backdrop::MicaAlt) => DWMSBT_TABBEDWINDOW,
+        Some(Backdrop::Acrylic) => DWMSBT_TRANSIENTWINDOW,
+    };
+    // -1: the whole window.
+    let margin = if backdrop.is_some() { -1 } else { 0 };
+    let margins = MARGINS {
+        cxLeftWidth: margin,
+        cxRightWidth: margin,
+        cyTopHeight: margin,
+        cyBottomHeight: margin,
+    };
+    // SAFETY: each value has the size given with it; an invalid window makes the calls fail.
+    unsafe {
+        DwmSetWindowAttribute(
+            handle(hwnd),
+            DWMWA_SYSTEMBACKDROP_TYPE,
+            (&raw const kind).cast(),
+            size_of::<DWM_SYSTEMBACKDROP_TYPE>() as u32,
+        )
+        .and_then(|()| DwmExtendFrameIntoClientArea(handle(hwnd), &margins))
+        .is_ok()
+    }
+}
+
+/// Asks the windows of the programs in this folder to close, as their cross does, and waits until these programs have
+/// ended. Ours is not asked.
+pub fn close_programs_of(folder: &Path, patience: Duration) {
+    unsafe extern "system" fn add(hwnd: HWND, found: LPARAM) -> BOOL {
+        // SAFETY: the address of the list below, which outlives the call of EnumWindows.
+        let found = unsafe { &mut *(found.0 as *mut Vec<HWND>) };
+        // SAFETY: any window may be asked.
+        if unsafe { IsWindowVisible(hwnd) }.as_bool() {
+            found.push(hwnd);
+        }
+        BOOL(1)
+    }
+    let mut windows: Vec<HWND> = Vec::new();
+    // SAFETY: `add` runs before the call returns.
+    _ = unsafe { EnumWindows(Some(add), LPARAM(&raw mut windows as isize)) };
+    let until = Instant::now() + patience;
+    let mut asked = Vec::new();
+    for hwnd in windows {
+        let mut id = 0;
+        // SAFETY: writes the number of the process. A window that is gone leaves 0.
+        unsafe { GetWindowThreadProcessId(hwnd, Some(&raw mut id)) };
+        if id == 0 || id == std::process::id() {
+            continue;
+        }
+        let access = PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_SYNCHRONIZE;
+        // SAFETY: the handle is closed below.
+        let Ok(process) = (unsafe { OpenProcess(access, false, id) }) else {
+            continue;
+        };
+        let mut name = [0_u16; 1024];
+        let mut length = name.len() as u32;
+        // SAFETY: writes in a buffer whose length it is given.
+        let named = unsafe {
+            QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, PWSTR(name.as_mut_ptr()), &raw mut length)
+        };
+        let program = PathBuf::from(String::from_utf16_lossy(&name[..length as usize]));
+        if named.is_ok() && program.starts_with(folder) {
+            // SAFETY: a message without addresses.
+            _ = unsafe { PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0)) };
+            asked.push(process);
+        } else {
+            // SAFETY: opened above, not used again.
+            _ = unsafe { CloseHandle(process) };
+        }
+    }
+    for process in asked {
+        let left = until.saturating_duration_since(Instant::now()).as_millis() as u32;
+        // SAFETY: opened above, not used again.
+        unsafe {
+            if WaitForSingleObject(process, left) != WAIT_OBJECT_0 {
+                log::warn!("a window did not close");
+            }
+            _ = CloseHandle(process);
+        }
+    }
 }
 
 /// Whether the user wants animations.

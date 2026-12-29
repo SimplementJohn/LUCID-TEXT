@@ -83,6 +83,8 @@ pub struct Preferences {
     pub light_pages: bool,
     /// The code of the one that was chosen. `None`: the one of the system.
     pub language: Option<String>,
+    /// The code of the one that was chosen. `None`: the first one.
+    pub theme: Option<String>,
     /// Left, top, width, height.
     pub window: Option<[i32; 4]>,
 }
@@ -100,6 +102,7 @@ impl Default for Preferences {
             light_diagrams: false,
             light_pages: false,
             language: None,
+            theme: None,
             window: None,
         }
     }

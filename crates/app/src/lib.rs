@@ -1,5 +1,6 @@
 //! LUCID-TEXT: starts the program, opens its window, and connects the views.
 
+mod add_on;
 mod arguments;
 mod autosave;
 mod command;
@@ -61,7 +62,15 @@ pub fn logo() -> Arc<Image> {
 pub fn start(line: Vec<PathBuf>) {
     let started = Instant::now();
     let folder = std::env::current_dir().unwrap_or_default();
+    let line = if add_on::is_running() {
+        add_on::own_part(line)
+    } else {
+        line
+    };
     let arguments = Arguments::read(&line, &folder);
+    if add_on::is_running() && arguments.uninstall {
+        return add_on::uninstall();
+    }
     if arguments.version {
         println!("{NAME} {}", version());
         return;
@@ -70,6 +79,9 @@ pub fn start(line: Vec<PathBuf>) {
     let is_alone = arguments.demo.is_some() || arguments.measure;
     let store = if is_alone { None } else { Store::for_user().ok() };
     let preferences = store.as_ref().map(Store::preferences).unwrap_or_default();
+    if let Some(told) = add_on::told() {
+        win::i18n::follow(told.language);
+    }
     let chosen = preferences.language.as_deref().and_then(Language::of);
     if let Some(language) = arguments.language.or(chosen) {
         win::i18n::choose(language);
@@ -83,7 +95,7 @@ pub fn start(line: Vec<PathBuf>) {
         Some(Demo::Uninstall) => return wizard::run(wizard::Page::Remove, true),
         _ => {}
     }
-    let is_setup = std::env::current_exe().is_ok_and(|program| setup::is_setup(&program));
+    let is_setup = !add_on::is_running() && std::env::current_exe().is_ok_and(|program| setup::is_setup(&program));
     if arguments.install || (is_setup && arguments.demo.is_none() && !arguments.measure) {
         setup::install(arguments.quiet);
         return;
@@ -172,19 +184,24 @@ fn run(begin: Begin) {
     });
 }
 
-/// The search bar uses the fields of GPUI Component, in its dark theme.
+/// The search bar uses the fields of GPUI Component.
 fn start_widgets(cx: &mut App) {
-    use component::{Theme, ThemeMode, ThemeRegistry};
+    use component::{Theme, ThemeRegistry};
     // It looks for a font that no computer has when its theme names none: a quarter of a second at each start. Any
     // other spelling than its own default counts as a name, and systems do not tell capital letters from small ones.
     let mut theme = Theme::default();
-    theme.font_family = ui_kit::fonts::TEXT.into();
+    theme.font_family = ui_kit::fonts::text().into();
     theme.mono_font_family = ui_kit::fonts::MONO.to_lowercase().into();
     cx.set_global(theme);
     gpui_kit::init(cx);
-    let dark = ThemeRegistry::global(cx).default_dark_theme().clone();
-    Theme::global_mut(cx).dark_theme = dark;
-    Theme::change(ThemeMode::Dark, None, cx);
+    let themes = ThemeRegistry::global(cx);
+    let (dark, light) = (
+        themes.default_dark_theme().clone(),
+        themes.default_light_theme().clone(),
+    );
+    let theme = Theme::global_mut(cx);
+    (theme.dark_theme, theme.light_theme) = (dark, light);
+    ui_kit::host::start_widgets(cx);
 }
 
 fn open(begin: Begin, cx: &mut App) {
@@ -211,7 +228,7 @@ fn open(begin: Begin, cx: &mut App) {
         cx.new(|cx| Workspace::new(arguments, preferences, store, starts, early, window, cx))
     });
     cx.spawn(async move |cx| {
-        let (window, _) = match opened.await {
+        let (window, workspace) = match opened.await {
             Ok(opened) => opened,
             Err(error) => {
                 log::error!("the window does not open: {error:#}");
@@ -223,8 +240,9 @@ fn open(begin: Begin, cx: &mut App) {
         // Windows calls GPUI back in these: no update may be running.
         if let Ok(hwnd) = hwnd {
             win::window::set_app_icon(hwnd);
-            win::window::set_dark_title(hwnd, true);
         }
+        let look = workspace.read_with(cx, |workspace, _| workspace.look());
+        ui_kit::host::dress(look.as_ref(), &window, cx);
         if measures {
             _ = window.update(cx, |_, window, _| {
                 window.on_next_frame(move |_, cx| {

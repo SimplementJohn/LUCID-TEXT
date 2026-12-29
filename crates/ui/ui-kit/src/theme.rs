@@ -1,11 +1,34 @@
 //! Every colour of the program. Views name what they draw, never a colour.
 
-use gpui_kit::{Rgba, rgb, rgba};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
+
+use gpui_kit::Rgba;
 use win::i18n::tr;
+
+use crate::host::Look;
+
+const fn rgb(colour: u32) -> u32 {
+    colour << 8 | 0xff
+}
+
+const fn rgba(colour: u32) -> u32 {
+    colour
+}
 
 macro_rules! colours {
     ($($(#[$doc:meta])* $name:ident = $value:expr;)*) => {
-        $($(#[$doc])* pub fn $name() -> Rgba { $value })*
+        $($(#[$doc])* pub fn $name() -> Rgba { gpui_kit::rgba(now::$name.load(Relaxed)) })*
+
+        /// What they are now: ours, or those of the look that is followed.
+        #[allow(non_upper_case_globals)]
+        mod now {
+            use super::*;
+            $(pub static $name: AtomicU32 = AtomicU32::new($value);)*
+        }
+
+        fn take_ours() {
+            $(now::$name.store($value, Relaxed);)*
+        }
     };
 }
 
@@ -18,6 +41,8 @@ colours! {
     /// The number of the line with the caret.
     active_number = rgb(0xd8dee9);
     active_line = rgb(0x3a434d);
+    /// Around the pages of a document.
+    desk = rgb(0x303841);
     /// The gutter beside the line with the caret.
     active_gutter = rgb(0x46525e);
     selection = rgb(0x4c5863);
@@ -64,6 +89,8 @@ colours! {
     /// Over the window, behind a dialog.
     veil = rgba(0x00000080);
 
+    /// Behind a diagram in the colours of the program. Dark in every look.
+    night = rgb(0x303841);
     /// Behind a diagram, whose own colours are made for it.
     paper = rgb(0xffffff);
     /// Selected letters on it.
@@ -114,13 +141,280 @@ colours! {
 
 /// Of the text in a column of a table. Neighbours are far apart.
 pub fn column(index: usize) -> Rgba {
-    const COLOURS: [u32; 8] = [
+    const DARK: [u32; 8] = [
         0xfac761, 0x6fc3c3, 0xd3a6d3, 0x99c794, 0x7fb2e5, 0xf9a07f, 0xc9d1dc, 0xf08a90,
     ];
-    rgb(COLOURS[index % COLOURS.len()])
+    const LIGHT: [u32; 8] = [
+        0x8a5a00, 0x00696b, 0x8a3c94, 0x3c7033, 0x0b62a8, 0xab3f13, 0x4a525c, 0xb3313a,
+    ];
+    let colours = if is_dark() { DARK } else { LIGHT };
+    gpui_kit::rgba(rgb(colours[index % colours.len()]))
 }
 
-/// The name of the one theme there is, for the about box.
-pub fn name() -> &'static str {
-    tr("Ardoise", "Slate")
+/// What the user can choose.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Theme {
+    /// Ours, and the one at first.
+    Lucid,
+    Light,
+    Dark,
+    Black,
+    /// For the add-on of rustyfiles only, and the one at first there.
+    Rustyfiles,
+}
+
+impl Theme {
+    pub const ALL: [Self; 5] = [Self::Lucid, Self::Light, Self::Dark, Self::Black, Self::Rustyfiles];
+
+    /// For the preferences.
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Lucid => "lucid-text",
+            Self::Light => "light",
+            Self::Dark => "dark",
+            Self::Black => "black",
+            Self::Rustyfiles => "rustyfiles",
+        }
+    }
+
+    pub fn of(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|theme| theme.code() == code)
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Lucid => "LUCID-TEXT",
+            Self::Light => tr("Clair", "Light"),
+            Self::Dark => tr("Sombre", "Dark"),
+            Self::Black => tr("Noir", "Black"),
+            Self::Rustyfiles => "rustyfiles",
+        }
+    }
+
+    /// `None`: our own colours, or those that rustyfiles tells.
+    pub fn look(self) -> Option<Look> {
+        match self {
+            Self::Lucid | Self::Rustyfiles => None,
+            Self::Light => Some(plain_look(false)),
+            Self::Dark => Some(plain_look(true)),
+            Self::Black => Some(Look {
+                window: gpui_kit::rgb(0x000000),
+                content: gpui_kit::rgb(0x000000),
+                card: gpui_kit::rgb(0x161616),
+                ..plain_look(true)
+            }),
+        }
+    }
+}
+
+/// Grey, with the accent of the program.
+pub fn plain_look(is_dark: bool) -> Look {
+    let pick = |dark: u32, light: u32| gpui_kit::rgba(if is_dark { dark } else { light });
+    Look {
+        is_dark,
+        font: String::new(),
+        text_percent: 100,
+        material: None,
+        window: pick(0x2b2b2bff, 0xe9ebeeff),
+        content: pick(0x1e1e1eff, 0xffffffff),
+        card: pick(0x2f2f2fff, 0xf7f8f9ff),
+        text: pick(0xffffffe0, 0x000000dc),
+        text_secondary: pick(0xffffff9c, 0x00000099),
+        accent: pick(0xf9ae58ff, 0xb85c00ff),
+        accent_text: pick(0x22282eff, 0xffffffff),
+        hover: pick(0xffffff0f, 0x0000000a),
+        pressed: pick(0xffffff1c, 0x00000014),
+        danger: pick(0xff99a4ff, 0xc42b1cff),
+    }
+}
+
+static IS_LIGHT: AtomicBool = AtomicBool::new(false);
+static CHANGES: AtomicU32 = AtomicU32::new(0);
+static LETS_THROUGH: AtomicBool = AtomicBool::new(false);
+
+pub fn is_dark() -> bool {
+    !IS_LIGHT.load(Relaxed)
+}
+
+/// Another number after each change: what keeps drawn letters makes them again.
+pub fn generation() -> u32 {
+    CHANGES.load(Relaxed)
+}
+
+/// The window itself must stay clear: a material shows behind the bars.
+pub fn lets_through() -> bool {
+    LETS_THROUGH.load(Relaxed)
+}
+
+/// `None`: our own colours. `lets_through`: a material of Windows shows behind the bars. The text always has a solid
+/// ground: letters over a moving picture are hard to read.
+pub(crate) fn follow(look: Option<&Look>, lets_through: bool) {
+    take_ours();
+    CHANGES.fetch_add(1, Relaxed);
+    LETS_THROUGH.store(lets_through, Relaxed);
+    IS_LIGHT.store(look.is_some_and(|look| !look.is_dark), Relaxed);
+    let Some(look) = look else { return };
+    let solid = gpui_kit::rgb(if look.is_dark { 0x202020 } else { 0xf3f3f3 });
+    let bar = over(look.window, solid);
+    let page = over(look.content, bar);
+    let card = over(look.card, bar);
+    let text_on = |ground| over(look.text, ground);
+    let faint_on = |ground| readable(over(look.text_secondary, ground), text_on(ground), ground);
+    let veiled = |colour: Rgba, alpha| Rgba { a: alpha, ..colour };
+    let accent = readable(over(look.accent, page), text_on(page), page);
+    let behind_bars = if lets_through { look.window } else { bar };
+
+    let set = |place: &AtomicU32, colour: Rgba| place.store(u32::from(colour), Relaxed);
+    set(&now::ground, page);
+    set(&now::desk, if look.is_dark { page } else { bar });
+    set(&now::text, text_on(page));
+    set(&now::faint_text, faint_on(page));
+    set(&now::active_number, text_on(page));
+    set(&now::active_line, over(look.hover, page));
+    set(&now::active_gutter, over(look.pressed, page));
+    set(&now::selection, over(veiled(look.accent, 0.3), page));
+    set(&now::caret, accent);
+    set(&now::accent, accent);
+    set(&now::found, veiled(accent, 0.25));
+    set(&now::found_current, veiled(accent, 0.55));
+    set(&now::bracket, veiled(accent, 0.5));
+    set(&now::scroll_thumb, veiled(look.text, 0.35));
+    set(&now::scroll_thumb_active, veiled(look.text, 0.55));
+
+    set(&now::tab_bar, behind_bars);
+    set(&now::tab_active, page);
+    set(&now::tab_hover, over(look.pressed, bar));
+    set(&now::tab_text, faint_on(bar));
+    set(&now::tab_text_active, text_on(bar));
+    set(&now::menu_bar, behind_bars);
+    set(&now::menu, card);
+    set(&now::menu_text, text_on(card));
+    set(&now::menu_faint, faint_on(card));
+    set(&now::menu_hover, look.pressed);
+    set(&now::border, over(veiled(look.text, 0.16), card));
+    set(&now::status, behind_bars);
+    set(&now::status_text, faint_on(bar));
+
+    set(&now::panel, card);
+    set(&now::field, page);
+    set(&now::button, over(veiled(look.text, 0.1), card));
+    set(&now::button_hover, over(veiled(look.text, 0.18), card));
+    set(&now::danger, readable(over(look.danger, page), text_on(page), page));
+    set(&now::strip, card);
+    set(&now::strip_button, over(look.accent, card));
+    set(&now::strip_button_hover, over(veiled(look.accent, 0.85), card));
+    set(&now::strip_button_text, over(look.accent_text, over(look.accent, card)));
+    set(&now::landing, veiled(accent, 0.19));
+
+    set(&now::code_ground, over(look.hover, page));
+    set(&now::preview_line, over(veiled(look.text, 0.18), page));
+    set(&now::preview_table_head, over(look.pressed, page));
+    set(&now::preview_quote, faint_on(page));
+    set(&now::stripe, veiled(look.text, 0.03));
+    if !look.is_dark {
+        for (place, colour) in [
+            (&now::success, 0x2f7a2b),
+            (&now::code_comment, 0x5f6874),
+            (&now::code_string, 0x3c7033),
+            (&now::code_number, 0x9a5200),
+            (&now::code_keyword, 0x8a3c94),
+            (&now::code_function, 0x00696b),
+            (&now::code_type, 0x8a5a00),
+            (&now::code_operator, 0xab3f13),
+            (&now::code_tag, 0xb3313a),
+            (&now::code_link, 0x0b62a8),
+        ] {
+            place.store(rgb(colour), Relaxed);
+        }
+    }
+}
+
+/// One colour over another that nothing shows through.
+fn over(front: Rgba, back: Rgba) -> Rgba {
+    let mix = |front_part: f32, back_part: f32| front_part * front.a + back_part * (1. - front.a);
+    Rgba {
+        r: mix(front.r, back.r),
+        g: mix(front.g, back.g),
+        b: mix(front.b, back.b),
+        a: 1.,
+    }
+}
+
+fn contrast(one: Rgba, other: Rgba) -> f32 {
+    let light = |colour: Rgba| {
+        let [r, g, b] = [colour.r, colour.g, colour.b].map(|part| part.powf(2.2));
+        0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05
+    };
+    let (one, other) = (light(one), light(other));
+    one.max(other) / one.min(other)
+}
+
+/// The user may have chosen an accent that cannot be read on this ground: it goes towards the text until it can.
+fn readable(colour: Rgba, text: Rgba, ground: Rgba) -> Rgba {
+    (0..=10)
+        .map(|step| {
+            over(
+                Rgba {
+                    a: step as f32 / 10.,
+                    ..text
+                },
+                colour,
+            )
+        })
+        .find(|colour| contrast(*colour, ground) >= 4.)
+        .unwrap_or(text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn everything_can_be_read_in_each_look() {
+        for is_dark in [true, false] {
+            for accent in [0x29f7ff, 0xffff00, 0x101010, 0xffffff, 0x0067c0] {
+                let look = Look {
+                    accent: gpui_kit::rgb(accent),
+                    window: gpui_kit::rgba(if is_dark { 0x20202066 } else { 0xf3f3f366 }),
+                    ..plain_look(is_dark)
+                };
+                follow(Some(&look), true);
+                for (colour, ground, least) in [
+                    (text(), ground(), 7.),
+                    (faint_text(), ground(), 4.),
+                    (accent_now(), ground(), 4.),
+                    (danger(), ground(), 4.),
+                    (menu_text(), menu(), 7.),
+                    (menu_faint(), menu(), 4.),
+                    (code_comment(), ground(), 4.),
+                    (code_string(), ground(), 4.),
+                    (code_number(), ground(), 4.),
+                    (code_keyword(), ground(), 4.),
+                    (code_link(), ground(), 4.),
+                    (column(0), ground(), 4.),
+                ] {
+                    let found = contrast(colour, ground);
+                    assert!(
+                        found >= least,
+                        "{is_dark} {accent:x}: {colour:?} on {ground:?} is {found}"
+                    );
+                }
+                assert_eq!(ground().a, 1.);
+                assert!(tab_bar().a < 1.);
+            }
+        }
+        for theme in Theme::ALL {
+            assert_eq!(Theme::of(theme.code()), Some(theme));
+            follow(theme.look().as_ref(), false);
+            assert!(contrast(text(), ground()) >= 7., "{theme:?}");
+            assert_eq!(tab_bar().a, 1.);
+        }
+        follow(None, false);
+        assert_eq!(u32::from(ground()), rgb(0x303841));
+        assert!(is_dark());
+    }
+
+    fn accent_now() -> Rgba {
+        accent()
+    }
 }

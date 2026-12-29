@@ -266,7 +266,7 @@ impl Preview {
     fn words(&mut self, words: &Words, index: usize, before: &str, style: Style, cx: &mut Context<Self>) -> AnyElement {
         let mut runs = Vec::with_capacity(words.looks.len());
         for (length, look) in &words.looks {
-            let mut run_font = font(fonts::TEXT);
+            let mut run_font = font(fonts::text());
             run_font.weight = if look.strong { FontWeight::BOLD } else { style.weight };
             if look.emphasis {
                 run_font.style = FontStyle::Italic;
@@ -412,7 +412,7 @@ impl Preview {
                         .absolute()
                         .top(px(em * 0.35))
                         .right(px(em * 0.7))
-                        .font_family(fonts::TEXT)
+                        .font_family(fonts::text())
                         .text_size(px(em * 0.75))
                         .text_color(theme::faint_text())
                         .child(SharedString::from(code.language.clone())),
@@ -709,8 +709,8 @@ impl Render for Hint {
                 .border_1()
                 .border_color(theme::border())
                 .bg(theme::menu())
-                .font_family(fonts::TEXT)
-                .text_size(px(fonts::SIZE))
+                .font_family(fonts::text())
+                .text_size(px(fonts::size()))
                 .text_color(theme::menu_text())
                 .child(self.0.clone()),
         )

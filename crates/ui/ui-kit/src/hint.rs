@@ -25,8 +25,8 @@ impl Render for Hint {
             .border_color(theme::border())
             .bg(theme::menu())
             .text_color(theme::menu_text())
-            .font_family(fonts::TEXT)
-            .text_size(px(fonts::SIZE))
+            .font_family(fonts::text())
+            .text_size(px(fonts::size()))
             .child(self.title.clone())
             .children(
                 self.explanation

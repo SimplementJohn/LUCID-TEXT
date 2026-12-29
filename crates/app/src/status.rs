@@ -210,8 +210,12 @@ impl Workspace {
 pub fn tongue_items(chosen: Option<&str>) -> Vec<Item> {
     let system = format!(
         "{} ({})",
-        tr("Langue du PC", "Language of the PC"),
-        Language::of_system().name()
+        if crate::add_on::is_running() {
+            tr("Langue de rustyfiles", "Language of rustyfiles")
+        } else {
+            tr("Langue du PC", "Language of the PC")
+        },
+        win::i18n::by_default().name()
     );
     let mut items = vec![
         Item::new(system, "", Command::Tongue(None)).checked(chosen.is_none()),
