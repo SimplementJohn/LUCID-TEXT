@@ -210,6 +210,11 @@ It starts in the language of your computer, or in English when it does not know 
 
 LUCID-TEXT can also be an add-on of the file manager [rustyfiles](https://github.com/gelenmedya/rustyfiles), once it is in its add-on store. It then takes the colours, accent, font, text size, window material and language of rustyfiles and follows them while it runs. rustyfiles installs it, updates it and removes it: LUCID-TEXT looks for no update there and opens no connection. Another theme is still yours to choose. The files `addon-x64.zip` and `addon-arm64.zip` of a release are for this store.
 
+<p align="center">
+  <img src="docs/images/rustyfiles.webp" alt="LUCID-TEXT as an add-on, half in a dark and half in a light look of rustyfiles"><br>
+  <sub>The look of rustyfiles, changed while LUCID-TEXT runs.</sub>
+</p>
+
 ## Shortcuts
 
 | File and tabs | |

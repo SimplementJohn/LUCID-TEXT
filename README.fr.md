@@ -210,6 +210,11 @@ Il démarre dans la langue de votre ordinateur, ou en anglais s'il ne la connaî
 
 LUCID-TEXT peut aussi être un module du gestionnaire de fichiers [rustyfiles](https://github.com/gelenmedya/rustyfiles), dès qu'il est dans sa boutique. Il prend alors ses couleurs, son accent, sa police, la taille de ses textes, la matière de ses fenêtres et sa langue, et les suit en direct. rustyfiles l'installe, le met à jour et le retire : LUCID-TEXT n'y cherche aucune mise à jour et n'ouvre aucune connexion. Un autre thème reste possible. Les fichiers `addon-x64.zip` et `addon-arm64.zip` d'une version sont pour cette boutique.
 
+<p align="center">
+  <img src="docs/images/rustyfiles.webp" alt="LUCID-TEXT en module, moitié dans une apparence sombre et moitié dans une apparence claire de rustyfiles"><br>
+  <sub>L'apparence de rustyfiles, changée pendant que LUCID-TEXT tourne.</sub>
+</p>
+
 ## Raccourcis
 
 | Raccourci | Effet |

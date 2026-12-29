@@ -61,6 +61,8 @@ Où en est LUCID-TEXT, jour par jour. Le plus récent en premier. Les règles de
 - Mise à jour réelle de la 0.12.0 à la 0.13.0 : en place en 15 s, redémarrée, empreinte de la version publiée.
 - Version 0.14.0 : Affichage > Thème, avec LUCID-TEXT au départ, puis Clair, Sombre et Noir.
 - Version 0.14.0 : le même programme est aussi un module de rustyfiles. Il suit son apparence et sa langue, ne se met pas à jour seul et ne touche pas au registre. Essayé dans un dossier de modules imité, avec une copie construite ici : `look.json` changé en marche (clair, allemand puis coréen, Mica, texte plus grand), second lancement, retrait pendant qu'il tourne. Le texte jamais enregistré est resté dans les brouillons.
+- Mise à jour réelle de la 0.13.0 à la 0.14.0 : en place en 11 s, redémarrée, onglets et brouillon gardés, empreinte de la version publiée.
+- Zip publié de la 0.14.0 essayé dans une copie à part de rustyfiles 1.3.5 : fiche, installer, ouvrir deux fois, thème changé, mise à jour et retrait pendant qu'il tourne. Bon. À côté d'un LUCID-TEXT déjà ouvert, « Ouvrir » l'amène devant, et retirer le module le laisse tranquille.
 - Pas encore essayé : Windows 10, un PC ARM, un vrai bureau Linux, l'application par défaut sous Linux.
 
 ## 2026-12-28
