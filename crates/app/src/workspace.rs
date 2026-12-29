@@ -1,12 +1,12 @@
 //! The window: its tabs, and what every command does.
 
-use std::{path::PathBuf, time::Duration};
+use std::{cell::Cell, path::PathBuf, rc::Rc, time::Duration};
 
 use buffer::Rope;
 use editor::{Editor, EditorEvent};
-use files::{Content, Encoding, LineEnding, Loaded, Preferences, SavedTab, Store};
+use files::{Content, Encoding, LineEnding, Loaded, Preferences, SavedTab, Side, Store};
 use gpui_kit::{prelude::*, *};
-use preview::{HexView, Preview, PreviewEvent};
+use preview::{Caret, HexView, Preview, PreviewEvent};
 use tabs::{Tab, TabBar, TabEvent};
 use ui_kit::{fonts, theme, tr};
 
@@ -18,6 +18,7 @@ use crate::{
     dialog::{Choice, Closed, Dialog},
     document::{Body, Document, View, first_line, same_path},
     menu::{self, Item, Menu, MenuEvent, Places},
+    part::Part,
     session::Writers,
     updates::Updates,
 };
@@ -55,6 +56,12 @@ pub struct Workspace {
     /// The share of the text when the preview is beside it.
     share: f32,
     divides: bool,
+    /// Of the text and the preview, in the last frame.
+    page: Rc<Cell<Bounds<Pixels>>>,
+    /// Where the preview would go, while it is dragged.
+    pub landing: Option<Side>,
+    /// A block that is written in the preview.
+    pub part: Option<Part>,
     /// Nothing is remembered before the last tabs are back, or they would be lost.
     pub is_restoring: bool,
     /// The tabs of the last time, when the window closes before they are back.
@@ -119,6 +126,9 @@ impl Workspace {
             said: None,
             share: 0.5,
             divides: false,
+            page: Rc::default(),
+            landing: None,
+            part: None,
             is_restoring: false,
             not_restored: None,
             writers: Writers::default(),
@@ -167,7 +177,10 @@ impl Workspace {
                 editor.update(cx, |editor, cx| editor.mark_modified(cx));
             }
         }
-        if demo == Demo::Side {
+        if demo == Demo::Write {
+            self.preferences.preview_side = Side::Below;
+        }
+        if matches!(demo, Demo::Side | Demo::Write) {
             self.set_view(View::Side, window, cx);
         }
         self.show_tabs(cx);
@@ -179,6 +192,11 @@ impl Workspace {
                 this.set_forget(true, cx);
             }
             Demo::Update => this.updates.show_demo(cx),
+            Demo::Write => {
+                if let Some(preview) = this.active().and_then(|document| document.preview.clone()) {
+                    preview.update(cx, |preview, cx| preview.write_at(2, Caret::End, cx));
+                }
+            }
             Demo::Text | Demo::Side => {}
         });
     }
@@ -339,6 +357,7 @@ impl Workspace {
     }
 
     pub fn select(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
+        self.end_part(cx);
         self.active = id;
         self.show_preview(window, cx);
         self.show_tabs(cx);
@@ -353,7 +372,10 @@ impl Workspace {
         };
         let handle = match (&document.body, &document.preview, document.view) {
             (Body::Bytes(view), ..) => view.focus_handle(cx),
-            (Body::Text(_), Some(preview), View::Preview) => preview.focus_handle(cx),
+            (Body::Text(_), Some(preview), View::Preview) => match self.part_editor() {
+                Some(editor) => editor.focus_handle(cx),
+                None => preview.focus_handle(cx),
+            },
             (Body::Text(editor), ..) => editor.focus_handle(cx),
         };
         window.focus(&handle, cx);
@@ -395,6 +417,7 @@ impl Workspace {
     fn on_editor(&mut self, id: u64, event: &EditorEvent, cx: &mut Context<Self>) {
         match event {
             EditorEvent::Changed => {
+                self.follows_part(id, cx);
                 self.feed_preview(id, cx);
                 self.show_tabs(cx);
                 self.session_changed(cx);
@@ -404,7 +427,7 @@ impl Workspace {
                 cx.notify();
             }
             EditorEvent::Scrolled => {
-                if let Some(document) = self.document(id)
+                if let Some(document) = self.document(id).filter(|_| !self.has_part(id))
                     && document.view == View::Side
                     && let (Some(editor), Some(preview)) = (document.editor(), document.preview.clone())
                 {
@@ -412,6 +435,8 @@ impl Workspace {
                     preview.update(cx, |preview, cx| preview.scroll_to_line(line, cx));
                 }
             }
+            // Only of the small one in the preview.
+            EditorEvent::Resized | EditorEvent::Past(_) => {}
         }
     }
 
@@ -555,6 +580,7 @@ impl Workspace {
     // The preview.
 
     pub fn set_view(&mut self, view: View, window: &mut Window, cx: &mut Context<Self>) {
+        self.end_part(cx);
         let id = self.active;
         if let Some(document) = self.document_mut(id)
             && document.editor().is_some()
@@ -595,7 +621,11 @@ impl Workspace {
         }
     }
 
-    fn feed_preview(&mut self, id: u64, cx: &mut Context<Self>) {
+    pub fn feed_preview(&mut self, id: u64, cx: &mut Context<Self>) {
+        // Its lines must keep their numbers.
+        if self.has_part(id) {
+            return;
+        }
         let Some(document) = self.document_mut(id) else { return };
         let (Some(editor), Some(preview)) = (document.editor().cloned(), document.preview.clone()) else {
             return;
@@ -620,6 +650,8 @@ impl Workspace {
                 }
             }
             PreviewEvent::Open(link) => self.open_link(link, window, cx),
+            PreviewEvent::Write { lines, caret } => self.write_in_preview(id, lines.clone(), caret, window, cx),
+            PreviewEvent::Check(line) => self.check_task(id, *line, cx),
         }
     }
 
@@ -842,9 +874,10 @@ impl Workspace {
         }
         self.menu = None;
         let editor = self.editor();
+        let written = self.part_editor().or(editor.clone());
         macro_rules! edit {
             ($($call:tt)*) => {
-                if let Some(editor) = editor {
+                if let Some(editor) = written {
                     self.focus_text(window, cx);
                     editor.update(cx, |editor, cx| editor.$($call)*(window, cx));
                 }
@@ -1144,7 +1177,7 @@ impl Workspace {
         );
     }
 
-    fn divide(&mut self, event: &MouseMoveEvent, window: &mut Window, cx: &mut Context<Self>) {
+    fn divide(&mut self, event: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
         if !self.divides {
             return;
         }
@@ -1152,11 +1185,22 @@ impl Workspace {
             self.divides = false;
             return;
         }
-        self.share = (event.position.x / window.viewport_size().width).clamp(0.2, 0.8);
+        let (page, at) = (self.page.get(), event.position);
+        let (x, y) = (
+            (at.x - page.left()) / page.size.width.max(px(1.)),
+            (at.y - page.top()) / page.size.height.max(px(1.)),
+        );
+        let share = match self.preferences.preview_side {
+            Side::Right => x,
+            Side::Left => 1. - x,
+            Side::Below => y,
+            Side::Above => 1. - y,
+        };
+        self.share = share.clamp(0.2, 0.8);
         cx.notify();
     }
 
-    fn body(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn body(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let Some(document) = self.active() else {
             return div().into_any_element();
         };
@@ -1165,33 +1209,73 @@ impl Workspace {
             Body::Text(editor) => editor.clone(),
         };
         match (document.view, document.preview.clone()) {
-            (View::Side, Some(preview)) => div()
-                .size_full()
-                .flex()
-                .on_mouse_move(cx.listener(Self::divide))
-                .child(div().h_full().flex_none().w(relative(self.share)).child(editor))
-                .child(
-                    div()
-                        .id("divider")
-                        .h_full()
-                        .flex_none()
-                        .w(px(5.))
-                        .cursor_col_resize()
-                        .bg(theme::tab_bar())
-                        .hover(|divider| divider.bg(theme::accent()))
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(|this, _, window, _| {
-                                window.prevent_default();
-                                this.divides = true;
-                            }),
-                        ),
-                )
-                .child(div().h_full().flex_1().min_w_0().child(preview))
-                .into_any_element(),
+            (View::Side, Some(preview)) => self.both(editor, preview, cx),
             (View::Preview, Some(preview)) => preview.into_any_element(),
             _ => editor.into_any_element(),
         }
+    }
+
+    /// The text and its preview, with a bar between them that moves.
+    fn both(&mut self, editor: Entity<Editor>, preview: Entity<Preview>, cx: &mut Context<Self>) -> AnyElement {
+        let side = self.preferences.preview_side;
+        let is_row = matches!(side, Side::Right | Side::Left);
+        let page = self.page.clone();
+        let measured = canvas(move |bounds, _, _| page.set(bounds), |_, (), _, _| ())
+            .absolute()
+            .size_full();
+        let text = div()
+            .flex_none()
+            .map(|text| {
+                if is_row {
+                    text.h_full().w(relative(self.share))
+                } else {
+                    text.w_full().h(relative(self.share))
+                }
+            })
+            .child(editor)
+            .into_any_element();
+        let divider = div()
+            .id("divider")
+            .flex_none()
+            .map(|divider| {
+                if is_row {
+                    divider.h_full().w(px(5.)).cursor_col_resize()
+                } else {
+                    divider.w_full().h(px(5.)).cursor_row_resize()
+                }
+            })
+            .bg(theme::tab_bar())
+            .hover(|divider| divider.bg(theme::accent()))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, window, _| {
+                    window.prevent_default();
+                    this.divides = true;
+                }),
+            )
+            .into_any_element();
+        let shown = div()
+            .relative()
+            .flex_1()
+            .min_w_0()
+            .min_h_0()
+            .child(preview)
+            .child(self.handle(cx))
+            .into_any_element();
+        let mut parts = [text, divider, shown];
+        if matches!(side, Side::Left | Side::Above) {
+            parts.reverse();
+        }
+        div()
+            .relative()
+            .size_full()
+            .flex()
+            .when(!is_row, |both| both.flex_col())
+            .on_mouse_move(cx.listener(Self::divide))
+            .child(measured)
+            .children(parts)
+            .children(self.landing_view(cx))
+            .into_any_element()
     }
 }
 
@@ -1238,6 +1322,9 @@ impl Render for Workspace {
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 if event.keystroke.key == "f10" && this.menu.is_none() {
                     this.open_menu(Opened::Bar(0), None, window, cx);
+                }
+                if event.keystroke.key == "escape" && this.end_part(cx).is_some() {
+                    this.focus_text(window, cx);
                 }
             }))
             .on_scroll(cx.listener(|this, event: &ScrollEvent, window, cx| {

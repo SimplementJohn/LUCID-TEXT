@@ -1,5 +1,7 @@
 //! The text with its selections, its past and its version.
 
+use std::ops::Range;
+
 use ropey::Rope;
 
 use crate::{LF, Selection, Selections};
@@ -202,6 +204,19 @@ impl Buffer {
         let caret = text.floor_char_boundary((start + caret.column).min(end));
         let selections = Selections::one(Selection::caret(caret));
         self.record(text, selections, vec![change], Kind::Other);
+    }
+
+    /// Another text in place of a part, written in another view. Undone together with the ones right before.
+    pub fn replace_range(&mut self, range: Range<usize>, text: &str) {
+        let inside = |offset: usize| self.now.text.floor_char_boundary(offset.min(self.now.text.len()));
+        let (start, end) = (inside(range.start), inside(range.end.max(range.start)));
+        let edit = Edit {
+            start,
+            end,
+            text: text.to_owned(),
+        };
+        let caret = Selections::one(Selection::caret(start + text.len()));
+        self.apply(&[edit], caret, Kind::Typing);
     }
 
     pub fn position(&self, offset: usize) -> Position {

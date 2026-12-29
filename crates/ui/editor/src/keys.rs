@@ -3,7 +3,7 @@
 use buffer::{LF, Selection, Selections, motion};
 use gpui_kit::*;
 
-use crate::{Editor, layout::Place};
+use crate::{Editor, EditorEvent, layout::Place};
 
 /// Where the text has the keyboard.
 pub const CONTEXT: &str = "Editor";
@@ -277,6 +277,14 @@ impl Editor {
             _ => None,
         };
         let selections = self.buffer.selections().clone();
+        if self.is_bare && !extend && matches!(way, Way::Up | Way::Down) && selections.main().is_empty() {
+            let text = self.buffer.text();
+            let at = self.layouts.place(text, selections.main().head);
+            let by = if way == Way::Up { -1 } else { 1 };
+            if self.layouts.walk(text, at.line, at.row, by).2 == 0 {
+                return cx.emit(EditorEvent::Past(way == Way::Down));
+            }
+        }
         let moved = selections.map(|selection| match rows {
             Some(rows) => self.by_rows(selection, rows, extend),
             None => {

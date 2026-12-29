@@ -22,3 +22,4 @@ Write one when a future contributor would otherwise have to guess. Skip it for a
 | [0006](0006-syntect.md) | Colours with syntect |
 | [0007](0007-updates-from-github.md) | Updates from GitHub |
 | [0008](0008-installs-itself.md) | The program installs itself |
+| [0009](0009-writing-in-the-preview.md) | Writing in the preview |

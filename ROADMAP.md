@@ -12,14 +12,16 @@ The boxes are ticked once the code is there and was tried in the program.
 - [x] The typing effect
 - [ ] Several carets, search and replace, colours for code
 - [x] A Markdown preview, beside the text or alone
+- [x] Writing in the preview, and the preview on any side of the text
 - [x] Bytes of a file that is not text
 - [x] Installs itself for the current user
-- [ ] Updates from GitHub, once the project has its key
+- [ ] Updates from GitHub
 
 ## Next
 
 - [ ] Tried on Windows 10, on an ARM64 PC and on a Linux desktop
 - [ ] Figures measured on real computers, and kept in the README
+- [ ] A JSON file shown as a table
 - [ ] Export of the preview as HTML
 
 ## Later

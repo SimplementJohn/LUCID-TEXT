@@ -28,6 +28,7 @@ pub enum Demo {
     Dialog,
     Tabs,
     Update,
+    Write,
 }
 
 impl Arguments {
@@ -45,6 +46,7 @@ impl Arguments {
                 Some("--demo=dialog") => arguments.demo = Some(Demo::Dialog),
                 Some("--demo=tabs") => arguments.demo = Some(Demo::Tabs),
                 Some("--demo=update") => arguments.demo = Some(Demo::Update),
+                Some("--demo=write") => arguments.demo = Some(Demo::Write),
                 Some("--lang=en") => arguments.language = Some(Language::English),
                 Some("--lang=fr") => arguments.language = Some(Language::French),
                 Some("--uninstall") => arguments.uninstall = true,

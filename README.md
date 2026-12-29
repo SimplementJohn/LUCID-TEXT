@@ -79,6 +79,15 @@ Measured on the Windows 11 computer of the maintainer, with the release build:
 
 `Ctrl+Shift+M` goes from the text to both side by side, to the preview alone, and back. The two sides scroll together. Tables, task lists and code blocks with their colours are shown, and pictures that are on your computer. A picture on the web is not loaded: it would tell its server that you opened the text.
 
+Click a block of the preview to **write in it**: its Markdown stands there while you type, and goes into the text at once. `Esc` ends it, the arrows go to the next block, and a click behind the text adds a block. The box of a task can be ticked.
+
+Drag the handle at the top of the preview to put it **right, below, left or above**: the place it will take is shown. A click on the handle goes from right to below.
+
+<p align="center">
+  <img src="docs/images/write.png" alt="A Markdown text with its preview below, and a block being written in the preview"><br>
+  <sub>The preview below the text, and a block being written in it.</sub>
+</p>
+
 ### The typing effect
 
 <p align="center">
@@ -218,7 +227,7 @@ The only connection is the check for updates, to GitHub. No telemetry.
 - No plugins, no language server, no tree of folders: see [out of scope](ROADMAP.md#out-of-scope).
 - A line of more than 4,096 bytes has no colours. PowerShell has none yet either.
 - Text sits on a grid of equal cells: Arabic and other joined scripts do not look right.
-- The preview stops at 16 MB of Markdown, and its text cannot be selected yet.
+- The preview stops at 16 MB of Markdown, and its text is selected one block at a time, while you write in it.
 - Colours follow patterns and do not understand the code: unusual code can be coloured wrongly.
 - The encoding of a file without a mark is a guess. If it is wrong, click it in the status bar and read the file again with another one.
 - Under Linux, "Uninstall" is a command, not a button.

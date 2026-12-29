@@ -6,8 +6,10 @@ mod demo;
 mod dialog;
 mod document;
 mod menu;
+mod part;
 mod saving;
 mod session;
+mod side;
 mod status;
 mod strip;
 #[cfg(test)]

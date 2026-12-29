@@ -9,6 +9,7 @@ use gpui_kit::*;
 use ropey::Rope;
 
 use crate::document::Leaf;
+use crate::part::Caret;
 use crate::view::{Preview, PreviewEvent};
 
 type Events = Rc<RefCell<Vec<PreviewEvent>>>;
@@ -261,4 +262,74 @@ fn every_kind_of_row_can_be_drawn(cx: &mut TestAppContext) {
     settle(cx);
     show(&view, "", None, cx);
     view.read_with(cx, |view, _| assert!(view.document().rows.is_empty()));
+}
+
+/// What stands in the page for the editor.
+struct Written;
+
+impl Render for Written {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().w_full().h(px(77.))
+    }
+}
+
+#[gpui_kit::test]
+fn a_click_asks_to_write_in_its_block(cx: &mut TestAppContext) {
+    let (view, events, cx) = open(cx);
+    show(&view, "# Title\n\nSome text\nof two lines\n\n- [ ] task\n", None, cx);
+    let middle = |view: &Entity<Preview>, row: usize, cx: &mut VisualTestContext| {
+        view.read_with(cx, |view, _| view.row_bounds(row).expect("a visible row").center())
+    };
+    let at = middle(&view, 1, cx);
+    cx.simulate_click(at, Modifiers::none());
+    let Some(PreviewEvent::Write { lines, caret }) = events.borrow_mut().pop() else {
+        panic!("no event")
+    };
+    assert_eq!(lines, 2..5);
+    assert!(matches!(caret, Caret::After(..)), "{caret:?}");
+
+    // The row makes room for the editor, and comes back.
+    let view_of = cx.update(|_, cx| cx.new(|_| Written));
+    let before = middle(&view, 2, cx).y;
+    view.update(cx, |view, cx| view.show_part(lines, view_of.into(), cx));
+    settle(cx);
+    assert!(middle(&view, 2, cx).y > before);
+    view.update(cx, |view, cx| view.end_part(cx));
+    settle(cx);
+    assert_eq!(middle(&view, 2, cx).y, before);
+
+    // The box of the task, not its text. The page is 820 wide, in the middle.
+    let row = view.read_with(cx, |view, _| view.row_bounds(2).unwrap());
+    events.borrow_mut().clear();
+    cx.simulate_click(
+        point(row.center().x - px(410. - 17.), row.bottom() - px(12.)),
+        Modifiers::none(),
+    );
+    assert_eq!(*events.borrow(), [PreviewEvent::Check(5)]);
+
+    // Behind the text.
+    events.borrow_mut().clear();
+    let below = middle(&view, 3, cx);
+    cx.simulate_click(below, Modifiers::none());
+    let wanted = PreviewEvent::Write {
+        lines: 6..6,
+        caret: Caret::Start,
+    };
+    assert_eq!(*events.borrow(), [wanted]);
+}
+
+#[gpui_kit::test]
+fn a_line_that_is_not_read_yet_is_written_in_later(cx: &mut TestAppContext) {
+    let (view, events, cx) = open(cx);
+    view.update(cx, |view, cx| {
+        view.set_text(Rope::from_str("one\n\ntwo\n"), None, cx);
+        view.write_at(2, Caret::End, cx);
+    });
+    assert!(events.borrow().is_empty());
+    settle(cx);
+    let wanted = PreviewEvent::Write {
+        lines: 2..3,
+        caret: Caret::End,
+    };
+    assert_eq!(*events.borrow(), [wanted]);
 }

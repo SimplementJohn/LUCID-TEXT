@@ -59,6 +59,8 @@ colours! {
     strip_button = rgb(0xf9ae58);
     strip_button_hover = rgb(0xfbc078);
     strip_button_text = rgb(0x22282e);
+    /// Where the preview would go.
+    landing = rgba(0xf9ae5830);
     /// Over the window, behind a dialog.
     veil = rgba(0x00000080);
 

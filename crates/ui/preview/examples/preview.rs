@@ -54,6 +54,7 @@ fn main() {
                     view
                 });
                 cx.subscribe(&view, |_, event, _| match event {
+                    PreviewEvent::Write { .. } | PreviewEvent::Check(_) => println!("{event:?}"),
                     PreviewEvent::Scrolled(line) => println!("line {line}"),
                     PreviewEvent::Open(address) => println!("open {address}"),
                 })

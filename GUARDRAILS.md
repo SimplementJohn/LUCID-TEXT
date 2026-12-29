@@ -27,7 +27,7 @@ People trust an editor with the only copy of what they wrote. Speed and looks co
 
 1. What is shown is what is in the file. A file that is not text is shown as bytes, and cannot be saved as text.
 2. The typing effect is only a drawing: a character is in the text as soon as its key is pressed. Without animations in the system, or with the effect turned off, nothing moves.
-3. The preview never changes the text.
+3. The preview changes only the block that the user writes in, or the box of the task that the user clicks. Each change is in the text at once, and can be undone.
 4. No work of one frame depends on the length of the file. Reading, saving, colouring and the preview run in the background.
 
 ## Network

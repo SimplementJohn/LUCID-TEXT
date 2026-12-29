@@ -219,11 +219,18 @@ impl Editor {
         self.shaped.begin(metrics);
         let text = self.buffer.text().clone();
         let digits = text.len_lines(LF).ilog10() as usize + 1;
-        let gutter = metrics.columns(digits.max(2) as f64 + 3.);
+        let (gutter, bar) = if self.is_bare {
+            (CARET, px(0.))
+        } else {
+            (metrics.columns(digits.max(2) as f64 + 3.), BAR)
+        };
         let cell = metrics.cell;
-        let columns = f64::from(((bounds.size.width - gutter - BAR) / cell.width).max(1.));
+        let columns = f64::from(((bounds.size.width - gutter - bar) / cell.width).max(1.));
 
         self.follow_wrap(columns, &text);
+        if self.is_bare {
+            self.follow_height(&text, cx);
+        }
         let mut view = View {
             metrics,
             bounds,
@@ -254,7 +261,9 @@ impl Editor {
             let width = row.layout.row_width(row.row) as f64;
             self.widest = self.widest.max(width);
         }
-        (view.down, view.side) = self.bars(&view, &text);
+        if !self.is_bare {
+            (view.down, view.side) = self.bars(&view, &text);
+        }
         let mouse = window.mouse_position();
         for (bar, is_held) in [
             (view.down, matches!(self.held, Some(Held::Down(_)))),
@@ -274,6 +283,17 @@ impl Editor {
         }
         self.preparation = started.elapsed();
         frame
+    }
+
+    /// Counts every row: a part of a page is short.
+    fn follow_height(&mut self, text: &Rope, cx: &mut Context<Self>) {
+        let rows = (0..text.len_lines(LF))
+            .map(|line| self.layouts.line(text, line).rows())
+            .sum();
+        if std::mem::replace(&mut self.bare_rows, rows) != rows {
+            cx.emit(EditorEvent::Resized);
+            cx.notify();
+        }
     }
 
     /// The same text stays at the top when the width changes.
@@ -341,14 +361,14 @@ impl Editor {
             let is_active = selections
                 .iter()
                 .any(|selection| (line.start..=line.end).contains(&selection.head));
-            if is_active {
+            if is_active && !self.is_bare {
                 let gutter = row_bounds(bounds.left(), left - cell.width);
                 frame.lines.push((gutter, theme::active_gutter()));
                 frame
                     .lines
                     .push((row_bounds(left - cell.width, bounds.right()), theme::active_line()));
             }
-            if row.row == 0 {
+            if row.row == 0 && !self.is_bare {
                 let number = draw::number(row.line + 1, is_active, metrics, window);
                 let at = point(left - cell.width * 2. - number.width(), row.top);
                 frame.numbers.push((at, number));

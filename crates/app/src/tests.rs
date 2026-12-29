@@ -403,3 +403,120 @@ fn another_program_does_not_lose_a_text_that_nobody_keeps(cx: &mut TestAppContex
     assert_eq!(bench.texts(), ["draft"]);
     assert!(bench.closes());
 }
+
+/// A file whose preview is alone in the window.
+fn previewed<'a>(text: &str, cx: &'a mut TestAppContext) -> Bench<'a> {
+    let folder = tempfile::tempdir().unwrap();
+    fs::write(folder.path().join("a.md"), text).unwrap();
+    let mut bench = start(folder, &["a.md"], cx);
+    bench.keys("ctrl-shift-m ctrl-shift-m");
+    bench.settle();
+    bench
+}
+
+impl Bench<'_> {
+    fn write_at(&mut self, line: usize, caret: preview::Caret) {
+        let shown = self.workspace.read_with(self.cx, |workspace, _| {
+            workspace.active().unwrap().preview.clone().expect("a preview")
+        });
+        shown.update(self.cx, |preview, cx| preview.write_at(line, caret, cx));
+        self.settle();
+    }
+
+    fn is_written(&mut self) -> bool {
+        self.workspace
+            .read_with(self.cx, |workspace, _| workspace.part.is_some())
+    }
+}
+
+#[gpui_kit::test]
+fn a_block_is_written_in_the_preview(cx: &mut TestAppContext) {
+    use preview::Caret;
+
+    let mut bench = previewed("# Title\n\none\ntwo\n\nlast\n", cx);
+    bench.write_at(2, Caret::End);
+    bench.write("!");
+    // In the text at once, and saved like any other letter.
+    assert_eq!(bench.texts(), ["# Title\n\none\ntwo!\n\nlast\n"]);
+    bench.keys("ctrl-s");
+    assert_eq!(
+        fs::read_to_string(bench.path("a.md")).unwrap(),
+        "# Title\n\none\ntwo!\n\nlast\n"
+    );
+    // More lines, then down into the next block, whose number is another now.
+    bench.keys("enter");
+    bench.write("three");
+    bench.keys("down");
+    bench.settle();
+    assert!(bench.is_written());
+    bench.write("The ");
+    assert_eq!(bench.texts(), ["# Title\n\none\ntwo!\nthree\n\nThe last\n"]);
+    bench.keys("escape");
+    assert!(!bench.is_written());
+
+    // A new block at the end, which leaves nothing behind when it is emptied.
+    bench.write_at(99, Caret::Start);
+    bench.write("n");
+    assert_eq!(bench.texts(), ["# Title\n\none\ntwo!\nthree\n\nThe last\n\nn"]);
+    bench.keys("backspace");
+    assert_eq!(bench.texts(), ["# Title\n\none\ntwo!\nthree\n\nThe last\n"]);
+}
+
+#[gpui_kit::test]
+fn a_change_from_elsewhere_ends_the_writing_in_the_preview(cx: &mut TestAppContext) {
+    let mut bench = previewed("one\n\ntwo\n", cx);
+    bench.write_at(2, preview::Caret::End);
+    bench.write("2");
+    let editor = bench
+        .workspace
+        .read_with(bench.cx, |workspace, _| workspace.editor().unwrap());
+    editor.update(bench.cx, |editor, cx| {
+        editor.set_caret_offset(0, cx);
+        editor.replace_part(0..3, "1", cx);
+    });
+    bench.settle();
+    assert!(!bench.is_written());
+    assert_eq!(bench.texts(), ["1\n\ntwo2\n"]);
+}
+
+#[gpui_kit::test]
+fn the_box_of_a_task_is_checked(cx: &mut TestAppContext) {
+    let mut bench = previewed("- [ ] a [x]\n- [X] b\n", cx);
+    let workspace = bench.workspace.clone();
+    workspace.update(bench.cx, |workspace, cx| {
+        let id = workspace.active;
+        workspace.check_task(id, 0, cx);
+        workspace.check_task(id, 1, cx);
+        workspace.check_task(id, 9, cx);
+    });
+    assert_eq!(bench.texts(), ["- [x] a [x]\n- [ ] b\n"]);
+}
+
+#[gpui_kit::test]
+fn the_preview_goes_to_another_side(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    fs::write(folder.path().join("a.md"), "one").unwrap();
+    let mut bench = start(folder, &["a.md"], cx);
+    bench.keys("ctrl-shift-m");
+    bench.settle();
+    let side = |bench: &mut Bench| {
+        bench
+            .workspace
+            .read_with(bench.cx, |workspace, _| workspace.preferences.preview_side)
+    };
+    let handle = bench.cx.debug_bounds("move-preview").expect("a handle").center();
+    let size = bench.cx.update(|window, _| window.viewport_size());
+    let none = gpui_kit::Modifiers::none();
+    let left = gpui_kit::MouseButton::Left;
+    bench.cx.simulate_mouse_down(handle, left, none);
+    let below = gpui_kit::point(size.width * 0.5, size.height * 0.9);
+    bench.cx.simulate_mouse_move(below, left, none);
+    bench.cx.simulate_mouse_move(below, left, none);
+    let landing = bench.workspace.read_with(bench.cx, |workspace, _| workspace.landing);
+    assert_eq!(landing, Some(files::Side::Below));
+    bench.cx.simulate_mouse_up(below, left, none);
+    bench.settle();
+    assert_eq!(side(&mut bench), files::Side::Below);
+    let moved = bench.cx.debug_bounds("move-preview").unwrap().center();
+    assert!(moved.y > size.height * 0.4 && moved.x > size.width * 0.4);
+}

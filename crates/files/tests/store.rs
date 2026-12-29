@@ -136,6 +136,7 @@ fn preferences_come_back_field_by_field() {
         text_size: 18.5,
         ink: false,
         automatic_updates: false,
+        preview_side: files::Side::Below,
         window: Some([-10, 20, 800, 600]),
         maximized: true,
     };

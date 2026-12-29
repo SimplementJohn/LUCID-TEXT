@@ -5,6 +5,7 @@ mod document;
 mod hex;
 mod html;
 mod parse;
+mod part;
 mod pictures;
 mod render;
 mod scroll;
@@ -13,4 +14,5 @@ mod tests;
 mod view;
 
 pub use hex::HexView;
+pub use part::{Caret, place_in_source};
 pub use view::{Preview, PreviewEvent};

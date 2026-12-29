@@ -79,6 +79,15 @@ Mesuré sur le PC Windows 11 du mainteneur, avec la version finale :
 
 `Ctrl+Maj+M` passe du texte aux deux côte à côte, puis à l'aperçu seul, et revient. Les deux côtés défilent ensemble. Les tableaux, les listes de tâches et les blocs de code en couleurs sont montrés, ainsi que les images de votre ordinateur. Une image du web n'est pas chargée : son serveur saurait que vous avez ouvert le texte.
 
+Cliquez un bloc de l'aperçu pour **y écrire** : son Markdown s'affiche à sa place pendant la frappe, et va aussitôt dans le texte. `Échap` termine, les flèches passent au bloc voisin, et un clic après le texte ajoute un bloc. La case d'une tâche se coche.
+
+Glissez la poignée en haut de l'aperçu pour le placer **à droite, dessous, à gauche ou dessus** : la place qu'il prendra est montrée. Un clic sur la poignée passe de droite à dessous.
+
+<p align="center">
+  <img src="docs/images/write.png" alt="Un texte Markdown avec son aperçu dessous, et un bloc en cours d'écriture dans l'aperçu"><br>
+  <sub>L'aperçu sous le texte, et un bloc en cours d'écriture.</sub>
+</p>
+
 ### L'effet d'écriture
 
 <p align="center">
@@ -158,7 +167,7 @@ La seule connexion est la recherche de mises à jour, vers GitHub. Aucune télé
 - Ni extensions, ni serveur de langage, ni arbre de dossiers : voir [ROADMAP.md](ROADMAP.md#out-of-scope).
 - Une ligne de plus de 4 096 octets n'a pas de couleurs. PowerShell n'en a pas encore non plus.
 - Le texte suit une grille de cases égales : l'arabe et les autres écritures liées s'affichent mal.
-- L'aperçu s'arrête à 16 Mo de Markdown, et son texte ne se sélectionne pas encore.
+- L'aperçu s'arrête à 16 Mo de Markdown, et son texte se sélectionne un bloc à la fois, quand vous y écrivez.
 - Les couleurs suivent des motifs et ne comprennent pas le code : un code inhabituel peut être mal coloré.
 - L'encodage d'un fichier sans marque est deviné. S'il est faux, cliquez-le dans la barre d'état et relisez le fichier avec un autre.
 - Pas encore essayé : Windows 10, un ordinateur ARM64, et l'usage quotidien sur un bureau Linux.

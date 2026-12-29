@@ -419,3 +419,19 @@ fn a_return_and_its_line_feed_stay_together() {
     lines.select_lines();
     assert_eq!(lines.selections().main().range(), 0..3);
 }
+
+#[test]
+fn a_part_written_elsewhere_is_one_step() {
+    let mut buffer = buffer("one two three|");
+    buffer.end_run();
+    buffer.replace_range(4..7, "2");
+    buffer.replace_range(4..5, "2é");
+    assert_eq!(marked(&buffer), "one 2é| three");
+    buffer.end_run();
+    // Never in the middle of a letter, nor after the end.
+    buffer.replace_range(6..999, "");
+    assert_eq!(marked(&buffer), "one 2|");
+    buffer.undo();
+    buffer.undo();
+    assert_eq!(buffer.text().to_string(), "one two three");
+}

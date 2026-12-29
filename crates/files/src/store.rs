@@ -53,6 +53,16 @@ pub struct SavedTab {
     pub language: Option<String>,
 }
 
+/// Where the preview is, seen from the text.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Side {
+    #[default]
+    Right,
+    Below,
+    Left,
+    Above,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Preferences {
@@ -63,6 +73,7 @@ pub struct Preferences {
     /// The typing effect.
     pub ink: bool,
     pub automatic_updates: bool,
+    pub preview_side: Side,
     /// Left, top, width, height.
     pub window: Option<[i32; 4]>,
     pub maximized: bool,
@@ -76,6 +87,7 @@ impl Default for Preferences {
             text_size: 14.,
             ink: true,
             automatic_updates: true,
+            preview_side: Side::Right,
             window: None,
             maximized: false,
         }

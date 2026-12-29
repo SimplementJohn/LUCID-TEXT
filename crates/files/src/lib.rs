@@ -12,4 +12,4 @@ pub use load::{Content, Loaded, load, load_as};
 pub use name::suggested_name;
 pub use save::{SaveError, save, set_replace};
 pub use stamp::{Stamp, stamp};
-pub use store::{Preferences, SavedTab, Session, Store};
+pub use store::{Preferences, SavedTab, Session, Side, Store};

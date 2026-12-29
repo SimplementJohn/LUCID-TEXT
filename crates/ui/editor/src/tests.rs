@@ -329,3 +329,43 @@ fn the_wheel_and_the_bar_scroll(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("right");
     assert_eq!(top(cx), 0.);
 }
+
+#[gpui_kit::test]
+fn a_bare_one_is_as_high_as_its_text_and_can_be_left(cx: &mut TestAppContext) {
+    let (editor, cx) = opened("one\ntwo", cx);
+    let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let log = events.clone();
+    cx.update(|_, cx| {
+        cx.subscribe(&editor, move |_, event: &EditorEvent, _| log.borrow_mut().push(*event))
+            .detach();
+        editor.update(cx, |editor, cx| editor.set_bare(cx));
+    });
+    cx.run_until_parked();
+    let height = |cx: &mut VisualTestContext| {
+        editor.read_with(cx, |editor, _| {
+            let view = editor.view.unwrap();
+            view.bounds.size.height / view.metrics.cell.height
+        })
+    };
+    assert!((2.0..2.3).contains(&height(cx)));
+    cx.simulate_keystrokes("end enter x");
+    cx.run_until_parked();
+    assert!((3.0..3.3).contains(&height(cx)));
+    assert!(events.borrow().contains(&EditorEvent::Resized));
+    events.borrow_mut().clear();
+    cx.simulate_keystrokes("up");
+    assert!(
+        !events
+            .borrow()
+            .iter()
+            .any(|event| matches!(event, EditorEvent::Past(_)))
+    );
+    cx.simulate_keystrokes("up down down down");
+    let past: Vec<_> = events
+        .borrow()
+        .iter()
+        .copied()
+        .filter(|event| matches!(event, EditorEvent::Past(_)))
+        .collect();
+    assert_eq!(past, [EditorEvent::Past(false), EditorEvent::Past(true)]);
+}

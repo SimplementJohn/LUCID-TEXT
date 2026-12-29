@@ -1,18 +1,20 @@
 //! The preview: reads the text in the background, and draws the rows that are visible.
 
 use std::collections::HashMap;
+use std::ops::Range;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use gpui_kit::*;
-use ropey::Rope;
+use ropey::{LineType, Rope};
 use ui_kit::{fonts, theme, tr};
 
 use crate::address::Address;
 use crate::document::{Change, Document, Leaf};
 use crate::parse::parse;
+use crate::part::{Caret, Part};
 use crate::pictures::{self, Loaded};
 use crate::scroll::{Hold, Scrolled, scroll_bar};
 
@@ -34,6 +36,10 @@ pub enum PreviewEvent {
     Scrolled(f32),
     /// A link was clicked: http, https, or a path on this computer.
     Open(String),
+    /// The user wants to write in these lines of the source. Empty: behind the last one.
+    Write { lines: Range<usize>, caret: Caret },
+    /// The box of a task in this line was clicked.
+    Check(usize),
 }
 
 pub(crate) enum Seen {
@@ -75,6 +81,15 @@ pub struct Preview {
     /// A line to scroll to once the height of its row is known.
     target: Option<f32>,
     is_second_try: bool,
+
+    part: Option<Part>,
+    /// A line to write in, once the text that has it is read.
+    asked: Option<(usize, Caret)>,
+    /// Newer than the document.
+    is_behind: bool,
+    source_lines: usize,
+    /// The letters before the mouse, where it was pressed.
+    pub(crate) pressed: Option<Caret>,
 }
 
 impl EventEmitter<PreviewEvent> for Preview {}
@@ -97,7 +112,8 @@ impl Preview {
         .detach();
         Self {
             focus: cx.focus_handle(),
-            list: ListState::new(0, ListAlignment::Top, px(OVERDRAW)),
+            // One more: the room behind the text.
+            list: ListState::new(1, ListAlignment::Top, px(OVERDRAW)),
             document: Arc::default(),
             base: None,
             size: 15.,
@@ -112,12 +128,19 @@ impl Preview {
             wanted: None,
             target: None,
             is_second_try: false,
+            part: None,
+            asked: None,
+            is_behind: false,
+            source_lines: 0,
+            pressed: None,
         }
     }
 
     /// Shows this text soon. `base` is the folder that relative links and pictures start from.
     pub fn set_text(&mut self, text: Rope, base: Option<PathBuf>, cx: &mut Context<Self>) {
         let old = self.document.clone();
+        self.is_behind = true;
+        let source_lines = text.len_lines(LineType::LF);
         // The first text has nobody typing in it.
         let delay = if old.rows.is_empty() { Duration::ZERO } else { DELAY };
         self.reading = cx.spawn(async move |view, cx| {
@@ -128,8 +151,13 @@ impl Preview {
             view.update(cx, |view, cx| {
                 view.base = base;
                 view.is_read = true;
+                view.is_behind = false;
+                view.source_lines = source_lines;
                 if let Some((document, change)) = read {
                     view.show(document, change);
+                }
+                if let Some((line, caret)) = view.asked.take() {
+                    view.write_at(line, caret, cx);
                 }
                 cx.notify();
             })
@@ -160,6 +188,72 @@ impl Preview {
         self.quiet = true;
         // Unless it was asked for while this text was read.
         self.wanted = self.target;
+    }
+
+    /// Asks for the block that this line is in, as a click on it does.
+    pub fn write_at(&mut self, line: usize, caret: Caret, cx: &mut Context<Self>) {
+        if self.is_behind {
+            self.asked = Some((line, caret));
+            return;
+        }
+        let is_behind = self.document.lines.last().is_none_or(|last| line >= *last);
+        let row = match self.document.row_at(line as f32) {
+            Some((row, _)) if !is_behind => row,
+            _ => self.document.rows.len(),
+        };
+        self.write_in(row, caret, cx);
+    }
+
+    pub(crate) fn write_in(&mut self, row: usize, caret: Caret, cx: &mut Context<Self>) {
+        // Nobody sees what is behind.
+        if self.document.rows.get(row).is_some_and(|row| row.leaf == Leaf::Cut) {
+            return;
+        }
+        let lines = self.document.block(row);
+        cx.emit(PreviewEvent::Write { lines, caret });
+    }
+
+    /// This view stands in place of these lines until [`Self::end_part`]. The text must not change meanwhile.
+    pub fn show_part(&mut self, lines: Range<usize>, view: AnyView, cx: &mut Context<Self>) {
+        self.part = Some(Part { lines, view });
+        self.part_changed(cx);
+        let row = self.part_rows().start;
+        self.list.scroll_to_reveal_item(row);
+    }
+
+    /// Another height, or it came or went.
+    pub fn part_changed(&mut self, cx: &mut Context<Self>) {
+        let place = self.list.logical_scroll_top();
+        let rows = self.part_rows();
+        self.list.splice(rows.clone(), rows.len());
+        self.list.scroll_to(place);
+        if let Some(heights) = self.heights.get_mut(rows.start..rows.end.min(self.document.rows.len())) {
+            heights.fill(0.);
+        }
+        self.quiet = true;
+        cx.notify();
+    }
+
+    pub fn end_part(&mut self, cx: &mut Context<Self>) {
+        if self.part.is_some() {
+            self.part_changed(cx);
+            self.part = None;
+        }
+    }
+
+    /// Of the text that is shown.
+    pub fn line_count(&self) -> usize {
+        self.source_lines
+    }
+
+    pub(crate) fn part(&self) -> Option<&Part> {
+        self.part.as_ref()
+    }
+
+    pub(crate) fn part_rows(&self) -> Range<usize> {
+        self.part
+            .as_ref()
+            .map_or(0..0, |part| self.document.rows_of(&part.lines))
     }
 
     /// Puts this line of the source at the top, without an event.
@@ -398,6 +492,10 @@ impl Preview {
         (place.item_ix, place.offset_in_item.into())
     }
 
+    pub(crate) fn row_bounds(&self, row: usize) -> Option<Bounds<Pixels>> {
+        self.list.bounds_for_item(row)
+    }
+
     /// And whether there is something to show.
     pub(crate) fn picture_paths(&self) -> Vec<(PathBuf, bool)> {
         let shown = |kept: &Kept| matches!(kept.loaded, Some(Some(_)));
@@ -458,16 +556,19 @@ impl Render for Preview {
             .bg(theme::ground())
             .text_color(theme::text())
             .font_family(fonts::TEXT);
-        if self.document.rows.is_empty() {
+        if self.document.rows.is_empty() && self.part.is_none() {
             return page.children(self.is_read.then(|| {
                 div()
+                    .id("empty")
                     .size_full()
+                    .cursor_text()
+                    .on_click(cx.listener(|view, _, _, cx| view.write_in(0, Caret::Start, cx)))
                     .flex()
                     .items_center()
                     .justify_center()
                     .text_size(px(self.size))
                     .text_color(theme::faint_text())
-                    .child(tr("L’aperçu apparaîtra ici", "The preview will appear here"))
+                    .child(tr("Cliquez pour écrire", "Click to write"))
             }));
         }
         let after_layout = {
