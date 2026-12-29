@@ -255,3 +255,5 @@ Light = E çelët
 Dark = E errët
 Black = E zezë
 Language of rustyfiles = Gjuha e rustyfiles
+Solid = I plotë
+Acrylic = Akrilik

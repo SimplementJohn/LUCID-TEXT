@@ -255,3 +255,5 @@ Light = Світла
 Dark = Темна
 Black = Чорна
 Language of rustyfiles = Мова rustyfiles
+Solid = Суцільний
+Acrylic = Акрил

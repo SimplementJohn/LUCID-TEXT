@@ -255,3 +255,5 @@ Light = Világos
 Dark = Sötét
 Black = Fekete
 Language of rustyfiles = Nyelv, mint itt: rustyfiles
+Solid = Egyszínű
+Acrylic = Akril

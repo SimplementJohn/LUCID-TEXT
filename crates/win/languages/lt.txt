@@ -255,3 +255,5 @@ Light = Šviesi
 Dark = Tamsi
 Black = Juoda
 Language of rustyfiles = Kalba, kaip programoje rustyfiles
+Solid = Vientisas
+Acrylic = Akrilas

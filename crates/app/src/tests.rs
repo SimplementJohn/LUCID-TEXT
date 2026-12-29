@@ -1132,4 +1132,10 @@ fn the_chosen_theme_is_kept(cx: &mut TestAppContext) {
     bench.settle();
     assert_eq!(store.preferences().theme.as_deref(), Some("lucid-text"));
     assert!(ui_kit::theme::is_dark());
+    bench.command(Command::Material(Some(ui_kit::host::Material::Glass)));
+    bench.settle();
+    assert_eq!(store.preferences().material.as_deref(), Some("glass"));
+    bench.command(Command::Material(None));
+    bench.settle();
+    assert_eq!(store.preferences().material, None);
 }

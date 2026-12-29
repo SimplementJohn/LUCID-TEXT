@@ -48,7 +48,7 @@ A draft runs no Rust jobs in CI. They start when you mark it ready.
 
 ## Dependencies
 
-A new crate comes from crates.io and has a license from the `allow` list of [deny.toml](deny.toml). The Dependencies workflow checks this and the known vulnerabilities.
+A new crate comes from crates.io and has a license from the `allow` list of [deny.toml](deny.toml). `rf-glass` is the one exception, see [ADR 0017](docs/decisions/0017-materials-and-hyperglass.md). The Dependencies workflow checks this and the known vulnerabilities.
 
 It also fails when a crate has no license text for `THIRD_PARTY_LICENSES`. In that case add the text to `.github/licenses/`. `python .github/scripts/third_party_licenses.py --check` names the crate.
 

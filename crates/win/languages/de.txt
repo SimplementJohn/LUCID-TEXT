@@ -255,3 +255,5 @@ Light = Hell
 Dark = Dunkel
 Black = Schwarz
 Language of rustyfiles = Sprache von rustyfiles
+Solid = Einfarbig
+Acrylic = Acryl

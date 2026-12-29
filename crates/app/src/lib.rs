@@ -241,8 +241,8 @@ fn open(begin: Begin, cx: &mut App) {
         if let Ok(hwnd) = hwnd {
             win::window::set_app_icon(hwnd);
         }
-        let look = workspace.read_with(cx, |workspace, _| workspace.look());
-        ui_kit::host::dress(look.as_ref(), &window, cx);
+        let (look, behind) = workspace.read_with(cx, |workspace, _| (workspace.look(), workspace.behind()));
+        ui_kit::host::dress(look.as_ref(), behind, &window, cx);
         if measures {
             _ = window.update(cx, |_, window, _| {
                 window.on_next_frame(move |_, cx| {

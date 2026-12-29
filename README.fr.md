@@ -206,6 +206,13 @@ Il démarre dans la langue de votre ordinateur, ou en anglais s'il ne la connaî
 
 **Affichage > Thème** change les couleurs tout de suite. LUCID-TEXT est celui du départ. En Clair, les documents et les schémas s'ouvrent sur blanc.
 
+Sous Windows 11, une matière peut se voir derrière les barres de chaque thème : Mica, Acrylique, ou HyperGlass, le verre de [rustyfiles](https://github.com/gelenmedya/rustyfiles), qui courbe et floute ce qui est derrière la fenêtre. Le texte garde toujours un fond uni.
+
+<p align="center">
+  <img src="docs/images/glass.webp" alt="LUCID-TEXT avec HyperGlass, moitié dans le thème LUCID-TEXT et moitié en Clair, devant une image rayée"><br>
+  <sub>HyperGlass derrière les barres.</sub>
+</p>
+
 ### Dans rustyfiles
 
 LUCID-TEXT peut aussi être un module du gestionnaire de fichiers [rustyfiles](https://github.com/gelenmedya/rustyfiles), dès qu'il est dans sa boutique. Il prend alors ses couleurs, son accent, sa police, la taille de ses textes, la matière de ses fenêtres et sa langue, et les suit en direct. rustyfiles l'installe, le met à jour et le retire : LUCID-TEXT n'y cherche aucune mise à jour et n'ouvre aucune connexion. Un autre thème reste possible. Les fichiers `addon-x64.zip` et `addon-arm64.zip` d'une version sont pour cette boutique.
@@ -258,7 +265,8 @@ La seule connexion est la recherche de mises à jour, vers GitHub. Aucune télé
 ## Limites
 
 - Pas de macOS.
-- En module de rustyfiles : son HyperGlass devient de l'acrylique, et « Ouvrir avec » ne le propose pas.
+- Mica, Acrylique et HyperGlass demandent Windows 11 22H2, et la barre de titre reste opaque sur HyperGlass. Sur certains ordinateurs, une fenêtre en HyperGlass manque sur les captures et les partages d'écran.
+- En module de rustyfiles, « Ouvrir avec » ne le propose pas.
 - Un texte de plus de 1 Go ne s'ouvre pas.
 - Ni extensions, ni serveur de langage, ni arbre de dossiers : voir [ROADMAP.md](ROADMAP.md#out-of-scope).
 - Une ligne de plus de 4 096 octets n'a pas de couleurs. PowerShell n'en a pas encore non plus.

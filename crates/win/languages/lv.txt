@@ -255,3 +255,5 @@ Light = Gaišs
 Dark = Tumšs
 Black = Melns
 Language of rustyfiles = Valoda, kā programmā rustyfiles
+Solid = Vienkrāsains
+Acrylic = Akrils

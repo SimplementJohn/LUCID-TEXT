@@ -214,7 +214,6 @@ pub fn plain_look(is_dark: bool) -> Look {
         is_dark,
         font: String::new(),
         text_percent: 100,
-        material: None,
         window: pick(0x2b2b2bff, 0xe9ebeeff),
         content: pick(0x1e1e1eff, 0xffffffff),
         card: pick(0x2f2f2fff, 0xf7f8f9ff),
@@ -246,25 +245,30 @@ pub fn lets_through() -> bool {
     LETS_THROUGH.load(Relaxed)
 }
 
-/// `None`: our own colours. `lets_through`: a material of Windows shows behind the bars. The text always has a solid
-/// ground: letters over a moving picture are hard to read.
-pub(crate) fn follow(look: Option<&Look>, lets_through: bool) {
+/// `None`: our own colours. `wash`: something shows behind the bars, and this much of their colour lies over it. The text
+/// always has a solid ground: letters over a moving picture are hard to read.
+pub(crate) fn follow(look: Option<&Look>, wash: Option<f32>) {
     take_ours();
     CHANGES.fetch_add(1, Relaxed);
-    LETS_THROUGH.store(lets_through, Relaxed);
+    LETS_THROUGH.store(wash.is_some(), Relaxed);
     IS_LIGHT.store(look.is_some_and(|look| !look.is_dark), Relaxed);
-    let Some(look) = look else { return };
+    let veiled = |colour: Rgba, alpha| Rgba { a: alpha, ..colour };
+    let set = |place: &AtomicU32, colour: Rgba| place.store(u32::from(colour), Relaxed);
+    let Some(look) = look else {
+        for place in [&now::tab_bar, &now::menu_bar, &now::status] {
+            let colour = gpui_kit::rgba(place.load(Relaxed));
+            set(place, veiled(colour, wash.unwrap_or(1.)));
+        }
+        return;
+    };
     let solid = gpui_kit::rgb(if look.is_dark { 0x202020 } else { 0xf3f3f3 });
     let bar = over(look.window, solid);
     let page = over(look.content, bar);
     let card = over(look.card, bar);
     let text_on = |ground| over(look.text, ground);
     let faint_on = |ground| readable(over(look.text_secondary, ground), text_on(ground), ground);
-    let veiled = |colour: Rgba, alpha| Rgba { a: alpha, ..colour };
     let accent = readable(over(look.accent, page), text_on(page), page);
-    let behind_bars = if lets_through { look.window } else { bar };
-
-    let set = |place: &AtomicU32, colour: Rgba| place.store(u32::from(colour), Relaxed);
+    let behind_bars = wash.map_or(bar, |wash| veiled(look.window, wash));
     set(&now::ground, page);
     set(&now::desk, if look.is_dark { page } else { bar });
     set(&now::text, text_on(page));
@@ -378,7 +382,7 @@ mod tests {
                     window: gpui_kit::rgba(if is_dark { 0x20202066 } else { 0xf3f3f366 }),
                     ..plain_look(is_dark)
                 };
-                follow(Some(&look), true);
+                follow(Some(&look), Some(0.5));
                 for (colour, ground, least) in [
                     (text(), ground(), 7.),
                     (faint_text(), ground(), 4.),
@@ -405,11 +409,14 @@ mod tests {
         }
         for theme in Theme::ALL {
             assert_eq!(Theme::of(theme.code()), Some(theme));
-            follow(theme.look().as_ref(), false);
+            follow(theme.look().as_ref(), None);
             assert!(contrast(text(), ground()) >= 7., "{theme:?}");
             assert_eq!(tab_bar().a, 1.);
+            follow(theme.look().as_ref(), Some(0.5));
+            assert!(tab_bar().a < 1. && menu_bar().a < 1. && status().a < 1., "{theme:?}");
+            assert_eq!((ground().a, menu().a), (1., 1.));
         }
-        follow(None, false);
+        follow(None, None);
         assert_eq!(u32::from(ground()), rgb(0x303841));
         assert!(is_dark());
     }

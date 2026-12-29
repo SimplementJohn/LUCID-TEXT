@@ -255,3 +255,5 @@ Light = Ljóst
 Dark = Dökkt
 Black = Svart
 Language of rustyfiles = Tungumál rustyfiles
+Solid = Heill litur
+Acrylic = Akrýl

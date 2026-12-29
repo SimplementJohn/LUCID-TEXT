@@ -255,3 +255,5 @@ Light = Vaalea
 Dark = Tumma
 Black = Musta
 Language of rustyfiles = Sama kieli kuin: rustyfiles
+Solid = Yhtenäinen
+Acrylic = Akryyli

@@ -255,3 +255,5 @@ Light = Geal
 Dark = Dorcha
 Black = Dubh
 Language of rustyfiles = Teanga rustyfiles
+Solid = Soladach
+Acrylic = Aicrileach

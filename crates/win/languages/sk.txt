@@ -255,3 +255,5 @@ Light = Svetlý
 Dark = Tmavý
 Black = Čierny
 Language of rustyfiles = Jazyk rustyfiles
+Solid = Plné
+Acrylic = Akryl

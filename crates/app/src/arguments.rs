@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use ui_kit::theme::Theme;
+use ui_kit::{host::Material, theme::Theme};
 use win::i18n::Language;
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -13,6 +13,7 @@ pub struct Arguments {
     pub language: Option<Language>,
     /// In place of the one that was chosen, for the pictures.
     pub theme: Option<Theme>,
+    pub material: Option<Material>,
     pub install: bool,
     pub uninstall: bool,
     /// Uninstalls without a question.
@@ -78,6 +79,7 @@ impl Arguments {
                 Some("--demo=language") => arguments.demo = Some(Demo::Language),
                 Some(told) if told.starts_with("--lang=") => arguments.language = Language::of(&told[7..]),
                 Some(told) if told.starts_with("--theme=") => arguments.theme = Theme::of(&told[8..]),
+                Some(told) if told.starts_with("--material=") => arguments.material = Material::of(&told[11..]),
                 Some("--install") => arguments.install = true,
                 Some("--uninstall") => arguments.uninstall = true,
                 Some("--quiet") => arguments.quiet = true,
@@ -95,6 +97,7 @@ pub fn is_known(option: &str) -> bool {
     let read = Arguments::read(&[option.into()], Path::new(""));
     option.starts_with("--lang=")
         || option.starts_with("--theme=")
+        || option.starts_with("--material=")
         || (read.files.is_empty() && read != Arguments::default())
 }
 

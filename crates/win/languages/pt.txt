@@ -255,3 +255,5 @@ Light = Claro
 Dark = Escuro
 Black = Preto
 Language of rustyfiles = Idioma do rustyfiles
+Solid = Sólido
+Acrylic = Acrílico

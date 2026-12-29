@@ -255,3 +255,5 @@ Light = Clar
 Dark = Fosc
 Black = Negre
 Language of rustyfiles = Llengua de rustyfiles
+Solid = Sòlid
+Acrylic = Acrílic

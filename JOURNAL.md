@@ -4,7 +4,7 @@ Où en est LUCID-TEXT, jour par jour. Le plus récent en premier. Les règles de
 
 ## Où on en est
 
-- **Version publiée** : 0.14.0.
+- **Version publiée** : 0.15.0.
 - **Ensuite, dans l'ordre** (détail dans `ROADMAP.md`) :
   1. [ ] Essayer sur Windows 10, un PC ARM et un vrai bureau Linux
   2. [ ] Mesurer les chiffres du README sur de vrais ordinateurs
@@ -63,6 +63,9 @@ Où en est LUCID-TEXT, jour par jour. Le plus récent en premier. Les règles de
 - Version 0.14.0 : le même programme est aussi un module de rustyfiles. Il suit son apparence et sa langue, ne se met pas à jour seul et ne touche pas au registre. Essayé dans un dossier de modules imité, avec une copie construite ici : `look.json` changé en marche (clair, allemand puis coréen, Mica, texte plus grand), second lancement, retrait pendant qu'il tourne. Le texte jamais enregistré est resté dans les brouillons.
 - Mise à jour réelle de la 0.13.0 à la 0.14.0 : en place en 11 s, redémarrée, onglets et brouillon gardés, empreinte de la version publiée.
 - Zip publié de la 0.14.0 essayé dans une copie à part de rustyfiles 1.3.5 : fiche, installer, ouvrir deux fois, thème changé, mise à jour et retrait pendant qu'il tourne. Bon. À côté d'un LUCID-TEXT déjà ouvert, « Ouvrir » l'amène devant, et retirer le module le laisse tranquille.
+- Version 0.15.0 : Mica, Acrylique et HyperGlass, le verre de rustyfiles, derrière les barres de chaque thème. Vus sur un vrai écran : HyperGlass en LUCID-TEXT et en Clair, Acrylique. En module, le verre suit les réglages de rustyfiles. Sur cet ordinateur, une fenêtre en HyperGlass manque sur les captures, comme celles de rustyfiles.
+- Corrigé dans la 0.15.0 : le module de la 0.14.0 cachait Mica et l'Acrylique sous un fond opaque de GPUI Component. Les essais ne l'avaient pas montré.
+- `vendor/gpui_renderer_d3d11` : le moteur de rendu de GPUI, une ligne changée, pour laisser la place au verre.
 - Pas encore essayé : Windows 10, un PC ARM, un vrai bureau Linux, l'application par défaut sous Linux.
 
 ## 2026-12-28

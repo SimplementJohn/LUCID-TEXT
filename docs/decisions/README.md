@@ -30,3 +30,4 @@ Write one when a future contributor would otherwise have to guess. Skip it for a
 | [0014](0014-word-files.md) | Word files, laid out by us |
 | [0015](0015-languages.md) | Languages, found by the English text |
 | [0016](0016-themes-and-rustyfiles.md) | Themes, and an add-on of rustyfiles |
+| [0017](0017-materials-and-hyperglass.md) | Materials, and HyperGlass for everybody |

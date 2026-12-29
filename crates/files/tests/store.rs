@@ -142,6 +142,7 @@ fn preferences_come_back_field_by_field() {
         light_pages: true,
         language: Some("ko".to_owned()),
         theme: Some("light".to_owned()),
+        material: Some("glass".to_owned()),
         window: Some([-10, 20, 800, 600]),
     };
     store.save_preferences(&changed).unwrap();

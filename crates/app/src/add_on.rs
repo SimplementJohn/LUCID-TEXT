@@ -9,8 +9,8 @@ use std::{
 
 use gpui_kit::*;
 use serde_json::Value;
-use ui_kit::host::Look;
-use win::{i18n::Language, window::Backdrop};
+use ui_kit::host::{Behind, Look, Material};
+use win::{glass::Glass, i18n::Language};
 
 use crate::workspace::Workspace;
 
@@ -82,6 +82,7 @@ pub fn uninstall() {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Told {
     pub look: Look,
+    pub behind: Behind,
     pub language: Language,
 }
 
@@ -97,13 +98,6 @@ fn parse(text: &str) -> Option<Told> {
         text_percent: file["text_percent"]
             .as_u64()
             .map_or(100, |value| value.min(1000) as u32),
-        material: match file["material"].as_str() {
-            Some("mica") => Some(Backdrop::Mica),
-            Some("mica_alt") => Some(Backdrop::MicaAlt),
-            // The glass is a program of rustyfiles: acrylic is what its rules want instead.
-            Some("acrylic" | "glass") => Some(Backdrop::Acrylic),
-            _ => None,
-        },
         window: colour("window", plain.window),
         content: colour("content", plain.content),
         card: colour("card", plain.card),
@@ -115,9 +109,22 @@ fn parse(text: &str) -> Option<Told> {
         pressed: colour("pressed", plain.pressed),
         danger: colour("danger", plain.danger),
     };
+    let plain = Behind::SOLID;
+    let percent = |name: &str, plain: u8| file["glass"][name].as_u64().map_or(plain, |value| value.min(100) as u8);
+    let behind = Behind {
+        material: file["material"].as_str().and_then(Material::of),
+        glass: Glass {
+            frost: percent("frost", plain.glass.frost),
+            tint: percent("tint", plain.glass.tint),
+            refraction: percent("refraction", plain.glass.refraction),
+            saturation: percent("saturation", plain.glass.saturation),
+        },
+        surface: percent("surface", plain.surface),
+    };
     let language = file["language"].as_str().and_then(Language::of);
     Some(Told {
         look,
+        behind,
         language: language.unwrap_or(Language::ENGLISH),
     })
 }
@@ -188,11 +195,15 @@ mod tests {
 
     #[test]
     fn the_look_is_read() {
-        let Told { look, language } = parse(FILE).unwrap();
+        let Told { look, behind, language } = parse(FILE).unwrap();
         assert_eq!(language, Language::FRENCH);
         assert!(look.is_dark);
         assert_eq!((look.font.as_str(), look.text_percent), ("Segoe UI Variable Text", 112));
-        assert_eq!(look.material, Some(Backdrop::Acrylic));
+        assert_eq!(behind.material, Some(Material::Glass));
+        assert_eq!(
+            (behind.glass.frost, behind.glass.refraction, behind.surface),
+            (87, 42, 40)
+        );
         assert_eq!(u32::from(look.window), 0x2020_2066);
         assert_eq!(u32::from(look.accent), 0xdb9e_e5ff);
         // Wrong, then missing.
@@ -207,7 +218,7 @@ mod tests {
         }
         let told = parse(r#"{"theme": "light", "material": "jelly", "language": "ja-JP"}"#).unwrap();
         assert!(!told.look.is_dark);
-        assert_eq!(told.look.material, None);
+        assert_eq!(told.behind, Behind::SOLID);
         assert_eq!(told.language, Language::ENGLISH);
         for wrong in ["", "#", "#12345", "#+12345", "#ééé", "123456"] {
             assert_eq!(colour(wrong), None, "{wrong}");

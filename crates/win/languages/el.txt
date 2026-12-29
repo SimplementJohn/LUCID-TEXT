@@ -255,3 +255,5 @@ Light = Ανοιχτό
 Dark = Σκούρο
 Black = Μαύρο
 Language of rustyfiles = Γλώσσα του rustyfiles
+Solid = Συμπαγές
+Acrylic = Ακρυλικό

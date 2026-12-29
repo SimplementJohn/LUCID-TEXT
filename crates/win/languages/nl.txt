@@ -255,3 +255,5 @@ Light = Licht
 Dark = Donker
 Black = Zwart
 Language of rustyfiles = Taal van rustyfiles
+Solid = Effen
+Acrylic = Acryl

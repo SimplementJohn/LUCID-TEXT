@@ -105,3 +105,11 @@ Copyright 2005-2026 JGraph Ltd, Apache License 2.0
 
 LUCID-TEXT is not affiliated with JGraph. The names and logos in the icon sets belong to
 their owners.
+
+rustyfiles
+==========
+
+https://github.com/gelenmedya/rustyfiles
+Copyright (c) 2026 Özer Güzel (gelenmedya), MIT License
+
+- rf-glass, a crate of it, draws HyperGlass.

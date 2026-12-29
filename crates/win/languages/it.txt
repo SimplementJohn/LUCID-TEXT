@@ -255,3 +255,5 @@ Light = Chiaro
 Dark = Scuro
 Black = Nero
 Language of rustyfiles = Lingua di rustyfiles
+Solid = Tinta unita
+Acrylic = Acrilico

@@ -105,6 +105,7 @@ def main() -> None:
     for name in ("docx", "pdf", "drawio"):
         save(name, framed(halves(shot[name], shot[f"{name}-light"])))
     save("rustyfiles", framed(halves(shot["rusty-dark"], shot["rusty-light"])))
+    save("glass", framed(halves(shot["glass-dark"], shot["glass-light"])))
     for name, source in (("markdown", "side"), ("write", "write"), ("json", "json"), ("svg", "svg"), ("setup", "setup")):
         save(name, framed(shot[source]))
     save("themes", framed(bands([shot[f"theme-{name}"] for name in ("lucid-text", "light", "dark", "black")])))

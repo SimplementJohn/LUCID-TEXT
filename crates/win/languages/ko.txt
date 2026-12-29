@@ -255,3 +255,5 @@ Light = 밝게
 Dark = 어둡게
 Black = 검정
 Language of rustyfiles = rustyfiles 언어
+Solid = 단색
+Acrylic = 아크릴

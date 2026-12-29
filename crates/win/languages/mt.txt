@@ -255,3 +255,5 @@ Light = Ċar
 Dark = Skur
 Black = Iswed
 Language of rustyfiles = Il-lingwa ta’ rustyfiles
+Solid = Solidu
+Acrylic = Akriliku

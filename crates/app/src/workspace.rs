@@ -19,7 +19,7 @@ use preview::{
 use tabs::{Tab, TabBar, TabEvent};
 use ui_kit::{
     fonts,
-    host::{self, Look},
+    host::{self, Behind, Look, Material},
     theme::{self, Theme},
     tr,
 };
@@ -113,6 +113,7 @@ pub struct Workspace {
     starts: Option<Task<()>>,
     /// What rustyfiles looks like, when this is its add-on.
     told: Option<Told>,
+    has_materials: bool,
     pub is_demo: bool,
     can_close: bool,
     focus: FocusHandle,
@@ -198,6 +199,7 @@ impl Workspace {
             next: None,
             starts: None,
             told: add_on::told(),
+            has_materials: win::window::has_backdrops(win::window::hwnd(window)),
             is_demo: arguments.demo.is_some(),
             can_close: false,
             focus: cx.focus_handle(),
@@ -205,6 +207,9 @@ impl Workspace {
         };
         if let Some(theme) = arguments.theme {
             this.preferences.theme = Some(theme.code().to_owned());
+        }
+        if let Some(material) = arguments.material {
+            this.preferences.material = Some(material.code().to_owned());
         }
         // Already in its colours when it is drawn for the first time.
         host::follow(this.look().as_ref());
@@ -1280,7 +1285,25 @@ impl Workspace {
             .into_iter()
             .filter(|theme| *theme != Theme::Rustyfiles || self.told.is_some())
             .map(|theme| Item::new(theme.name(), "", Command::Theme(theme)).checked(theme == shown))
+            .chain(self.material_items())
             .collect()
+    }
+
+    fn material(&self) -> Option<Material> {
+        self.preferences.material.as_deref().and_then(Material::of)
+    }
+
+    /// Nothing where Windows has no materials, nor in the look of rustyfiles, which tells its own.
+    fn material_items(&self) -> Vec<Item> {
+        if !self.has_materials || self.theme() == Theme::Rustyfiles {
+            return Vec::new();
+        }
+        let shown = self.material();
+        let solid = Item::new(tr("Uni", "Solid"), "", Command::Material(None)).checked(shown.is_none());
+        let others = Material::ALL.map(|material| {
+            Item::new(material.name(), "", Command::Material(Some(material))).checked(shown == Some(material))
+        });
+        [Item::Line, solid].into_iter().chain(others).collect()
     }
 
     fn update_items(&self) -> Vec<Item> {
@@ -1426,6 +1449,11 @@ impl Workspace {
                 self.save_preferences(cx);
                 self.dress(window, cx);
             }
+            Command::Material(material) => {
+                self.preferences.material = material.map(|material| material.code().to_owned());
+                self.save_preferences(cx);
+                self.dress(window, cx);
+            }
             Command::ShowTongues => self.open_menu(Opened::Tongues, None, window, cx),
             Command::Tongue(language) => self.set_tongue(language, window, cx),
             Command::Speak(language) => {
@@ -1542,9 +1570,19 @@ impl Workspace {
         }
     }
 
+    pub fn behind(&self) -> Behind {
+        match &self.told {
+            Some(told) if self.theme() == Theme::Rustyfiles => told.behind,
+            _ => Behind {
+                material: self.material(),
+                ..Behind::SOLID
+            },
+        }
+    }
+
     /// Gives the window its theme.
     pub fn dress(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let look = self.look();
+        let (look, behind) = (self.look(), self.behind());
         host::follow(look.as_ref());
         for document in &self.documents {
             if let Some(diagram) = &document.diagram {
@@ -1558,7 +1596,7 @@ impl Workspace {
             }
         }
         let window = window.window_handle();
-        cx.spawn(async move |_, cx| host::dress(look.as_ref(), &window, cx))
+        cx.spawn(async move |_, cx| host::dress(look.as_ref(), behind, &window, cx))
             .detach();
     }
 

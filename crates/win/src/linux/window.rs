@@ -35,6 +35,10 @@ pub fn set_backdrop(_: isize, _: Option<Backdrop>) -> bool {
     false
 }
 
+pub fn has_backdrops(_: isize) -> bool {
+    false
+}
+
 /// Only Windows has rustyfiles with its add-ons.
 pub fn close_programs_of(_: &Path, _: std::time::Duration) {}
 

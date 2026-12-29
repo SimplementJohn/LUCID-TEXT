@@ -55,6 +55,8 @@ If the repository is on a network drive, set `CARGO_TARGET_DIR` to a local folde
 | Finding, checking and installing updates | `crates/updater` |
 | Installing the program, one instance, icons, registry | `crates/win` |
 | Menu entry and packages of Linux | `packaging/linux` |
+| HyperGlass | `crates/win/src/glass.rs`; when it shows in `host.rs` of `ui-kit` |
+| Changed copies of libraries | `vendor`, each with a `CHANGES-LUCID-TEXT.md` |
 | Themes, the look of rustyfiles | `crates/ui/ui-kit/src/theme.rs`, `host.rs`; reading `look.json` and what the add-on leaves out in `crates/app/src/add_on.rs` |
 | Languages of the program: the list, the one of the system, forms of a number | `crates/win/src/i18n.rs`; the texts in `crates/win/languages` |
 | Workflows, release, PR gate | `.github` |

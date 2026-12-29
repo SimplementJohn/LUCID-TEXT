@@ -14,7 +14,7 @@ use windows::{
         Graphics::Dwm::{
             DWM_SYSTEMBACKDROP_TYPE, DWMSBT_AUTO, DWMSBT_MAINWINDOW, DWMSBT_TABBEDWINDOW, DWMSBT_TRANSIENTWINDOW,
             DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_USE_IMMERSIVE_DARK_MODE, DwmExtendFrameIntoClientArea,
-            DwmSetWindowAttribute,
+            DwmGetWindowAttribute, DwmSetWindowAttribute,
         },
         System::{
             LibraryLoader::GetModuleHandleW,
@@ -109,6 +109,21 @@ pub enum Backdrop {
     Mica,
     MicaAlt,
     Acrylic,
+}
+
+/// Windows 11 has them since 22H2.
+pub fn has_backdrops(hwnd: isize) -> bool {
+    let mut kind = DWMSBT_AUTO;
+    // SAFETY: the buffer has the size given with it; an invalid window makes the call fail.
+    unsafe {
+        DwmGetWindowAttribute(
+            handle(hwnd),
+            DWMWA_SYSTEMBACKDROP_TYPE,
+            (&raw mut kind).cast(),
+            size_of::<DWM_SYSTEMBACKDROP_TYPE>() as u32,
+        )
+    }
+    .is_ok()
 }
 
 /// Also puts it behind the content, not only behind the title bar. `false`: this Windows has none, before 11 22H2, and

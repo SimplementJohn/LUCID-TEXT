@@ -255,3 +255,5 @@ Light = Hele
 Dark = Tume
 Black = Must
 Language of rustyfiles = Keel nagu programmis rustyfiles
+Solid = Ühtlane
+Acrylic = Akrüül

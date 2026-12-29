@@ -255,3 +255,5 @@ Light = Svetla
 Dark = Tamna
 Black = Crna
 Language of rustyfiles = Jezik programa rustyfiles
+Solid = Пуно
+Acrylic = Акрил

@@ -255,3 +255,5 @@ Light = Jasny
 Dark = Ciemny
 Black = Czarny
 Language of rustyfiles = Język programu rustyfiles
+Solid = Jednolity
+Acrylic = Akryl

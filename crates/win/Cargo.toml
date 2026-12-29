@@ -21,6 +21,7 @@ tempfile.workspace = true
 workspace = true
 
 [target.'cfg(windows)'.dependencies]
+rf-glass.workspace = true
 windows.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]

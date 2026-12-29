@@ -206,6 +206,13 @@ It starts in the language of your computer, or in English when it does not know 
 
 **View > Theme** changes the colours at once. LUCID-TEXT is the first one. In Light, documents and diagrams open on white.
 
+On Windows 11, a material can show behind the bars of each theme: Mica, Acrylic, or HyperGlass, the glass of [rustyfiles](https://github.com/gelenmedya/rustyfiles), which bends and blurs what is behind the window. The text always has a solid ground.
+
+<p align="center">
+  <img src="docs/images/glass.webp" alt="LUCID-TEXT with HyperGlass, half in the theme LUCID-TEXT and half in Light, over a striped picture"><br>
+  <sub>HyperGlass behind the bars.</sub>
+</p>
+
 ### In rustyfiles
 
 LUCID-TEXT can also be an add-on of the file manager [rustyfiles](https://github.com/gelenmedya/rustyfiles), once it is in its add-on store. It then takes the colours, accent, font, text size, window material and language of rustyfiles and follows them while it runs. rustyfiles installs it, updates it and removes it: LUCID-TEXT looks for no update there and opens no connection. Another theme is still yours to choose. The files `addon-x64.zip` and `addon-arm64.zip` of a release are for this store.
@@ -254,6 +261,7 @@ lucid-text [options] [file...]
 | `--demo` | Made-up texts. Nothing of yours is read or kept |
 | `--lang=en`, `--lang=ko`… | The language of the interface for this start, by its code |
 | `--theme=light` | The theme: `lucid-text`, `light`, `dark` or `black` |
+| `--material=glass` | What shows behind the bars: `mica`, `acrylic` or `glass` |
 | `--uninstall` | Asks, then removes the program of this user. Texts and settings stay |
 | `--uninstall --quiet` | The same, without a question |
 | `--version` | Prints the version |
@@ -319,7 +327,8 @@ The only connection is the check for updates, to GitHub. No telemetry.
 ## Limitations
 
 - No macOS.
-- As an add-on of rustyfiles: its HyperGlass is drawn as acrylic, and there is no entry in "Open with".
+- Mica, Acrylic and HyperGlass need Windows 11 22H2, and the title bar stays opaque over HyperGlass. On some computers, a window with HyperGlass is missing from screenshots and shared screens.
+- As an add-on of rustyfiles, there is no entry in "Open with".
 - A text of more than 1 GB does not open.
 - No plugins, no language server, no tree of folders: see [out of scope](ROADMAP.md#out-of-scope).
 - A line of more than 4,096 bytes has no colours. PowerShell has none yet either.

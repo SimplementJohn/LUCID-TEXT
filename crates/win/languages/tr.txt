@@ -255,3 +255,5 @@ Light = Açık
 Dark = Koyu
 Black = Siyah
 Language of rustyfiles = Dil: rustyfiles
+Solid = Düz
+Acrylic = Akrilik

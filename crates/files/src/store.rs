@@ -85,6 +85,8 @@ pub struct Preferences {
     pub language: Option<String>,
     /// The code of the one that was chosen. `None`: the first one.
     pub theme: Option<String>,
+    /// The code of what shows through the bars. `None`: nothing.
+    pub material: Option<String>,
     /// Left, top, width, height.
     pub window: Option<[i32; 4]>,
 }
@@ -103,6 +105,7 @@ impl Default for Preferences {
             light_pages: false,
             language: None,
             theme: None,
+            material: None,
             window: None,
         }
     }

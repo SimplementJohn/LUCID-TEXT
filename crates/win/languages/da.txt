@@ -255,3 +255,5 @@ Light = Lyst
 Dark = Mørkt
 Black = Sort
 Language of rustyfiles = Sprog i rustyfiles
+Solid = Ensfarvet
+Acrylic = Akryl

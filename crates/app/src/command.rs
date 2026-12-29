@@ -54,6 +54,8 @@ pub enum Command {
     Speak(syntax::Language),
     /// The list of the languages of the program.
     Theme(ui_kit::theme::Theme),
+    /// `None`: a solid window.
+    Material(Option<ui_kit::host::Material>),
     ShowTongues,
     /// The language of the program. `None`: the one of the system.
     Tongue(Option<win::i18n::Language>),
