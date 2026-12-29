@@ -20,7 +20,7 @@ use gpui_kit::{
     prelude::FluentBuilder,
     *,
 };
-use ui_kit::{fonts, theme, tr};
+use ui_kit::{fonts, theme, tr, tr_count};
 
 use crate::{
     Editor,
@@ -76,12 +76,18 @@ pub struct SearchBar {
     _typed: [Subscription; 3],
 }
 
+/// What the empty fields say: find, replace, line.
+fn hints() -> [&'static str; 3] {
+    [
+        tr("Rechercher", "Find"),
+        tr("Remplacer par", "Replace with"),
+        tr("Ligne, ou ligne:colonne", "Line, or line:column"),
+    ]
+}
+
 impl SearchBar {
     fn new(window: &mut Window, cx: &mut Context<Editor>) -> Self {
-        let mut field = |hint: &'static str| cx.new(|cx| InputState::new(window, cx).placeholder(hint));
-        let find = field(tr("Rechercher", "Find"));
-        let with = field(tr("Remplacer par", "Replace with"));
-        let line = field(tr("Ligne, ou ligne:colonne", "Line, or line:column"));
+        let [find, with, line] = hints().map(|hint| cx.new(|cx| InputState::new(window, cx).placeholder(hint)));
         let typed = [
             cx.subscribe_in(&find, window, |editor, _, event, window, cx| match event {
                 InputEvent::Change => editor.typed_to_find(cx),
@@ -157,6 +163,15 @@ impl Editor {
         });
         self.search(Then::Show, cx);
         cx.notify();
+    }
+
+    /// The fields keep their words: the language is another one now.
+    pub fn change_language(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(bar) = &self.bar {
+            for (field, hint) in [&bar.find, &bar.with, &bar.line].into_iter().zip(hints()) {
+                field.update(cx, |field, cx| field.set_placeholder(hint, window, cx));
+            }
+        }
     }
 
     pub fn show_goto(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -407,8 +422,10 @@ impl Editor {
         let more = if bar.found.more { "+" } else { "" };
         let text = match bar.index_of(&self.buffer.selections().main().range()) {
             Some(index) => format!("{} / {count}{more}", index + 1),
-            None if count == 1 => tr("1 résultat", "1 match").into(),
-            None => format!("{count}{more} {}", tr("résultats", "matches")),
+            None => format!(
+                "{count}{more} {}",
+                tr_count(count, "résultat|résultats", "match|matches")
+            ),
         };
         (text, true)
     }

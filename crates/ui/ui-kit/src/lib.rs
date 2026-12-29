@@ -5,4 +5,4 @@ mod hint;
 pub mod theme;
 
 pub use hint::hint_view;
-pub use win::i18n::tr;
+pub use win::i18n::{tr, tr_count};

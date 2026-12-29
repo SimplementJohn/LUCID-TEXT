@@ -18,6 +18,7 @@ use preview::{
 };
 use tabs::{Tab, TabBar, TabEvent};
 use ui_kit::{fonts, theme, tr};
+use win::i18n::Language;
 
 use crate::{
     arguments::{Arguments, Demo},
@@ -30,6 +31,7 @@ use crate::{
     part::Part,
     session::Writers,
     starts::Starts,
+    status::tongue_items,
     updates::Updates,
 };
 
@@ -50,6 +52,8 @@ pub enum Opened {
     Encodings,
     LineEndings,
     Languages,
+    /// The languages of the program.
+    Tongues,
     /// Of the button beside the tabs.
     Updates,
 }
@@ -267,6 +271,7 @@ impl Workspace {
             }
             Demo::Update => this.updates.show_demo(cx),
             Demo::Updates => this.open_menu(Opened::Updates, None, window, cx),
+            Demo::Language => this.open_menu(Opened::Tongues, None, window, cx),
             Demo::News => {
                 this.updates.show_demo(cx);
                 this.ask_about_update(window, cx);
@@ -1079,12 +1084,25 @@ impl Workspace {
             Opened::Encodings => (self.encoding_items(cx), at.unwrap_or_default(), Anchor::BottomRight),
             Opened::LineEndings => (self.line_ending_items(), at.unwrap_or_default(), Anchor::BottomRight),
             Opened::Languages => (self.language_items(cx), at.unwrap_or_default(), Anchor::BottomRight),
+            Opened::Tongues => {
+                let size = window.viewport_size();
+                let above = point(size.width - px(8.), size.height - px(24.));
+                let chosen = self.preferences.language.as_deref();
+                (tongue_items(chosen), above, Anchor::BottomRight)
+            }
             Opened::Updates => {
                 let below = point(window.viewport_size().width - px(8.), px(BARS));
                 (self.update_items(), below, Anchor::TopRight)
             }
         };
-        let menu = cx.new(|cx| Menu::new(items, at, anchor, cx));
+        let menu = cx.new(|cx| {
+            let menu = Menu::new(items, at, anchor, cx);
+            if opened == Opened::Tongues {
+                menu.in_two_columns()
+            } else {
+                menu
+            }
+        });
         let subscription = cx.subscribe_in(&menu, window, |this, _, event, window, cx| match event {
             MenuEvent::Chosen(command) => {
                 this.close_menu(window, cx);
@@ -1196,6 +1214,8 @@ impl Workspace {
                 Item::new(tr("Agrandir", "Zoom In"), "Ctrl++", Command::LargerText),
                 Item::new(tr("Réduire", "Zoom Out"), "Ctrl+-", Command::SmallerText),
                 Item::new(tr("Taille normale", "Normal Size"), "Ctrl+0", Command::NormalText),
+                Item::Line,
+                Item::new(tr("Langue...", "Language..."), "", Command::ShowTongues),
             ],
             _ => {
                 let mut items = vec![Item::new("GitHub", "", Command::GitHub)];
@@ -1359,6 +1379,8 @@ impl Workspace {
             Command::ReadAs(encoding) => self.read_as(encoding, window, cx),
             Command::SaveIn(encoding) => self.change_format(cx, |document| document.encoding = encoding),
             Command::EndLines(ending) => self.change_format(cx, |document| document.line_ending = ending),
+            Command::ShowTongues => self.open_menu(Opened::Tongues, None, window, cx),
+            Command::Tongue(language) => self.set_tongue(language, window, cx),
             Command::Speak(language) => {
                 if let Some(editor) = editor {
                     editor.update(cx, |editor, cx| editor.set_language(language, cx));
@@ -1428,9 +1450,28 @@ impl Workspace {
         self.save_preferences(cx);
     }
 
+    fn set_tongue(&mut self, language: Option<Language>, window: &mut Window, cx: &mut Context<Self>) {
+        self.preferences.language = language.map(|language| language.code().to_owned());
+        win::i18n::choose(language.unwrap_or_else(Language::of_system));
+        self.save_preferences(cx);
+        for document in &self.documents {
+            if let Some(editor) = document.editor() {
+                editor.update(cx, |editor, cx| editor.change_language(window, cx));
+            }
+            if let Some(table) = &document.table {
+                table.update(cx, |table, cx| table.change_language(cx));
+            }
+        }
+        self.show_tabs(cx);
+        // Also what is kept from the last picture.
+        window.refresh();
+        self.focus_text(window, cx);
+    }
+
     fn about(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let text = format!(
-            "Version {}\n{}\n{}",
+            "{} {}\n{}\n{}",
+            tr("Version", "Version"),
             crate::version(),
             tr(
                 "Un éditeur de texte rapide, en Rust. Licence MIT.",

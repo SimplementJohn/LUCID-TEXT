@@ -90,7 +90,7 @@ Le programme n'a pas de signature Authenticode : Windows peut afficher « Window
 | **Enregistrer** | `Ctrl+S`, tout de suite et sans question, [et jamais une moitié de fichier](#enregistrer) |
 | **Écrire** | Les lettres [apparaissent en douceur](#leffet-décriture), et le curseur glisse |
 | **Code** | Des couleurs pour de nombreux langages, plusieurs curseurs, recherche et remplacement avec expressions régulières |
-| **Discret** | Ni compte, ni télémétrie, ni extension. En français ou en anglais, comme votre système |
+| **Discret** | Ni compte, ni télémétrie, ni extension. 35 langues, comme votre système |
 
 Mesuré sur le PC Windows 11 du mainteneur, avec la version finale :
 
@@ -192,7 +192,9 @@ Vos textes **s'enregistrent seuls**, tant que la disquette de la barre des ongle
   <sub>Le menu Fichier.</sub>
 </p>
 
-Le reste est dans la barre d'état : cliquez l'encodage, les fins de ligne ou le langage pour les changer.
+Le reste est dans la barre d'état : cliquez l'encodage, les fins de ligne ou le langage du fichier pour les changer. Le globe change la langue de LUCID-TEXT.
+
+Il démarre dans la langue de votre ordinateur, ou en anglais s'il ne la connaît pas. Le globe, ou **Affichage > Langue**, en propose 35 : les 24 langues de l'Union européenne, l'albanais, le biélorusse, le catalan, le coréen, l'islandais, le macédonien, le norvégien, le russe, le serbe, le turc et l'ukrainien. Le français et l'anglais sont écrits à la main ; les autres sont traduits par IA et pas encore relus par des personnes dont c'est la langue. Une correction, c'est une ligne dans [`crates/win/languages`](crates/win/languages).
 
 ## Raccourcis
 

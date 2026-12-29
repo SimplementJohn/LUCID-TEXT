@@ -79,6 +79,13 @@ impl Bench<'_> {
         self.cx.run_until_parked();
     }
 
+    fn command(&mut self, command: Command) {
+        let workspace = self.workspace.clone();
+        self.cx
+            .update(|window, cx| workspace.update(cx, |workspace, cx| workspace.run(command, window, cx)));
+        self.cx.run_until_parked();
+    }
+
     fn write(&mut self, text: &str) {
         self.cx.simulate_input(text);
         self.cx.run_until_parked();
@@ -1086,4 +1093,29 @@ fn a_word_document_opens_as_its_pages(cx: &mut TestAppContext) {
     assert_eq!(state(cx).0, View::Text);
     cx.simulate_keystrokes("ctrl-shift-m");
     assert_eq!(state(cx).0, View::Preview);
+}
+
+/// Only with the language of the system: the other tests read texts at the same time.
+#[gpui_kit::test]
+fn the_chosen_language_is_kept(cx: &mut TestAppContext) {
+    let system = win::i18n::Language::of_system();
+    let mut bench = start(tempfile::tempdir().unwrap(), &[], cx);
+    let store = Store::at(bench.path("store"));
+    bench.command(Command::ShowTongues);
+    assert!(
+        bench
+            .workspace
+            .read_with(bench.cx, |workspace, _| workspace.menu.is_some())
+    );
+    bench.command(Command::Tongue(Some(system)));
+    bench.settle();
+    assert_eq!(store.preferences().language.as_deref(), Some(system.code()));
+    bench.command(Command::Tongue(None));
+    bench.settle();
+    assert_eq!(store.preferences().language, None);
+    assert!(
+        bench
+            .workspace
+            .read_with(bench.cx, |workspace, _| workspace.menu.is_none())
+    );
 }

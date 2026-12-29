@@ -477,7 +477,7 @@ impl Render for Wizard {
             .child(
                 div()
                     .text_color(theme::faint_text())
-                    .child(format!("Version {}", version())),
+                    .child(format!("{} {}", tr("Version", "Version"), version())),
             );
         let checks: Vec<_> = self
             .checks()

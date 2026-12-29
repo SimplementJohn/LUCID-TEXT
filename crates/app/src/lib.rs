@@ -32,7 +32,10 @@ use std::{
 use files::{Preferences, Store};
 use gpui_kit::*;
 use ui_kit::tr;
-use win::single_instance::{self, Start};
+use win::{
+    i18n::Language,
+    single_instance::{self, Start},
+};
 
 pub use arguments::{Arguments, Demo};
 use early::Early;
@@ -59,12 +62,17 @@ pub fn start(line: Vec<PathBuf>) {
     let started = Instant::now();
     let folder = std::env::current_dir().unwrap_or_default();
     let arguments = Arguments::read(&line, &folder);
-    if let Some(language) = arguments.language {
-        win::i18n::choose(language);
-    }
     if arguments.version {
         println!("{NAME} {}", version());
         return;
+    }
+    // Pictures do not depend on what the user has chosen.
+    let is_alone = arguments.demo.is_some() || arguments.measure;
+    let store = if is_alone { None } else { Store::for_user().ok() };
+    let preferences = store.as_ref().map(Store::preferences).unwrap_or_default();
+    let chosen = preferences.language.as_deref().and_then(Language::of);
+    if let Some(language) = arguments.language.or(chosen) {
+        win::i18n::choose(language);
     }
     if arguments.uninstall {
         setup::uninstall(arguments.quiet);
@@ -81,7 +89,6 @@ pub fn start(line: Vec<PathBuf>) {
         return;
     }
     files::set_replace(win::files::replace_file, win::files::is_shared);
-    let is_alone = arguments.demo.is_some() || arguments.measure;
     let mut starts = None;
     if !is_alone {
         let files: Vec<String> = arguments
@@ -102,13 +109,10 @@ pub fn start(line: Vec<PathBuf>) {
             }
         }
     }
-    // Made-up texts must stay free of the user's own.
-    let store = if is_alone { None } else { Store::for_user().ok() };
     // Until the end of the program.
     let owner = store.as_ref().and_then(Store::own);
     // The grammars are ready when the first file needs them.
     std::thread::spawn(syntax::prepare);
-    let preferences = store.as_ref().map(Store::preferences).unwrap_or_default();
     // Another one that cannot be reached has the tabs, as one that runs with more rights.
     let store = store.filter(|_| owner.is_some());
     let kept = store.clone().filter(|_| !preferences.forget_tabs);

@@ -9,7 +9,7 @@ use std::time::Duration;
 use gpui_kit::{prelude::*, *};
 use image::{Frame, RgbaImage};
 use ropey::Rope;
-use ui_kit::{fonts, theme, tr};
+use ui_kit::{fonts, theme, tr, tr_count};
 
 use crate::contents::LightEvent;
 use crate::pdf::{PdfView, is_pdf};
@@ -511,7 +511,11 @@ fn read_pixels(bytes: &[u8]) -> Result<Book, Trouble> {
         for (page, picture) in pages.iter_mut().zip(&pictures) {
             page.name = Some(size_text(picture.width, picture.height).into());
         }
-        about = format!("{kind} · {} {}", pictures.len(), tr("tailles", "sizes"));
+        about = format!(
+            "{kind} · {} {}",
+            pictures.len(),
+            tr_count(pictures.len(), "taille|tailles", "size|sizes")
+        );
     }
     Ok(Book {
         source: Source::Pixels(pictures),

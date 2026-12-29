@@ -28,3 +28,4 @@ Write one when a future contributor would otherwise have to guess. Skip it for a
 | [0012](0012-shapes-of-draw-io.md) | The shapes of draw.io, inside the program |
 | [0013](0013-pictures-and-pdf.md) | Pictures, SVG and PDF, only to look at |
 | [0014](0014-word-files.md) | Word files, laid out by us |
+| [0015](0015-languages.md) | Languages, found by the English text |

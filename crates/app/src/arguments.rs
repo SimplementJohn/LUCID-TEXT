@@ -40,6 +40,8 @@ pub enum Demo {
     News,
     /// The list of that button when there is nothing new.
     Updates,
+    /// The list of the languages of the program.
+    Language,
     Setup,
     Uninstall,
 }
@@ -70,8 +72,8 @@ impl Arguments {
                 Some("--demo=updates") => arguments.demo = Some(Demo::Updates),
                 Some("--demo=setup") => arguments.demo = Some(Demo::Setup),
                 Some("--demo=uninstall") => arguments.demo = Some(Demo::Uninstall),
-                Some("--lang=en") => arguments.language = Some(Language::English),
-                Some("--lang=fr") => arguments.language = Some(Language::French),
+                Some("--demo=language") => arguments.demo = Some(Demo::Language),
+                Some(told) if told.starts_with("--lang=") => arguments.language = Language::of(&told[7..]),
                 Some("--install") => arguments.install = true,
                 Some("--uninstall") => arguments.uninstall = true,
                 Some("--quiet") => arguments.quiet = true,
@@ -96,6 +98,14 @@ mod tests {
         assert_eq!(arguments.demo, Some(Demo::Text));
         assert_eq!(arguments.files, [folder.join("a.md"), folder.join("--version")]);
         assert!(!arguments.version);
+    }
+
+    #[test]
+    fn a_language_is_asked_by_its_code() {
+        let language = |text: &str| Arguments::read(&[PathBuf::from(text)], Path::new("")).language;
+        assert_eq!(language("--lang=ko"), Language::of("ko"));
+        assert_eq!(language("--lang=pt-BR"), Language::of("pt"));
+        assert_eq!(language("--lang=??"), None);
     }
 
     #[test]

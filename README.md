@@ -90,7 +90,7 @@ The program has no Authenticode signature: Windows may show "Windows protected y
 | **Saving** | `Ctrl+S`, at once and without a question, [and never half a file](#saving) |
 | **Typing** | Letters [appear softly](#the-typing-effect), and the caret glides |
 | **Code** | Colours for many languages, several carets, search and replace with regular expressions |
-| **Quiet** | No account, no telemetry, no plugin. English and French, as your system |
+| **Quiet** | No account, no telemetry, no plugin. 35 languages, as your system |
 
 Measured on the Windows 11 computer of the maintainer, with the release build:
 
@@ -192,7 +192,9 @@ Your texts **save themselves**, as long as the disk in the bar of the tabs is on
   <sub>The File menu.</sub>
 </p>
 
-The rest is in the status bar: click the encoding, the line endings or the language to change them.
+The rest is in the status bar: click the encoding, the line endings or the language of the file to change them. The globe changes the language of LUCID-TEXT.
+
+It starts in the language of your computer, or in English when it does not know that one. The globe, or **View > Language**, has 35: the 24 languages of the European Union, Albanian, Belarusian, Catalan, Icelandic, Korean, Macedonian, Norwegian, Russian, Serbian, Turkish and Ukrainian. English and French are written by hand; the others are translated by AI and not yet read by native speakers. A correction is one line in [`crates/win/languages`](crates/win/languages).
 
 ## Shortcuts
 
@@ -231,7 +233,7 @@ lucid-text [options] [file...]
 | Option | Effect |
 |---|---|
 | `--demo` | Made-up texts. Nothing of yours is read or kept |
-| `--lang=en`, `--lang=fr` | The language of the interface, instead of the one of the system |
+| `--lang=en`, `--lang=ko`… | The language of the interface for this start, by its code |
 | `--uninstall` | Asks, then removes the program of this user. Texts and settings stay |
 | `--uninstall --quiet` | The same, without a question |
 | `--version` | Prints the version |

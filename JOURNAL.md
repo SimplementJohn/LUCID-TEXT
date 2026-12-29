@@ -4,12 +4,13 @@ Où en est LUCID-TEXT, jour par jour. Le plus récent en premier. Les règles de
 
 ## Où on en est
 
-- **Version publiée** : 0.12.0.
+- **Version publiée** : 0.13.0.
 - **Ensuite, dans l'ordre** (détail dans `ROADMAP.md`) :
   1. [ ] Essayer sur Windows 10, un PC ARM et un vrai bureau Linux
   2. [ ] Mesurer les chiffres du README sur de vrais ordinateurs
   3. [ ] Décider : laisser ou non le programme en veille après la fermeture, pour un démarrage immédiat
   4. [ ] Exporter l'aperçu en HTML
+  5. [ ] Faire relire les traductions par des personnes dont c'est la langue
 - **À savoir** : même base que RUSTY-RDC pour le dépôt, les mises à jour et l'installation. La clé de RUSTY-RDC ne sert jamais ici.
 
 ## 2026-12-29
@@ -53,6 +54,8 @@ Où en est LUCID-TEXT, jour par jour. Le plus récent en premier. Les règles de
 - Version 0.12.0, logo : nouveau dessin, avec le nom plus grand. Entier à partir de 40 pixels, la lettre seule en dessous.
 - Mise à jour réelle de la 0.11.0 à la 0.12.0 : en place en 11 s, redémarrée, onglets et brouillon gardés. Vérifiée par les processus et les fichiers : la session Windows était déconnectée, donc aucune image du programme publié.
 - README refait en français et en anglais : toutes les images reprises avec la 0.12.0 publiée, vue à l'écran pour la première fois, une galerie en tête, l'effet d'écriture animé. `scripts/readme-pictures.py` les compose.
+- Version 0.13.0 : 35 langues, celles d'Europe et le coréen. La langue du PC par défaut, une autre avec le globe de la barre d'état ou Affichage > Langue, sans redémarrer. Traductions faites par IA, pas relues par des natifs. Vus dans une fenêtre réelle : allemand, coréen, finnois, grec, hongrois, maltais, néerlandais et russe ; les autres par les tests seulement.
+- Corrigé dans la 0.13.0 : dans un tableau JSON, « 2 champs » était coupé.
 - Pas encore essayé : Windows 10, un PC ARM, un vrai bureau Linux, l'application par défaut sous Linux.
 
 ## 2026-12-28

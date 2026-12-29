@@ -162,7 +162,7 @@ impl Workspace {
         let this = cx.weak_entity();
         let other_name = {
             let this = this.clone();
-            Choice::new(tr("Enregistrer sous...", "Save as..."), move |window, cx| {
+            Choice::new(tr("Enregistrer sous...", "Save As..."), move |window, cx| {
                 _ = this.update(cx, |this, cx| this.save_as(id, closes, window, cx));
             })
         };
@@ -189,18 +189,14 @@ impl Workspace {
             }
             SaveError::Unencodable { character, line } => {
                 let encoding = self.document(id).map_or(Encoding::Utf8, |document| document.encoding);
-                let text = match ui_kit::tr("fr", "en") {
-                    "fr" => format!(
-                        "« {character} », ligne {}, n'existe pas en {}. En UTF-8, tout est gardé.",
-                        line + 1,
-                        encoding.name()
-                    ),
-                    _ => format!(
-                        "\"{character}\", line {}, does not exist in {}. UTF-8 keeps everything.",
-                        line + 1,
-                        encoding.name()
-                    ),
-                };
+                let text = tr(
+                    "« {character} », ligne {line}, n'existe pas en {encoding}. En UTF-8, tout est gardé.",
+                    "\"{character}\", line {line}, does not exist in {encoding}. UTF-8 keeps everything.",
+                )
+                .replace("{line}", &(line + 1).to_string())
+                .replace("{encoding}", encoding.name())
+                // Last: it is of the text, and could be a brace.
+                .replace("{character}", &character.to_string());
                 let choices = vec![
                     Choice::new(tr("Enregistrer en UTF-8", "Save in UTF-8"), move |window, cx| {
                         _ = this.update(cx, |this, cx| {

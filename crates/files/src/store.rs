@@ -81,6 +81,8 @@ pub struct Preferences {
     pub light_diagrams: bool,
     /// The pages of documents as on paper.
     pub light_pages: bool,
+    /// The code of the one that was chosen. `None`: the one of the system.
+    pub language: Option<String>,
     /// Left, top, width, height.
     pub window: Option<[i32; 4]>,
 }
@@ -97,6 +99,7 @@ impl Default for Preferences {
             preview_side: Side::Right,
             light_diagrams: false,
             light_pages: false,
+            language: None,
             window: None,
         }
     }

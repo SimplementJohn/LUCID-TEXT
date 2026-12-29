@@ -2,7 +2,8 @@
 
 use files::{Encoding, LineEnding};
 use gpui_kit::{prelude::*, *};
-use ui_kit::{theme, tr};
+use ui_kit::{hint_view, theme, tr, tr_count};
+use win::i18n::{self, Language};
 
 use crate::{
     command::Command,
@@ -26,11 +27,14 @@ impl Workspace {
             );
             match editor.selected() {
                 (_, 0) => place,
-                (1, count) => format!("{place}   ({count} {})", tr("sélectionnés", "selected")),
+                (1, count) => format!(
+                    "{place}   ({count} {})",
+                    tr_count(count, "sélectionné|sélectionnés", "selected|selected")
+                ),
                 (many, count) => format!(
                     "{many} {}   ({count} {})",
-                    tr("sélections", "selections"),
-                    tr("caractères", "characters")
+                    tr_count(many, "sélection|sélections", "selection|selections"),
+                    tr_count(count, "caractère|caractères", "character|characters")
                 ),
             }
         });
@@ -111,6 +115,21 @@ impl Workspace {
                 cx,
             ));
         }
+        let tongue = word("tongue")
+            .gap(px(5.))
+            .aria_label(tr("Langue", "Language"))
+            .child(globe())
+            .child(i18n::language().code().to_uppercase())
+            .tooltip(|_, cx| hint_view(tr("Langue", "Language").into(), None, cx))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, window, cx| {
+                    // The list closes by itself when this is pressed again.
+                    window.prevent_default();
+                    cx.stop_propagation();
+                    this.run(Command::ShowTongues, window, cx);
+                }),
+            );
         div()
             .flex_none()
             .h(px(24.))
@@ -140,6 +159,7 @@ impl Workspace {
                     .children(update)
                     .children(preview)
                     .children(lists)
+                    .child(tongue)
                     .child(version),
             )
     }
@@ -184,6 +204,50 @@ impl Workspace {
             })
             .collect()
     }
+}
+
+/// Names each language in itself: who does not read the current one finds theirs.
+pub fn tongue_items(chosen: Option<&str>) -> Vec<Item> {
+    let system = format!(
+        "{} ({})",
+        tr("Langue du PC", "Language of the PC"),
+        Language::of_system().name()
+    );
+    let mut items = vec![
+        Item::new(system, "", Command::Tongue(None)).checked(chosen.is_none()),
+        Item::Line,
+    ];
+    items.extend(Language::all().into_iter().map(|language| {
+        let is_chosen = chosen == Some(language.code());
+        Item::new(language.name(), "", Command::Tongue(Some(language))).checked(is_chosen)
+    }));
+    items
+}
+
+/// Drawn: a font may have it in colours, or not at all.
+fn globe() -> impl IntoElement {
+    let round = || {
+        div()
+            .absolute()
+            .border_1()
+            .border_color(theme::status_text())
+            .rounded_full()
+    };
+    div()
+        .relative()
+        .flex_none()
+        .size(px(13.))
+        .child(round().inset_0())
+        .child(round().top_0().bottom_0().left(px(3.5)).w(px(6.)))
+        .child(
+            div()
+                .absolute()
+                .left_0()
+                .right_0()
+                .top(px(6.))
+                .h(px(1.))
+                .bg(theme::status_text()),
+        )
 }
 
 fn word(id: &'static str) -> Stateful<Div> {

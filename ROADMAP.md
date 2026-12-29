@@ -30,7 +30,7 @@ The boxes are ticked once the code is there and was tried in the program.
 ## Later
 
 - A light theme
-- More languages than French and English
+- Have the translations read by native speakers
 - A signed `.exe`
 
 ## Out of scope

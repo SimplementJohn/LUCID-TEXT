@@ -29,7 +29,7 @@ If the repository is on a network drive, set `CARGO_TARGET_DIR` to a local folde
 ## Rules
 
 - Comments and code in English. Comments say why, not what.
-- Every text the user sees goes through `ui_kit::tr(french, english)`.
+- Every text the user sees goes through `ui_kit::tr(french, english)`, or `tr_count` behind a number. A new or changed text also changes one line in each file of `crates/win/languages`: a test of `app` names the missing ones.
 - Colours are named in `crates/ui/ui-kit/src/theme.rs` only.
 - `unsafe` lives in `crates/win`, always with a `SAFETY` comment.
 - Nothing slow on the interface thread: reading, saving, colouring and Markdown run in the background.
@@ -55,6 +55,7 @@ If the repository is on a network drive, set `CARGO_TARGET_DIR` to a local folde
 | Finding, checking and installing updates | `crates/updater` |
 | Installing the program, one instance, icons, registry | `crates/win` |
 | Menu entry and packages of Linux | `packaging/linux` |
+| Languages of the program: the list, the one of the system, forms of a number | `crates/win/src/i18n.rs`; the texts in `crates/win/languages` |
 | Workflows, release, PR gate | `.github` |
 
 ## Crate layers

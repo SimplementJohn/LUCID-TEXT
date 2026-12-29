@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
-use ui_kit::tr;
+use ui_kit::{tr, tr_count};
 
 /// Deeper than any real file. Reading goes down by calling itself.
 const DEEPEST: usize = 128;
@@ -189,8 +189,12 @@ impl Json {
         level.widths = (0..level.columns.len())
             .map(|column| {
                 let cells = (0..rows.min(MEASURED)).filter_map(|row| self.cell(&level, row, column));
-                let widest = cells.map(|cell| cell.text.chars().count()).max().unwrap_or_default();
-                let title = title(&level.columns[column]).chars().count() + 1;
+                let widest = cells.map(|cell| {
+                    // Two more for the edges of the button around it.
+                    room(&cell.text) + if cell.kind == Kind::Inside { 2 } else { 0 }
+                });
+                let widest = widest.max().unwrap_or_default();
+                let title = room(&title(&level.columns[column])) + 1;
                 widest.max(title).clamp(NARROWEST, WIDEST)
             })
             .collect();
@@ -274,16 +278,16 @@ impl Json {
                     let items: Vec<_> = items.iter().map(|item| plain(&self.text[item.at.clone()])).collect();
                     format!("[{}]", items.join(", "))
                 } else {
-                    format!("{} {}", items.len(), tr("éléments", "items"))
+                    format!(
+                        "{} {}",
+                        items.len(),
+                        tr_count(items.len(), "élément|éléments", "item|items")
+                    )
                 };
                 (Kind::Inside, text)
             }
             Value::Object(fields) => {
-                let word = if fields.len() > 1 {
-                    tr("champs", "fields")
-                } else {
-                    tr("champ", "field")
-                };
+                let word = tr_count(fields.len(), "champ|champs", "field|fields");
                 (Kind::Inside, format!("{} {word}", fields.len()))
             }
             Value::Bool | Value::Number | Value::Text => (Kind::Simple, plain(&self.text[node.at.clone()])),
@@ -296,6 +300,13 @@ impl Json {
         let (path, node) = self.find(level, row, column)?;
         Some((node.at.start, node.is_inside().then_some(path)))
     }
+}
+
+/// In letters of ours: those of Korean and its neighbours are twice as wide.
+fn room(text: &str) -> usize {
+    let wide =
+        |letter: char| ('\u{1100}'..='\u{ffdc}').contains(&letter) && !('\u{11a8}'..='\u{2e7f}').contains(&letter);
+    text.chars().map(|letter| if wide(letter) { 2 } else { 1 }).sum()
 }
 
 pub fn title(column: &Column) -> String {

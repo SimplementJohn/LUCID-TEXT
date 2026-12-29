@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use gpui_kit::{prelude::*, *};
 use ropey::Rope;
-use ui_kit::{fonts, theme, tr};
+use ui_kit::{fonts, theme, tr, tr_count};
 
 use crate::json::{Broken, Json, Kind, Level, Step, plain, title};
 use crate::scroll::{Hold, Scrolled, scroll_bar};
@@ -131,6 +131,19 @@ impl TableView {
         self.reading = cx.spawn(async move |view, cx| {
             let level = cx.background_executor().spawn(async move { json.level(&path) }).await;
             view.update(cx, |view, cx| view.show(level, true, cx)).ok();
+        });
+    }
+
+    /// The words in the cells are longer or shorter now.
+    pub fn change_language(&mut self, cx: &mut Context<Self>) {
+        // A text that is being read finds the new words by itself.
+        let Some(json) = self.json.clone().filter(|_| !self.is_behind || self.trouble.is_some()) else {
+            return;
+        };
+        let path = self.level.path.clone();
+        self.reading = cx.spawn(async move |view, cx| {
+            let level = cx.background_executor().spawn(async move { json.level(&path) }).await;
+            view.update(cx, |view, cx| view.show(level, false, cx)).ok();
         });
     }
 
@@ -274,14 +287,7 @@ impl TableView {
                 )
         });
         let rows = self.level.rows;
-        let count = format!(
-            "{rows} {}",
-            if rows > 1 {
-                tr("lignes", "rows")
-            } else {
-                tr("ligne", "row")
-            }
-        );
+        let count = format!("{rows} {}", tr_count(rows, "ligne|lignes", "row|rows"));
         let trouble = self.trouble.map(|trouble| match trouble {
             Trouble::Broken(Broken(line)) => {
                 format!(

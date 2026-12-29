@@ -52,6 +52,10 @@ pub enum Command {
     SaveIn(Encoding),
     EndLines(LineEnding),
     Speak(syntax::Language),
+    /// The list of the languages of the program.
+    ShowTongues,
+    /// The language of the program. `None`: the one of the system.
+    Tongue(Option<win::i18n::Language>),
 }
 
 /// A key or the menu asks for a command.

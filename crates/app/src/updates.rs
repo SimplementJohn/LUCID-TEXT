@@ -91,10 +91,10 @@ impl Updates {
     pub fn told(&self) -> Option<SharedString> {
         let version = self.state.version()?;
         let text = match self.state {
-            State::Ready(_) => tr("prête", "is ready"),
-            _ => tr("disponible", "is available"),
+            State::Ready(_) => tr("La version {} est prête", "Version {} is ready"),
+            _ => tr("La version {} est disponible", "Version {} is available"),
         };
-        Some(format!("Version {version} {text}").into())
+        Some(text.replace("{}", version).into())
     }
 
     pub fn postpone(&mut self, later: bool) {

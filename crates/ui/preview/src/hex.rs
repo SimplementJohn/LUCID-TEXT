@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use gpui_kit::*;
-use ui_kit::{fonts, theme, tr};
+use ui_kit::{fonts, theme, tr, tr_count};
 
 use crate::scroll::{Hold, Scrolled, scroll_bar};
 
@@ -98,7 +98,7 @@ fn row(index: usize, bytes: &[u8], digits: usize) -> (String, String, String) {
 
 fn size_text(bytes: usize) -> String {
     let (value, unit) = match bytes {
-        0..1_024 => return format!("{bytes} {}", tr("octets", "bytes")),
+        0..1_024 => return format!("{bytes} {}", tr_count(bytes, "octet|octets", "byte|bytes")),
         1_024..1_048_576 => (bytes as f64 / 1_024., tr("Ko", "KB")),
         _ => (bytes as f64 / 1_048_576., tr("Mo", "MB")),
     };
