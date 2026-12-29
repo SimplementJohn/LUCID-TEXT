@@ -308,7 +308,7 @@ impl TabBar {
     }
 
     fn update_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let title = tr("Rechercher une mise à jour", "Check for updates");
+        let title = tr("Mises à jour", "Updates");
         let update = self.update.clone();
         button("update", title)
             .w(px(30.))

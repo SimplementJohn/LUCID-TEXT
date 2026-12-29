@@ -222,7 +222,7 @@ The reasons behind the main choices are in [docs/decisions](docs/decisions/READM
 
 ## Updates
 
-LUCID TEXT looks for a new version on GitHub, shortly after the start and then every few hours. The Help menu turns that off, and the button with the arrow, at the right of the tabs, looks at once: it becomes an orange "i" when there is a new version, and then offers to restart. The version you have is at the right of the status bar. A strip under the tabs tells about it and shows the download. An update that is signed by this project is put in place, and runs from the next start on, or at once with **Restart**: your tabs come back. The program never restarts by itself: you may be writing.
+LUCID TEXT looks for a new version on GitHub, shortly after the start and then every few hours. The button with the arrow, at the right of the tabs, looks at once, or turns this on and off, as the Help menu does. It becomes an orange "i" when there is a new version, and then offers to restart. The version you have is at the right of the status bar. A strip under the tabs tells about it and shows the download. An update that is signed by this project is put in place, and runs from the next start on, or at once with **Restart**: your tabs come back. The program never restarts by itself: you may be writing.
 
 ![The strip that tells about a new version](docs/images/update.png)
 

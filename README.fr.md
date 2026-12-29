@@ -164,7 +164,7 @@ Le reste est dans la barre d'état : cliquez l'encodage, les fins de ligne ou le
 
 ## Mises à jour
 
-LUCID TEXT cherche une nouvelle version sur GitHub peu après le lancement, puis toutes les quelques heures. Le menu Aide l'arrête, et le bouton avec la flèche, à droite des onglets, cherche tout de suite : il devient un « i » orange quand il y a une nouvelle version, et propose alors de redémarrer. Votre version est à droite de la barre d'état. Un bandeau sous les onglets l'annonce et montre le téléchargement. Une mise à jour signée par ce projet est mise en place et sert au lancement suivant, ou tout de suite avec **Redémarrer** : vos onglets reviennent. Le programme ne redémarre jamais tout seul : vous êtes peut-être en train d'écrire.
+LUCID TEXT cherche une nouvelle version sur GitHub peu après le lancement, puis toutes les quelques heures. Le bouton avec la flèche, à droite des onglets, cherche tout de suite, ou active et arrête tout cela, comme le menu Aide. Il devient un « i » orange quand il y a une nouvelle version, et propose alors de redémarrer. Votre version est à droite de la barre d'état. Un bandeau sous les onglets l'annonce et montre le téléchargement. Une mise à jour signée par ce projet est mise en place et sert au lancement suivant, ou tout de suite avec **Redémarrer** : vos onglets reviennent. Le programme ne redémarre jamais tout seul : vous êtes peut-être en train d'écrire.
 
 Un `.deb` appartient au système : le programme annonce une nouvelle version, et vous la téléchargez dans les [versions](https://github.com/SimplementJohn/LUCID-TEXT/releases).
 

@@ -23,6 +23,8 @@ use crate::{
     updates::Updates,
 };
 
+/// How high the menu bar and the tabs are together.
+const BARS: f32 = 58.;
 const TEXT_SIZES: std::ops::RangeInclusive<f32> = 8.0..=40.0;
 const LATER_STARTS: Duration = Duration::from_millis(60);
 /// How often to look whether a save has ended.
@@ -37,6 +39,8 @@ pub enum Opened {
     Encodings,
     LineEndings,
     Languages,
+    /// Of the button beside the tabs.
+    Updates,
 }
 
 pub struct Workspace {
@@ -211,6 +215,7 @@ impl Workspace {
                 this.set_forget(true, cx);
             }
             Demo::Update => this.updates.show_demo(cx),
+            Demo::Updates => this.open_menu(Opened::Updates, None, window, cx),
             Demo::News => {
                 this.updates.show_demo(cx);
                 this.ask_about_update(window, cx);
@@ -830,6 +835,10 @@ impl Workspace {
             Opened::Encodings => (self.encoding_items(cx), at.unwrap_or_default(), Anchor::BottomRight),
             Opened::LineEndings => (self.line_ending_items(), at.unwrap_or_default(), Anchor::BottomRight),
             Opened::Languages => (self.language_items(cx), at.unwrap_or_default(), Anchor::BottomRight),
+            Opened::Updates => {
+                let below = point(window.viewport_size().width - px(8.), px(BARS));
+                (self.update_items(), below, Anchor::TopRight)
+            }
         };
         let menu = cx.new(|cx| Menu::new(items, at, anchor, cx));
         let subscription = cx.subscribe_in(&menu, window, |this, _, event, window, cx| match event {
@@ -928,21 +937,9 @@ impl Workspace {
                 Item::new(tr("Taille normale", "Normal Size"), "Ctrl+0", Command::NormalText),
             ],
             _ => {
-                let mut items = vec![
-                    Item::new("GitHub", "", Command::GitHub),
-                    Item::new(
-                        tr("Rechercher une mise à jour", "Check for Updates"),
-                        "",
-                        Command::CheckUpdates,
-                    ),
-                    Item::new(
-                        tr("Mises à jour automatiques", "Automatic Updates"),
-                        "",
-                        Command::AutomaticUpdates,
-                    )
-                    .checked(self.preferences.automatic_updates),
-                    Item::Line,
-                ];
+                let mut items = vec![Item::new("GitHub", "", Command::GitHub)];
+                items.extend(self.update_items());
+                items.push(Item::Line);
                 if self.can_install(cx) {
                     items.push(Item::new(
                         tr("Installer sur cet ordinateur...", "Install on This Computer..."),
@@ -961,6 +958,22 @@ impl Workspace {
                 items
             }
         }
+    }
+
+    fn update_items(&self) -> Vec<Item> {
+        vec![
+            Item::new(
+                tr("Rechercher une mise à jour", "Check for Updates"),
+                "",
+                Command::CheckUpdates,
+            ),
+            Item::new(
+                tr("Mises à jour automatiques", "Automatic Updates"),
+                "",
+                Command::AutomaticUpdates,
+            )
+            .checked(self.preferences.automatic_updates),
+        ]
     }
 
     // What a command does.
@@ -1055,7 +1068,15 @@ impl Workspace {
                 self.preferences.automatic_updates = !self.preferences.automatic_updates;
                 self.save_preferences(cx);
                 if self.preferences.automatic_updates {
+                    self.say(
+                        tr("Mises à jour automatiques activées", "Automatic updates are on"),
+                        true,
+                        cx,
+                    );
                     self.check_for_updates(false, cx);
+                } else {
+                    let text = tr("Mises à jour automatiques arrêtées", "Automatic updates are off");
+                    self.say(text, true, cx);
                 }
             }
             Command::Install => self.install(window, cx),

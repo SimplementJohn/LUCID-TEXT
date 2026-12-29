@@ -34,6 +34,8 @@ pub enum Demo {
     Diagram,
     /// The question behind the button of the updates.
     News,
+    /// The list of that button when there is nothing new.
+    Updates,
     Setup,
     Uninstall,
 }
@@ -57,6 +59,7 @@ impl Arguments {
                 Some("--demo=json") => arguments.demo = Some(Demo::Json),
                 Some("--demo=drawio") => arguments.demo = Some(Demo::Diagram),
                 Some("--demo=news") => arguments.demo = Some(Demo::News),
+                Some("--demo=updates") => arguments.demo = Some(Demo::Updates),
                 Some("--demo=setup") => arguments.demo = Some(Demo::Setup),
                 Some("--demo=uninstall") => arguments.demo = Some(Demo::Uninstall),
                 Some("--lang=en") => arguments.language = Some(Language::English),

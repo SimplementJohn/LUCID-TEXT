@@ -545,6 +545,28 @@ fn a_drawio_file_opens_as_its_drawing(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_button_of_the_updates_turns_them_on_and_off(cx: &mut TestAppContext) {
+    let mut bench = start(tempfile::tempdir().unwrap(), &[], cx);
+    bench.settle();
+    let is_on = |bench: &mut Bench| {
+        bench
+            .workspace
+            .read_with(bench.cx, |workspace, _| workspace.preferences.automatic_updates)
+    };
+    // Off first: nothing may ask GitHub in a test.
+    let was_on = is_on(&mut bench);
+    if was_on {
+        bench.workspace.update_in(bench.cx, |workspace, window, cx| {
+            workspace.ask_about_update(window, cx);
+        });
+        bench.keys("down down enter");
+    }
+    assert!(was_on && !is_on(&mut bench));
+    bench.write("a");
+    assert_eq!(bench.texts(), ["a"]);
+}
+
+#[gpui_kit::test]
 fn a_json_file_is_a_table(cx: &mut TestAppContext) {
     let folder = tempfile::tempdir().unwrap();
     fs::write(folder.path().join("a.json"), "[{\"a\": 1}, {\"a\": 2}]").unwrap();

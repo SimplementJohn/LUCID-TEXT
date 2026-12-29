@@ -4,7 +4,7 @@ Où en est LUCID TEXT, jour par jour. Le plus récent en premier. Les règles de
 
 ## Où on en est
 
-- **Version publiée** : 0.6.1.
+- **Version publiée** : 0.7.0.
 - **Ensuite, dans l'ordre** (détail dans `ROADMAP.md`) :
   1. [ ] Essayer sur Windows 10, un PC ARM et un vrai bureau Linux
   2. [ ] Mesurer les chiffres du README sur de vrais ordinateurs
@@ -30,8 +30,10 @@ Où en est LUCID TEXT, jour par jour. Le plus récent en premier. Les règles de
 - Version 0.5.0 : un bouton de mise à jour à côté du fantôme, vert quand une version est là, et la version du programme à droite de la barre d'état.
 - Mise à jour réelle de la 0.4.1 à la 0.5.0 sous Windows 11 : trouvée seule, en place en 9 s, « Redémarrer » a rendu le brouillon.
 - Version 0.6.0 : un fichier `.drawio` s'ouvre en schéma (pages, zoom, déplacement), en lecture seule. Essayé avec deux vrais schémas réseau, dont un compressé. Le bouton de mise à jour devient un « i » orange et pose une vraie question pour redémarrer : vue en démonstration, pas encore essayée avec une vraie version.
-- Mise à jour réelle de la 0.5.0 à la 0.6.0 : bonne. Au premier essai, le renommage a échoué, sans doute parce que le script d'essai lisait le programme au même moment. À faire : réessayer quelques fois avant d'abandonner.
+- Mise à jour réelle de la 0.5.0 à la 0.6.0 : bonne. Au premier essai, le renommage a échoué, sans doute parce que le script d'essai lisait le programme au même moment. Corrigé dans la 0.7.0.
 - Version 0.6.1 : la fenêtre s'ouvre toujours à une taille normale, jamais agrandie. Essayé en vrai : agrandir, fermer, rouvrir.
+- Mise à jour réelle de la 0.6.0 à la 0.6.1 par le « i » orange et sa question : bonne, onglets et brouillon rendus.
+- Version 0.7.0 : le bouton de mise à jour ouvre une petite liste, chercher tout de suite ou activer les mises à jour automatiques. Un programme lu par un autre pendant la mise à jour n'est plus un échec : on réessaie pendant 5 s.
 - Pas encore essayé : Windows 10, un PC ARM, un vrai bureau Linux, l'application par défaut sous Linux.
 
 ## 2026-12-28

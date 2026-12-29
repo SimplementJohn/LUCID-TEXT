@@ -15,7 +15,11 @@ use ui_kit::tr;
 use updater::{Paths, Release};
 use win::install::{Installation, choose_default_program, is_default_program};
 
-use crate::{command::Command, dialog::Choice, workspace::Workspace};
+use crate::{
+    command::Command,
+    dialog::Choice,
+    workspace::{Opened, Workspace},
+};
 
 const FIRST_CHECK: Duration = Duration::from_secs(5);
 const EVERY: Duration = Duration::from_secs(4 * 60 * 60);
@@ -207,12 +211,12 @@ impl Workspace {
         .detach();
     }
 
-    /// The button beside the tabs: what can be done about the new version, or a search when there is none.
+    /// The button beside the tabs: what can be done about the new version, or a list when there is none.
     pub fn ask_about_update(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (version, is_ready) = match &self.updates.state {
             State::Ready(version) => (version.clone(), true),
             State::Available(version) => (version.clone(), false),
-            State::Nothing | State::Downloading { .. } => return self.check_for_updates(true, cx),
+            State::Nothing | State::Downloading { .. } => return self.open_menu(Opened::Updates, None, window, cx),
         };
         let run = |label: &'static str, command: Command, cx: &mut Context<Self>| {
             let this = cx.weak_entity();
