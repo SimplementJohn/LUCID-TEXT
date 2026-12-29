@@ -10,9 +10,17 @@ Où en est LUCID-TEXT, jour par jour. Le plus récent en premier. Les règles de
   2. [ ] Mesurer les chiffres du README sur de vrais ordinateurs
   3. [ ] Décider : laisser ou non le programme en veille après la fermeture, pour un démarrage immédiat
   4. [ ] Exporter l'aperçu en HTML
-  5. [ ] Suivre la demande d'entrée dans la boutique de rustyfiles, puis lui proposer chaque nouvelle version
+  5. [ ] Suivre la demande d'entrée dans la boutique de rustyfiles (n° 7910), puis lui proposer chaque nouvelle version
   6. [ ] Faire relire les traductions par des personnes dont c'est la langue
 - **À savoir** : même base que RUSTY-RDC pour le dépôt, les mises à jour et l'installation. La clé de RUSTY-RDC ne sert jamais ici.
+
+## 2026-12-30
+
+- Version 0.15.0 publiée. Démarrage mesuré avec la 0.14.0 sur le même Windows 11, lancement du processus compris : 0,65 s avant, 0,66 s après, pareil avec HyperGlass.
+- Mise à jour réelle de la 0.14.0 à la 0.15.0 : en place en 10 s, redémarrée, empreinte de la version publiée.
+- Zip publié de la 0.15.0 essayé dans une copie à part de rustyfiles 1.3.5 : installer, ouvrir deux fois, thème changé, mise à jour et retrait pendant qu'il tourne. Bon. Pas essayé ainsi : HyperGlass.
+- Demande d'entrée dans la boutique de rustyfiles ouverte : gelenmedya/rustyfiles, n° 7910. Leur relecture passe le zip à VirusTotal.
+- Bibliothèque D-Bus de Linux mise à jour : une faille connue venait d'être publiée.
 
 ## 2026-12-29
 
