@@ -88,6 +88,15 @@ Glissez la poignée en haut de l'aperçu pour le placer **à droite, dessous, à
   <sub>L'aperçu sous le texte, et un bloc en cours d'écriture.</sub>
 </p>
 
+### Un fichier JSON en tableau
+
+<p align="center">
+  <img src="docs/images/json.png" alt="Un fichier JSON avec son tableau dessous, une couleur par colonne"><br>
+  <sub>Un fichier JSON, et son tableau avec une couleur par colonne.</sub>
+</p>
+
+`Ctrl+Maj+M` sur un fichier JSON montre un tableau : une ligne par élément, une colonne par nom. Cliquez une valeur pour y aller dans le texte, ou une valeur qui en contient d'autres pour ouvrir son propre tableau. Le retour est en haut, ou avec `Retour arrière`. Les commentaires, les virgules en trop et une valeur par ligne (`.jsonl`) sont lus aussi.
+
 ### L'effet d'écriture
 
 <p align="center">
@@ -127,7 +136,7 @@ Le reste est dans la barre d'état : cliquez l'encodage, les fins de ligne ou le
 | `Ctrl+S`, `Ctrl+Maj+S` | Enregistrer, enregistrer sous |
 | `Ctrl+W`, `Ctrl+Maj+T` | Fermer l'onglet, rouvrir l'onglet fermé |
 | `Ctrl+Tab`, `Ctrl+Maj+Tab` | Onglet suivant, précédent |
-| `Ctrl+Maj+M` | Texte, côte à côte, aperçu |
+| `Ctrl+Maj+M` | Texte, côte à côte, aperçu (un tableau pour du JSON) |
 | `Alt+Z` | Retour à la ligne |
 | `Ctrl++`, `Ctrl+-`, `Ctrl+0` | Agrandir, réduire, taille normale |
 | `Ctrl+F`, `F3`, `Maj+F3` | Rechercher, suivant, précédent |
@@ -167,6 +176,7 @@ La seule connexion est la recherche de mises à jour, vers GitHub. Aucune télé
 - Ni extensions, ni serveur de langage, ni arbre de dossiers : voir [ROADMAP.md](ROADMAP.md#out-of-scope).
 - Une ligne de plus de 4 096 octets n'a pas de couleurs. PowerShell n'en a pas encore non plus.
 - Le texte suit une grille de cases égales : l'arabe et les autres écritures liées s'affichent mal.
+- Le tableau JSON s'arrête à 64 Mo et à 500 colonnes, et se lit seulement : le texte se change dans le texte.
 - L'aperçu s'arrête à 16 Mo de Markdown, et son texte se sélectionne un bloc à la fois, quand vous y écrivez.
 - Les couleurs suivent des motifs et ne comprennent pas le code : un code inhabituel peut être mal coloré.
 - L'encodage d'un fichier sans marque est deviné. S'il est faux, cliquez-le dans la barre d'état et relisez le fichier avec un autre.

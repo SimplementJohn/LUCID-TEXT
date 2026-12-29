@@ -6,7 +6,7 @@ use buffer::Rope;
 use editor::{Editor, EditorEvent};
 use files::{Content, Encoding, LineEnding, Loaded, Preferences, SavedTab, Side, Store};
 use gpui_kit::{prelude::*, *};
-use preview::{Caret, HexView, Preview, PreviewEvent};
+use preview::{Caret, HexView, Preview, PreviewEvent, TableEvent, TableView};
 use tabs::{Tab, TabBar, TabEvent};
 use ui_kit::{fonts, theme, tr};
 
@@ -177,10 +177,19 @@ impl Workspace {
                 editor.update(cx, |editor, cx| editor.mark_modified(cx));
             }
         }
+        if demo == Demo::Json {
+            self.add_text(
+                Some(PathBuf::from("planets.json")),
+                Rope::from_str(demo::JSON),
+                window,
+                cx,
+            );
+            self.preferences.preview_side = Side::Below;
+        }
         if demo == Demo::Write {
             self.preferences.preview_side = Side::Below;
         }
-        if matches!(demo, Demo::Side | Demo::Write) {
+        if matches!(demo, Demo::Side | Demo::Write | Demo::Json) {
             self.set_view(View::Side, window, cx);
         }
         self.show_tabs(cx);
@@ -197,7 +206,7 @@ impl Workspace {
                     preview.update(cx, |preview, cx| preview.write_at(2, Caret::End, cx));
                 }
             }
-            Demo::Text | Demo::Side => {}
+            Demo::Text | Demo::Side | Demo::Json => {}
         });
     }
 
@@ -266,6 +275,7 @@ impl Workspace {
             stamp: None,
             view: View::Text,
             preview: None,
+            table: None,
             previewed: None,
             is_saving: false,
             subscriptions: Vec::new(),
@@ -370,8 +380,10 @@ impl Workspace {
         let Some(document) = self.active() else {
             return window.focus(&self.focus, cx);
         };
+        let table = document.table.as_ref().filter(|_| document.is_json(cx));
         let handle = match (&document.body, &document.preview, document.view) {
             (Body::Bytes(view), ..) => view.focus_handle(cx),
+            (Body::Text(_), _, View::Preview) if let Some(table) = table => table.focus_handle(cx),
             (Body::Text(_), Some(preview), View::Preview) => match self.part_editor() {
                 Some(editor) => editor.focus_handle(cx),
                 None => preview.focus_handle(cx),
@@ -603,6 +615,12 @@ impl Workspace {
         if document.view == View::Text {
             return;
         }
+        if document.is_json(cx) {
+            if document.table.is_none() {
+                self.add_table(id, &editor, window, cx);
+            }
+            return self.feed_preview(id, cx);
+        }
         if document.preview.is_none() {
             let preview = cx.new(|cx| Preview::new(window, cx));
             preview.update(cx, |preview, cx| preview.set_text_size(text_size, cx));
@@ -611,6 +629,7 @@ impl Workspace {
             });
             if let Some(document) = self.document_mut(id) {
                 document.preview = Some(preview);
+                document.previewed = None;
                 document.subscriptions.push(subscription);
             }
         }
@@ -621,13 +640,42 @@ impl Workspace {
         }
     }
 
+    fn add_table(&mut self, id: u64, editor: &Entity<Editor>, window: &mut Window, cx: &mut Context<Self>) {
+        let text_size = self.preferences.text_size;
+        let table = cx.new(TableView::new);
+        table.update(cx, |table, cx| table.set_text_size(text_size, cx));
+        let editor = editor.clone();
+        let subscription = cx.subscribe_in(&table, window, move |_, _, event: &TableEvent, _, cx| {
+            let TableEvent::Show(offset) = *event;
+            editor.update(cx, |editor, cx| editor.set_caret_offset(offset, cx));
+        });
+        if let Some(document) = self.document_mut(id) {
+            document.table = Some(table);
+            document.previewed = None;
+            document.subscriptions.push(subscription);
+        }
+    }
+
     pub fn feed_preview(&mut self, id: u64, cx: &mut Context<Self>) {
         // Its lines must keep their numbers.
         if self.has_part(id) {
             return;
         }
         let Some(document) = self.document_mut(id) else { return };
-        let (Some(editor), Some(preview)) = (document.editor().cloned(), document.preview.clone()) else {
+        let Some(editor) = document.editor().cloned() else {
+            return;
+        };
+        if document.is_json(cx) {
+            let version = editor.read(cx).version();
+            if let Some(table) = document.table.clone().filter(|_| document.view != View::Text)
+                && document.previewed.replace(version) != Some(version)
+            {
+                let text = editor.read(cx).text();
+                table.update(cx, |table, cx| table.set_text(text, cx));
+            }
+            return;
+        }
+        let Some(preview) = document.preview.clone() else {
             return;
         };
         let (text, version) = (editor.read(cx).text(), editor.read(cx).version());
@@ -816,7 +864,11 @@ impl Workspace {
             ],
             2 => vec![
                 Item::new(
-                    tr("Aperçu Markdown", "Markdown Preview"),
+                    if self.active().is_some_and(|document| document.is_json(cx)) {
+                        tr("Tableau JSON", "JSON Table")
+                    } else {
+                        tr("Aperçu Markdown", "Markdown Preview")
+                    },
                     "Ctrl+Shift+M",
                     Command::NextPreview,
                 )
@@ -972,6 +1024,14 @@ impl Workspace {
             Command::Speak(language) => {
                 if let Some(editor) = editor {
                     editor.update(cx, |editor, cx| editor.set_language(language, cx));
+                    self.end_part(cx);
+                    // A table or a page now.
+                    let id = self.active;
+                    if let Some(document) = self.document_mut(id) {
+                        document.previewed = None;
+                    }
+                    self.show_preview(window, cx);
+                    self.focus_text(window, cx);
                     self.session_changed(cx);
                 }
             }
@@ -1020,6 +1080,9 @@ impl Workspace {
             }
             if let Some(preview) = &document.preview {
                 preview.update(cx, |preview, cx| preview.set_text_size(text_size, cx));
+            }
+            if let Some(table) = &document.table {
+                table.update(cx, |table, cx| table.set_text_size(text_size, cx));
             }
         }
         self.save_preferences(cx);
@@ -1208,15 +1271,20 @@ impl Workspace {
             Body::Bytes(view) => return view.clone().into_any_element(),
             Body::Text(editor) => editor.clone(),
         };
-        match (document.view, document.preview.clone()) {
-            (View::Side, Some(preview)) => self.both(editor, preview, cx),
-            (View::Preview, Some(preview)) => preview.into_any_element(),
+        let shown = if document.is_json(cx) {
+            document.table.clone().map(AnyView::from)
+        } else {
+            document.preview.clone().map(AnyView::from)
+        };
+        match (document.view, shown) {
+            (View::Side, Some(shown)) => self.both(editor, shown, cx),
+            (View::Preview, Some(shown)) => shown.into_any_element(),
             _ => editor.into_any_element(),
         }
     }
 
     /// The text and its preview, with a bar between them that moves.
-    fn both(&mut self, editor: Entity<Editor>, preview: Entity<Preview>, cx: &mut Context<Self>) -> AnyElement {
+    fn both(&mut self, editor: Entity<Editor>, preview: AnyView, cx: &mut Context<Self>) -> AnyElement {
         let side = self.preferences.preview_side;
         let is_row = matches!(side, Side::Right | Side::Left);
         let page = self.page.clone();

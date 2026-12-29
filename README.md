@@ -88,6 +88,15 @@ Drag the handle at the top of the preview to put it **right, below, left or abov
   <sub>The preview below the text, and a block being written in it.</sub>
 </p>
 
+### A JSON file as a table
+
+<p align="center">
+  <img src="docs/images/json.png" alt="A JSON file with its table below, one colour for each column"><br>
+  <sub>A JSON file, and its table with a colour for each column.</sub>
+</p>
+
+`Ctrl+Shift+M` on a JSON file shows a table: a row for each element, a column for each name. Click a value to go to it in the text, or a value that has others inside to open its own table. The way back is at the top, or `Backspace`. Comments, commas too many and one value in each line (`.jsonl`) are read too.
+
 ### The typing effect
 
 <p align="center">
@@ -132,7 +141,7 @@ The rest is in the status bar: click the encoding, the line endings or the langu
 
 | View | |
 |---|---|
-| `Ctrl+Shift+M` | Text, side by side, preview |
+| `Ctrl+Shift+M` | Text, side by side, preview (a table for JSON) |
 | `Alt+Z` | Word wrap |
 | `Ctrl++`, `Ctrl+-`, `Ctrl+0` | Larger, smaller, normal size |
 
@@ -228,6 +237,7 @@ The only connection is the check for updates, to GitHub. No telemetry.
 - A line of more than 4,096 bytes has no colours. PowerShell has none yet either.
 - Text sits on a grid of equal cells: Arabic and other joined scripts do not look right.
 - The preview stops at 16 MB of Markdown, and its text is selected one block at a time, while you write in it.
+- The JSON table stops at 64 MB and at 500 columns, and is only read: the text is changed in the text.
 - Colours follow patterns and do not understand the code: unusual code can be coloured wrongly.
 - The encoding of a file without a mark is a guess. If it is wrong, click it in the status bar and read the file again with another one.
 - Under Linux, "Uninstall" is a command, not a button.

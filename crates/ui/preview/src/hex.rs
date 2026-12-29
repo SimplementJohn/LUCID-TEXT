@@ -201,6 +201,7 @@ impl Render for HexView {
                     )
                     .child(scroll_bar(
                         "hex-bar",
+                        Axis::Vertical,
                         move |cx| {
                             let view = bar.read(cx);
                             Scrolled {

@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use editor::Editor;
 use files::{Encoding, LineEnding, Stamp};
 use gpui_kit::*;
-use preview::{HexView, Preview};
+use preview::{HexView, Preview, TableView};
 use ui_kit::tr;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -50,6 +50,8 @@ pub struct Document {
     pub view: View,
     /// Made when it is first shown.
     pub preview: Option<Entity<Preview>>,
+    /// The preview of a JSON text.
+    pub table: Option<Entity<TableView>>,
     /// The version of the text the preview has.
     pub previewed: Option<u64>,
     pub is_saving: bool,
@@ -62,6 +64,10 @@ impl Document {
             Body::Text(editor) => Some(editor),
             Body::Bytes(_) => None,
         }
+    }
+
+    pub fn is_json(&self, cx: &App) -> bool {
+        self.editor().is_some_and(|editor| editor.read(cx).language().is_json())
     }
 
     pub fn is_modified(&self, cx: &App) -> bool {

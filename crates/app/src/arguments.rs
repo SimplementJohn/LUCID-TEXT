@@ -29,6 +29,7 @@ pub enum Demo {
     Tabs,
     Update,
     Write,
+    Json,
 }
 
 impl Arguments {
@@ -47,6 +48,7 @@ impl Arguments {
                 Some("--demo=tabs") => arguments.demo = Some(Demo::Tabs),
                 Some("--demo=update") => arguments.demo = Some(Demo::Update),
                 Some("--demo=write") => arguments.demo = Some(Demo::Write),
+                Some("--demo=json") => arguments.demo = Some(Demo::Json),
                 Some("--lang=en") => arguments.language = Some(Language::English),
                 Some("--lang=fr") => arguments.language = Some(Language::French),
                 Some("--uninstall") => arguments.uninstall = true,

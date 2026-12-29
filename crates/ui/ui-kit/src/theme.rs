@@ -81,6 +81,16 @@ colours! {
     preview_line = rgb(0x4d5965);
     preview_table_head = rgb(0x3a444f);
     preview_quote = rgb(0xb2b9c4);
+    /// Every second row of a table.
+    stripe = rgba(0xffffff08);
+}
+
+/// Of the text in a column of a table. Neighbours are far apart.
+pub fn column(index: usize) -> Rgba {
+    const COLOURS: [u32; 8] = [
+        0xfac761, 0x6fc3c3, 0xd3a6d3, 0x99c794, 0x7fb2e5, 0xf9a07f, 0xc9d1dc, 0xf08a90,
+    ];
+    rgb(COLOURS[index % COLOURS.len()])
 }
 
 /// The name of the one theme there is, for the about box.

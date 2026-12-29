@@ -46,7 +46,7 @@ If the repository is on a network drive, set `CARGO_TARGET_DIR` to a local folde
 | Languages and their colours | `crates/syntax` |
 | Drawing a text, keys, mouse, search bar | `crates/ui/editor`; the typing effect in `ink.rs` |
 | The bar of the tabs | `crates/ui/tabs` |
-| Markdown preview, hexadecimal view | `crates/ui/preview` |
+| Markdown preview, JSON table, hexadecimal view | `crates/ui/preview` |
 | Colours, fonts | `crates/ui/ui-kit` |
 | Finding, checking and installing updates | `crates/updater` |
 | Installing the program, one instance, icons, registry | `crates/win` |

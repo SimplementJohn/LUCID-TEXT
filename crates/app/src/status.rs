@@ -50,12 +50,15 @@ impl Workspace {
         let document = self.active();
         let is_text = document.is_some_and(|document| matches!(document.body, Body::Text(_)));
         let language = editor.map(|editor| editor.read(cx).language());
-        let markdown = language.as_ref().is_some_and(syntax::Language::is_markdown);
+        let is_json = language.as_ref().is_some_and(syntax::Language::is_json);
+        let has_preview = is_json || language.as_ref().is_some_and(syntax::Language::is_markdown);
         let view = document.map(|document| document.view).unwrap_or_default();
-        let preview = (markdown || view != View::Text).then(|| {
+        let preview = (has_preview || view != View::Text).then(|| {
             let text = match view {
+                View::Text if is_json => tr("Tableau", "Table"),
                 View::Text => tr("Aperçu", "Preview"),
                 View::Side => tr("Côte à côte", "Side by side"),
+                View::Preview if is_json => tr("Tableau seul", "Table only"),
                 View::Preview => tr("Aperçu seul", "Preview only"),
             };
             word("preview")

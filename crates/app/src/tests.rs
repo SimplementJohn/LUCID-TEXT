@@ -520,3 +520,32 @@ fn the_preview_goes_to_another_side(cx: &mut TestAppContext) {
     let moved = bench.cx.debug_bounds("move-preview").unwrap().center();
     assert!(moved.y > size.height * 0.4 && moved.x > size.width * 0.4);
 }
+
+#[gpui_kit::test]
+fn a_json_file_is_a_table(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    fs::write(folder.path().join("a.json"), "[{\"a\": 1}, {\"a\": 2}]").unwrap();
+    let mut bench = start(folder, &["a.json"], cx);
+    let state = |bench: &mut Bench| {
+        bench.settle();
+        bench.workspace.read_with(bench.cx, |workspace, _| {
+            let document = workspace.active().unwrap();
+            (document.view, document.table.is_some(), document.preview.is_some())
+        })
+    };
+    use crate::document::View;
+    bench.keys("ctrl-shift-m");
+    assert_eq!(state(&mut bench), (View::Side, true, false));
+    bench.keys("ctrl-shift-m");
+    assert_eq!(state(&mut bench), (View::Preview, true, false));
+    // Said to be another language, it has a page.
+    let language = syntax::Language::named("Markdown").unwrap();
+    bench.workspace.update_in(bench.cx, |workspace, window, cx| {
+        workspace.run(Command::Speak(language), window, cx);
+    });
+    assert_eq!(state(&mut bench), (View::Preview, true, true));
+    bench.keys("ctrl-shift-m");
+    assert_eq!(state(&mut bench).0, View::Text);
+    bench.write("x");
+    assert_eq!(bench.texts(), ["x[{\"a\": 1}, {\"a\": 2}]"]);
+}

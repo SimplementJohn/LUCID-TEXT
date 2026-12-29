@@ -588,6 +588,7 @@ impl Render for Preview {
             .child(after_layout)
             .child(scroll_bar(
                 "preview-bar",
+                Axis::Vertical,
                 move |_| Scrolled {
                     view: place.viewport_bounds().size.height.into(),
                     hidden: place.max_offset_for_scrollbar().y.into(),

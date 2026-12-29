@@ -148,6 +148,11 @@ impl Language {
         matches!(self.name(), "Markdown" | "MultiMarkdown")
     }
 
+    /// Whether a table makes sense.
+    pub fn is_json(&self) -> bool {
+        self.name() == "JSON"
+    }
+
     pub(crate) fn grammar(&self) -> Option<&'static SyntaxReference> {
         GRAMMARS.syntaxes().get(self.0?)
     }
