@@ -522,6 +522,29 @@ fn the_preview_goes_to_another_side(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_drawio_file_opens_as_its_drawing(cx: &mut TestAppContext) {
+    use crate::document::View;
+    let folder = tempfile::tempdir().unwrap();
+    fs::write(folder.path().join("a.drawio"), crate::demo::DIAGRAM).unwrap();
+    let mut bench = start(folder, &["a.drawio"], cx);
+    let state = |bench: &mut Bench| {
+        bench.settle();
+        bench.workspace.read_with(bench.cx, |workspace, _| {
+            let document = workspace.active().unwrap();
+            (document.view, document.diagram.is_some(), document.preview.is_some())
+        })
+    };
+    assert_eq!(state(&mut bench), (View::Preview, true, false));
+    // Its keyboard moves the drawing, and never writes in the text.
+    bench.keys("right x");
+    assert_eq!(bench.texts(), [crate::demo::DIAGRAM]);
+    bench.keys("ctrl-shift-m");
+    assert_eq!(state(&mut bench).0, View::Text);
+    bench.keys("ctrl-shift-m");
+    assert_eq!(state(&mut bench), (View::Side, true, false));
+}
+
+#[gpui_kit::test]
 fn a_json_file_is_a_table(cx: &mut TestAppContext) {
     let folder = tempfile::tempdir().unwrap();
     fs::write(folder.path().join("a.json"), "[{\"a\": 1}, {\"a\": 2}]").unwrap();

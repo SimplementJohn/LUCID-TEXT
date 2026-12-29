@@ -52,6 +52,8 @@ const ALSO: &[(&str, &str)] = &[
     ("nuspec", "XML"),
     ("manifest", "XML"),
     ("plist", "XML"),
+    ("drawio", "XML"),
+    ("dio", "XML"),
     ("wxs", "XML"),
     ("cshtml", "HTML"),
     ("razor", "HTML"),

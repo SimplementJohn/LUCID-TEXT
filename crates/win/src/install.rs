@@ -40,7 +40,7 @@ const FILE_KIND: &str = "LucidText.Document";
 /// Those that say whether it is the default program.
 const MAIN_EXTENSIONS: [&str; 2] = [".md", ".txt"];
 /// Those it is offered for.
-const EXTENSIONS: [&str; 33] = [
+const EXTENSIONS: [&str; 34] = [
     ".md",
     ".markdown",
     ".txt",
@@ -52,6 +52,7 @@ const EXTENSIONS: [&str; 33] = [
     ".csv",
     ".tsv",
     ".json",
+    ".drawio",
     ".toml",
     ".xml",
     ".yaml",

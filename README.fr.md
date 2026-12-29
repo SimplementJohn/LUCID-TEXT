@@ -95,6 +95,15 @@ Glissez la poignée en haut de l'aperçu pour le placer **à droite, dessous, à
   <sub>L'aperçu sous le texte, et un bloc en cours d'écriture.</sub>
 </p>
 
+### Un fichier draw.io en schéma
+
+<p align="center">
+  <img src="docs/images/drawio.png" alt="Un schéma réseau draw.io affiché dans l'éditeur"><br>
+  <sub>Un fichier <code>.drawio</code>, dessiné dès son ouverture.</sub>
+</p>
+
+Un fichier `.drawio` s'ouvre en schéma, avec toutes ses pages. Glissez pour vous déplacer, `Ctrl` et la molette pour zoomer, double-clic pour tout voir. `Ctrl+Maj+M` passe à son XML et revient. Le schéma se lit seulement : pour le changer, utilisez draw.io.
+
 ### Un fichier JSON en tableau
 
 <p align="center">
@@ -143,7 +152,7 @@ Le reste est dans la barre d'état : cliquez l'encodage, les fins de ligne ou le
 | `Ctrl+S`, `Ctrl+Maj+S` | Enregistrer, enregistrer sous |
 | `Ctrl+W`, `Ctrl+Maj+T` | Fermer l'onglet, rouvrir l'onglet fermé |
 | `Ctrl+Tab`, `Ctrl+Maj+Tab` | Onglet suivant, précédent |
-| `Ctrl+Maj+M` | Texte, côte à côte, aperçu (un tableau pour du JSON) |
+| `Ctrl+Maj+M` | Texte, côte à côte, aperçu (un tableau pour du JSON, un schéma pour draw.io) |
 | `Alt+Z` | Retour à la ligne |
 | `Ctrl++`, `Ctrl+-`, `Ctrl+0` | Agrandir, réduire, taille normale |
 | `Ctrl+F`, `F3`, `Maj+F3` | Rechercher, suivant, précédent |
@@ -155,7 +164,7 @@ Le reste est dans la barre d'état : cliquez l'encodage, les fins de ligne ou le
 
 ## Mises à jour
 
-LUCID TEXT cherche une nouvelle version sur GitHub peu après le lancement, puis toutes les quelques heures. Le menu Aide l'arrête, et le bouton avec la flèche, à droite des onglets, cherche tout de suite : il est vert quand il y a une nouvelle version. Votre version est à droite de la barre d'état. Un bandeau sous les onglets l'annonce et montre le téléchargement. Une mise à jour signée par ce projet est mise en place et sert au lancement suivant, ou tout de suite avec **Redémarrer** : vos onglets reviennent. Le programme ne redémarre jamais tout seul : vous êtes peut-être en train d'écrire.
+LUCID TEXT cherche une nouvelle version sur GitHub peu après le lancement, puis toutes les quelques heures. Le menu Aide l'arrête, et le bouton avec la flèche, à droite des onglets, cherche tout de suite : il devient un « i » orange quand il y a une nouvelle version, et propose alors de redémarrer. Votre version est à droite de la barre d'état. Un bandeau sous les onglets l'annonce et montre le téléchargement. Une mise à jour signée par ce projet est mise en place et sert au lancement suivant, ou tout de suite avec **Redémarrer** : vos onglets reviennent. Le programme ne redémarre jamais tout seul : vous êtes peut-être en train d'écrire.
 
 Un `.deb` appartient au système : le programme annonce une nouvelle version, et vous la téléchargez dans les [versions](https://github.com/SimplementJohn/LUCID-TEXT/releases).
 
@@ -183,6 +192,7 @@ La seule connexion est la recherche de mises à jour, vers GitHub. Aucune télé
 - Ni extensions, ni serveur de langage, ni arbre de dossiers : voir [ROADMAP.md](ROADMAP.md#out-of-scope).
 - Une ligne de plus de 4 096 octets n'a pas de couleurs. PowerShell n'en a pas encore non plus.
 - Le texte suit une grille de cases égales : l'arabe et les autres écritures liées s'affichent mal.
+- Un fichier draw.io est dessiné par LUCID TEXT lui-même : formes courantes, lignes, textes et images contenues dans le fichier. Les appareils réseau ont des symboles plus simples que dans draw.io, une forme rare devient un rectangle, et une image du web n'est pas chargée.
 - Le tableau JSON s'arrête à 64 Mo et à 500 colonnes, et se lit seulement : le texte se change dans le texte.
 - L'aperçu s'arrête à 16 Mo de Markdown, et son texte se sélectionne un bloc à la fois, quand vous y écrivez.
 - Les couleurs suivent des motifs et ne comprennent pas le code : un code inhabituel peut être mal coloré.

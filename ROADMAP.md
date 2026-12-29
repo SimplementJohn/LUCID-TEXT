@@ -14,6 +14,7 @@ The boxes are ticked once the code is there and was tried in the program.
 - [x] A Markdown preview, beside the text or alone
 - [x] Writing in the preview, and the preview on any side of the text
 - [x] A JSON file as a table, with a colour for each column
+- [x] A draw.io file as its drawing
 - [x] Bytes of a file that is not text
 - [x] Installs itself for the current user
 - [x] Updates from GitHub, signed

@@ -41,6 +41,11 @@ pub fn load(path: &Path, svg: SvgRenderer) -> Option<Loaded> {
     let is_svg = path
         .extension()
         .is_some_and(|extension| extension.eq_ignore_ascii_case("svg"));
+    read(bytes, is_svg, svg)
+}
+
+/// Slow too.
+pub fn read(bytes: Vec<u8>, is_svg: bool, svg: SvgRenderer) -> Option<Loaded> {
     if is_svg {
         load_svg(bytes, svg)
     } else {

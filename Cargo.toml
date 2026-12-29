@@ -12,7 +12,7 @@ resolver = "2"
 
 [workspace.package]
 edition = "2024"
-version = "0.5.0"
+version = "0.6.0"
 license = "MIT"
 publish = false
 repository = "https://github.com/SimplementJohn/LUCID-TEXT"
@@ -26,10 +26,13 @@ gpui-kit = "=1.1.0"
 image = { version = "0.25", default-features = false, features = ["bmp", "gif", "ico", "jpeg", "png", "webp"] }
 libc = "0.2"
 log = "0.4"
+# The versions that the pictures use already.
+miniz_oxide = { version = "0.9", features = ["with-alloc"] }
 pulldown-cmark = { version = "0.13", default-features = false }
 raw-window-handle = "0.6"
 regex = "1"
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls-no-provider", "system-proxy"] }
+roxmltree = "0.21"
 # The version GPUI Kit uses, so that there is one rope in the program.
 ropey = { version = "=2.0.0-beta.1", features = ["metric_lines_lf", "metric_utf16"] }
 rustls = { version = "0.23", default-features = false }

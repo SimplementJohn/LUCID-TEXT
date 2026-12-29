@@ -2,10 +2,11 @@
 
 use std::path::{Path, PathBuf};
 
+use buffer::Rope;
 use editor::Editor;
 use files::{Encoding, LineEnding, Stamp};
 use gpui_kit::*;
-use preview::{HexView, Preview, TableView};
+use preview::{DiagramView, HexView, Preview, TableView};
 use ui_kit::tr;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -52,6 +53,8 @@ pub struct Document {
     pub preview: Option<Entity<Preview>>,
     /// The preview of a JSON text.
     pub table: Option<Entity<TableView>>,
+    /// The preview of a draw.io file.
+    pub diagram: Option<Entity<DiagramView>>,
     /// The version of the text the preview has.
     pub previewed: Option<u64>,
     pub is_saving: bool,
@@ -68,6 +71,17 @@ impl Document {
 
     pub fn is_json(&self, cx: &App) -> bool {
         self.editor().is_some_and(|editor| editor.read(cx).language().is_json())
+    }
+
+    /// By its name, or by how it begins.
+    pub fn is_diagram(&self, cx: &App) -> bool {
+        let Some(editor) = self.editor() else { return false };
+        let extension = self.path.as_deref().and_then(Path::extension);
+        if let Some(extension) = extension {
+            return ["drawio", "dio"].iter().any(|own| extension.eq_ignore_ascii_case(own))
+                || (extension.eq_ignore_ascii_case("xml") && begins_as_diagram(&editor.read(cx).text()));
+        }
+        begins_as_diagram(&editor.read(cx).text())
     }
 
     pub fn is_modified(&self, cx: &App) -> bool {
@@ -104,6 +118,11 @@ impl Document {
             name.chars().take(32).collect::<String>().into()
         }
     }
+}
+
+fn begins_as_diagram(text: &Rope) -> bool {
+    let start: String = text.chars().take(200).collect();
+    start.contains("<mxfile") || start.contains("<mxGraphModel")
 }
 
 /// Windows does not tell capital letters from small ones.

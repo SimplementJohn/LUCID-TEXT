@@ -6,7 +6,7 @@ use buffer::Rope;
 use editor::{Editor, EditorEvent};
 use files::{Content, Encoding, LineEnding, Loaded, Preferences, SavedTab, Side, Store};
 use gpui_kit::{prelude::*, *};
-use preview::{Caret, HexView, Preview, PreviewEvent, TableEvent, TableView};
+use preview::{Caret, DiagramView, HexView, Preview, PreviewEvent, TableEvent, TableView};
 use tabs::{Tab, TabBar, TabEvent};
 use ui_kit::{fonts, theme, tr};
 
@@ -191,6 +191,11 @@ impl Workspace {
             );
             self.preferences.preview_side = Side::Below;
         }
+        if demo == Demo::Diagram {
+            let path = Some(PathBuf::from("network.drawio"));
+            self.add_text(path, Rope::from_str(demo::DIAGRAM), window, cx);
+            self.set_view(View::Preview, window, cx);
+        }
         if demo == Demo::Write {
             self.preferences.preview_side = Side::Below;
         }
@@ -206,13 +211,17 @@ impl Workspace {
                 this.set_forget(true, cx);
             }
             Demo::Update => this.updates.show_demo(cx),
+            Demo::News => {
+                this.updates.show_demo(cx);
+                this.ask_about_update(window, cx);
+            }
             Demo::Write => {
                 if let Some(preview) = this.active().and_then(|document| document.preview.clone()) {
                     preview.update(cx, |preview, cx| preview.write_at(2, Caret::End, cx));
                 }
             }
             // The setup has a window of its own.
-            Demo::Text | Demo::Side | Demo::Json | Demo::Setup | Demo::Uninstall => {}
+            Demo::Text | Demo::Side | Demo::Json | Demo::Diagram | Demo::Setup | Demo::Uninstall => {}
         });
     }
 
@@ -282,6 +291,7 @@ impl Workspace {
             view: View::Text,
             preview: None,
             table: None,
+            diagram: None,
             previewed: None,
             is_saving: false,
             subscriptions: Vec::new(),
@@ -390,8 +400,10 @@ impl Workspace {
             return window.focus(&editor.focus_handle(cx), cx);
         }
         let table = document.table.as_ref().filter(|_| document.is_json(cx));
+        let diagram = document.diagram.as_ref().filter(|_| document.is_diagram(cx));
         let handle = match (&document.body, &document.preview, document.view) {
             (Body::Bytes(view), ..) => view.focus_handle(cx),
+            (Body::Text(_), _, View::Preview) if let Some(diagram) = diagram => diagram.focus_handle(cx),
             (Body::Text(_), _, View::Preview) if let Some(table) = table => table.focus_handle(cx),
             (Body::Text(_), Some(preview), View::Preview) => preview.focus_handle(cx),
             (Body::Text(editor), ..) => editor.focus_handle(cx),
@@ -428,7 +440,7 @@ impl Workspace {
                     self.session_changed(cx);
                 }
             }
-            TabEvent::Update => self.run(Command::CheckUpdates, window, cx),
+            TabEvent::Update => self.ask_about_update(window, cx),
             TabEvent::Forget(forget) => self.set_forget(forget, cx),
         }
     }
@@ -557,7 +569,11 @@ impl Workspace {
                 let loaded = cx.background_executor().spawn(async move { files::load(&from) }).await;
                 _ = this.update_in(cx, |this, window, cx| match loaded {
                     Ok(loaded) => {
-                        this.add_loaded(path.clone(), loaded, window, cx);
+                        let id = this.add_loaded(path.clone(), loaded, window, cx);
+                        // Nobody opens a diagram to read its XML.
+                        if this.active == id && this.active().is_some_and(|document| document.is_diagram(cx)) {
+                            this.set_view(View::Preview, window, cx);
+                        }
                         this.note_recent(path, cx);
                     }
                     // `lucid-text new.md`: the file will be made by the first save.
@@ -622,6 +638,16 @@ impl Workspace {
         if document.view == View::Text {
             return;
         }
+        if document.is_diagram(cx) {
+            if document.diagram.is_none() {
+                let diagram = cx.new(DiagramView::new);
+                if let Some(document) = self.document_mut(id) {
+                    document.diagram = Some(diagram);
+                    document.previewed = None;
+                }
+            }
+            return self.feed_preview(id, cx);
+        }
         if document.is_json(cx) {
             if document.table.is_none() {
                 self.add_table(id, &editor, window, cx);
@@ -672,6 +698,16 @@ impl Workspace {
         let Some(editor) = document.editor().cloned() else {
             return;
         };
+        if document.is_diagram(cx) {
+            let version = editor.read(cx).version();
+            if let Some(diagram) = document.diagram.clone().filter(|_| document.view != View::Text)
+                && document.previewed.replace(version) != Some(version)
+            {
+                let text = editor.read(cx).text();
+                diagram.update(cx, |diagram, cx| diagram.set_text(text, cx));
+            }
+            return;
+        }
         if document.is_json(cx) {
             let version = editor.read(cx).version();
             if let Some(table) = document.table.clone().filter(|_| document.view != View::Text)
@@ -871,7 +907,9 @@ impl Workspace {
             ],
             2 => vec![
                 Item::new(
-                    if self.active().is_some_and(|document| document.is_json(cx)) {
+                    if self.active().is_some_and(|document| document.is_diagram(cx)) {
+                        tr("Schéma draw.io", "draw.io Diagram")
+                    } else if self.active().is_some_and(|document| document.is_json(cx)) {
                         tr("Tableau JSON", "JSON Table")
                     } else {
                         tr("Aperçu Markdown", "Markdown Preview")
@@ -1279,7 +1317,9 @@ impl Workspace {
             Body::Bytes(view) => return view.clone().into_any_element(),
             Body::Text(editor) => editor.clone(),
         };
-        let shown = if document.is_json(cx) {
+        let shown = if document.is_diagram(cx) {
+            document.diagram.clone().map(AnyView::from)
+        } else if document.is_json(cx) {
             document.table.clone().map(AnyView::from)
         } else {
             document.preview.clone().map(AnyView::from)

@@ -64,6 +64,9 @@ colours! {
     /// Over the window, behind a dialog.
     veil = rgba(0x00000080);
 
+    /// Behind a diagram, whose own colours are made for it.
+    paper = rgb(0xffffff);
+
     // The setup, light as the other ones of Windows.
     setup_page = rgb(0xffffff);
     setup_text = rgb(0x22282e);

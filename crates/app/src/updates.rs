@@ -15,7 +15,7 @@ use ui_kit::tr;
 use updater::{Paths, Release};
 use win::install::{Installation, choose_default_program, is_default_program};
 
-use crate::{dialog::Choice, workspace::Workspace};
+use crate::{command::Command, dialog::Choice, workspace::Workspace};
 
 const FIRST_CHECK: Duration = Duration::from_secs(5);
 const EVERY: Duration = Duration::from_secs(4 * 60 * 60);
@@ -205,6 +205,56 @@ impl Workspace {
             });
         })
         .detach();
+    }
+
+    /// The button beside the tabs: what can be done about the new version, or a search when there is none.
+    pub fn ask_about_update(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (version, is_ready) = match &self.updates.state {
+            State::Ready(version) => (version.clone(), true),
+            State::Available(version) => (version.clone(), false),
+            State::Nothing | State::Downloading { .. } => return self.check_for_updates(true, cx),
+        };
+        let run = |label: &'static str, command: Command, cx: &mut Context<Self>| {
+            let this = cx.weak_entity();
+            Choice::new(label, move |window, cx| {
+                _ = this.update(cx, |this, cx| this.run(command, window, cx));
+            })
+        };
+        let (title, text, main) = if is_ready {
+            let text = if self.preferences.forget_tabs {
+                tr(
+                    "LUCID TEXT se ferme et se rouvre aussitôt, avec les fichiers ouverts. Vos onglets ne sont pas \
+                     gardés : si un texte n'est pas enregistré, il vous sera d'abord demandé quoi en faire.",
+                    "LUCID TEXT closes and opens again at once, with the open files. Your tabs are not kept: if a text is \
+                     not saved, you are first asked what to do with it.",
+                )
+            } else {
+                tr(
+                    "LUCID TEXT se ferme et se rouvre aussitôt, avec tous vos onglets et vos textes non enregistrés.",
+                    "LUCID TEXT closes and opens again at once, with all your tabs and the texts you did not save.",
+                )
+            };
+            let title = tr("La version {} est prête", "Version {} is ready");
+            let restart = tr("Redémarrer maintenant", "Restart Now");
+            (title, text, run(restart, Command::Restart, cx))
+        } else {
+            let title = tr("La version {} est disponible", "Version {} is available");
+            let text = tr(
+                "Cette copie ne peut pas se mettre à jour seule. La page de la version s'ouvre dans votre navigateur.",
+                "This copy cannot update itself. The page of the version opens in your browser.",
+            );
+            (
+                title,
+                text,
+                run(tr("Télécharger...", "Download..."), Command::OpenRelease, cx),
+            )
+        };
+        let mut choices = vec![main];
+        if is_ready {
+            choices.push(run(tr("Nouveautés", "What's New"), Command::OpenRelease, cx));
+        }
+        choices.push(Choice::nothing(tr("Plus tard", "Later")));
+        self.ask(title.replace("{}", &version), text, choices, window, cx);
     }
 
     pub fn open_release(&self) {

@@ -95,6 +95,15 @@ Drag the handle at the top of the preview to put it **right, below, left or abov
   <sub>The preview below the text, and a block being written in it.</sub>
 </p>
 
+### A draw.io file as its drawing
+
+<p align="center">
+  <img src="docs/images/drawio.png" alt="A draw.io network diagram shown in the editor"><br>
+  <sub>A <code>.drawio</code> file, drawn when it opens.</sub>
+</p>
+
+A `.drawio` file opens as its drawing, with all its pages. Drag to move, `Ctrl` and the wheel to zoom, a double click to see all of it. `Ctrl+Shift+M` goes to its XML and back. The drawing is only read: to change it, use draw.io.
+
 ### A JSON file as a table
 
 <p align="center">
@@ -148,7 +157,7 @@ The rest is in the status bar: click the encoding, the line endings or the langu
 
 | View | |
 |---|---|
-| `Ctrl+Shift+M` | Text, side by side, preview (a table for JSON) |
+| `Ctrl+Shift+M` | Text, side by side, preview (a table for JSON, a drawing for draw.io) |
 | `Alt+Z` | Word wrap |
 | `Ctrl++`, `Ctrl+-`, `Ctrl+0` | Larger, smaller, normal size |
 
@@ -213,7 +222,7 @@ The reasons behind the main choices are in [docs/decisions](docs/decisions/READM
 
 ## Updates
 
-LUCID TEXT looks for a new version on GitHub, shortly after the start and then every few hours. The Help menu turns that off, and the button with the arrow, at the right of the tabs, looks at once: it is green when there is a new version. The version you have is at the right of the status bar. A strip under the tabs tells about it and shows the download. An update that is signed by this project is put in place, and runs from the next start on, or at once with **Restart**: your tabs come back. The program never restarts by itself: you may be writing.
+LUCID TEXT looks for a new version on GitHub, shortly after the start and then every few hours. The Help menu turns that off, and the button with the arrow, at the right of the tabs, looks at once: it becomes an orange "i" when there is a new version, and then offers to restart. The version you have is at the right of the status bar. A strip under the tabs tells about it and shows the download. An update that is signed by this project is put in place, and runs from the next start on, or at once with **Restart**: your tabs come back. The program never restarts by itself: you may be writing.
 
 ![The strip that tells about a new version](docs/images/update.png)
 
@@ -244,6 +253,7 @@ The only connection is the check for updates, to GitHub. No telemetry.
 - A line of more than 4,096 bytes has no colours. PowerShell has none yet either.
 - Text sits on a grid of equal cells: Arabic and other joined scripts do not look right.
 - The preview stops at 16 MB of Markdown, and its text is selected one block at a time, while you write in it.
+- A draw.io file is drawn by LUCID TEXT itself: common shapes, lines, texts and pictures inside the file. Devices of a network have simpler symbols than in draw.io, a rare shape is a box, and a picture on the web is not loaded.
 - The JSON table stops at 64 MB and at 500 columns, and is only read: the text is changed in the text.
 - Colours follow patterns and do not understand the code: unusual code can be coloured wrongly.
 - The encoding of a file without a mark is a guess. If it is wrong, click it in the status bar and read the file again with another one.

@@ -55,13 +55,16 @@ impl Workspace {
         let is_text = document.is_some_and(|document| matches!(document.body, Body::Text(_)));
         let language = editor.map(|editor| editor.read(cx).language());
         let is_json = language.as_ref().is_some_and(syntax::Language::is_json);
-        let has_preview = is_json || language.as_ref().is_some_and(syntax::Language::is_markdown);
+        let is_diagram = document.is_some_and(|document| document.is_diagram(cx));
+        let has_preview = is_diagram || is_json || language.as_ref().is_some_and(syntax::Language::is_markdown);
         let view = document.map(|document| document.view).unwrap_or_default();
         let preview = (has_preview || view != View::Text).then(|| {
             let text = match view {
+                View::Text if is_diagram => tr("Schéma", "Diagram"),
                 View::Text if is_json => tr("Tableau", "Table"),
                 View::Text => tr("Aperçu", "Preview"),
                 View::Side => tr("Côte à côte", "Side by side"),
+                View::Preview if is_diagram => tr("Schéma seul", "Diagram only"),
                 View::Preview if is_json => tr("Tableau seul", "Table only"),
                 View::Preview => tr("Aperçu seul", "Preview only"),
             };

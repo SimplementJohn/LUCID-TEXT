@@ -313,13 +313,13 @@ impl TabBar {
         button("update", title)
             .w(px(30.))
             .map(|this| {
-                if update.is_some() {
-                    this.bg(theme::success())
-                        .child(icon::draw(Icon::Download, theme::ground()))
+                let (icon, colour) = if update.is_some() {
+                    (Icon::Info, theme::accent())
                 } else {
-                    this.hover(|style| style.bg(theme::tab_hover()))
-                        .child(icon::draw(Icon::Download, theme::tab_text()))
-                }
+                    (Icon::Download, theme::tab_text())
+                };
+                this.hover(|style| style.bg(theme::tab_hover()))
+                    .child(icon::draw(icon, colour))
             })
             .tooltip(move |_, cx| hint_view(update.clone().unwrap_or(title.into()), None, cx))
             .on_click(cx.listener(|_, _, _, cx| cx.emit(TabEvent::Update)))
