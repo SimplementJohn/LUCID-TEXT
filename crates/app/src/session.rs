@@ -19,6 +19,7 @@ use crate::{document::View, workspace::Workspace};
 
 /// After the last change.
 const PAUSE: Duration = Duration::from_millis(900);
+const LONGEST_PAUSE: Duration = Duration::from_secs(15);
 
 /// Puts writes in order: an older one that comes late is dropped.
 #[derive(Default)]
@@ -148,10 +149,16 @@ impl Workspace {
             return;
         }
         self.session_timer = Some(cx.spawn(async move |this, cx| {
+            let mut pause = PAUSE;
             loop {
-                cx.background_executor().timer(PAUSE).await;
+                cx.background_executor().timer(pause).await;
                 match this.update(cx, |this, cx| this.write_session(cx)) {
-                    Ok(Some(written)) => written.await,
+                    Ok(Some(written)) => {
+                        // Large texts that were never saved: the disk does not work without a pause.
+                        let start = Instant::now();
+                        written.await;
+                        pause = (start.elapsed() * 10).clamp(PAUSE, LONGEST_PAUSE);
+                    }
                     _ => return,
                 }
             }
@@ -265,13 +272,15 @@ impl Workspace {
             let (tabs, active, missing) = work.await;
             _ = this.update_in(cx, |this, window, cx| {
                 let mut ids = Vec::new();
-                for (tab, loaded) in tabs {
-                    this.restore_tab(tab, loaded, window, cx);
-                    ids.push(this.active);
-                }
-                if let Some(id) = active.and_then(|index| ids.get(index)) {
-                    this.select(*id, window, cx);
-                }
+                this.together(window, cx, |this, window, cx| {
+                    for (tab, loaded) in tabs {
+                        this.restore_tab(tab, loaded, window, cx);
+                        ids.push(this.active);
+                    }
+                    if let Some(id) = active.and_then(|index| ids.get(index)) {
+                        this.select(*id, window, cx);
+                    }
+                });
                 this.is_restoring = false;
                 this.first_tab(files, window, cx);
                 this.session_changed(cx);
@@ -349,17 +358,24 @@ fn read(store: &Store) -> Read {
     let Some(session) = store.session() else {
         return (Vec::new(), None, 0);
     };
+    let is_read = |tab: &SavedTab| tab.text.is_none() && tab.path.is_some();
+    let paths: Vec<PathBuf> = session
+        .tabs
+        .iter()
+        .filter(|tab| is_read(tab))
+        .filter_map(|tab| tab.path.clone())
+        .collect();
+    let mut texts = files::load_all(&paths).into_iter();
     let (mut tabs, mut active, mut missing) = (Vec::new(), None, 0);
     for (index, tab) in session.tabs.into_iter().enumerate() {
-        let loaded = match (&tab.text, &tab.path) {
-            (None, Some(path)) => match files::load(path) {
-                Ok(loaded) => Some(loaded),
-                Err(_) => {
-                    missing += 1;
-                    continue;
-                }
-            },
-            _ => None,
+        let loaded = if is_read(&tab) {
+            let Some(Ok(loaded)) = texts.next() else {
+                missing += 1;
+                continue;
+            };
+            Some(loaded)
+        } else {
+            None
         };
         if index == session.active {
             active = Some(tabs.len());

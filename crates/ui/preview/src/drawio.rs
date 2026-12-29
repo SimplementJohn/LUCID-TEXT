@@ -116,6 +116,8 @@ pub struct Item {
     pub width: f32,
     pub dashed: bool,
     pub label: Option<Label>,
+    /// Of a line: its text is over the shapes around.
+    pub is_over: bool,
 }
 
 #[derive(Debug, Default)]
@@ -611,6 +613,7 @@ fn vertex(cell: &Cell, place: Rect, is_on_line: bool, pictures: &mut Vec<Picture
         width: style.number("strokeWidth").unwrap_or(1.).clamp(0., 100.),
         dashed: style.is("dashed"),
         label: label(cell, place, is_on_line),
+        is_over: is_on_line,
     };
     // A picture that is elsewhere is not fetched: its server would know that the file is open.
     if style.get("shape") == Some("image") && !has_picture {
@@ -656,6 +659,7 @@ fn line(cell: &Cell, points: Vec<P>) -> Item {
         width: style.number("strokeWidth").unwrap_or(1.).clamp(0., 100.),
         dashed: style.is("dashed"),
         label: label(cell, middle, true),
+        is_over: true,
         shape: Shape::Line {
             points,
             curved: style.is("curved"),

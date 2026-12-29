@@ -4,6 +4,7 @@ mod address;
 mod diagram;
 mod document;
 mod drawio;
+mod dusk;
 mod hex;
 mod html;
 mod json;
@@ -19,7 +20,7 @@ mod table;
 mod tests;
 mod view;
 
-pub use diagram::DiagramView;
+pub use diagram::{DiagramEvent, DiagramView};
 pub use hex::HexView;
 pub use part::{Caret, place_in_source};
 pub use table::{TableEvent, TableView};

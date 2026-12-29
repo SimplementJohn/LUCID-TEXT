@@ -137,6 +137,7 @@ fn preferences_come_back_field_by_field() {
         ink: false,
         automatic_updates: false,
         preview_side: files::Side::Below,
+        light_diagrams: true,
         window: Some([-10, 20, 800, 600]),
     };
     store.save_preferences(&changed).unwrap();

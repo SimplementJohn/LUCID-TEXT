@@ -6,7 +6,7 @@ mod list;
 mod tests;
 
 use gpui_kit::{prelude::FluentBuilder, *};
-use ui_kit::{fonts, theme, tr};
+use ui_kit::{fonts, hint_view, theme, tr};
 
 use icon::Icon;
 
@@ -376,38 +376,6 @@ fn icon_button(id: &'static str, icon: Icon, hint: &'static str) -> Stateful<Div
         .child(icon::draw(icon, theme::tab_text()))
         .hover(|style| style.bg(theme::tab_hover()))
         .tooltip(move |_, cx| hint_view(hint.into(), None, cx))
-}
-
-struct Hint {
-    title: SharedString,
-    explanation: Option<SharedString>,
-}
-
-fn hint_view(title: SharedString, explanation: Option<SharedString>, cx: &mut App) -> AnyView {
-    cx.new(|_| Hint { title, explanation }).into()
-}
-
-impl Render for Hint {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .mt(px(8.))
-            .px(px(8.))
-            .py(px(4.))
-            .max_w(px(if self.explanation.is_some() { 300. } else { 600. }))
-            .rounded(px(4.))
-            .border_1()
-            .border_color(theme::border())
-            .bg(theme::menu())
-            .text_color(theme::menu_text())
-            .font_family(fonts::TEXT)
-            .text_size(px(fonts::SIZE))
-            .child(self.title.clone())
-            .children(
-                self.explanation
-                    .clone()
-                    .map(|text| div().mt(px(2.)).text_color(theme::menu_faint()).child(text)),
-            )
-    }
 }
 
 impl Render for TabBar {

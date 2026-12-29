@@ -102,7 +102,7 @@ Glissez la poignée en haut de l'aperçu pour le placer **à droite, dessous, à
   <sub>Un fichier <code>.drawio</code>, dessiné dès son ouverture.</sub>
 </p>
 
-Un fichier `.drawio` s'ouvre en schéma, avec toutes ses pages. Glissez pour vous déplacer, `Ctrl` et la molette pour zoomer, double-clic pour tout voir. `Ctrl+Maj+M` passe à son XML et revient. Le schéma se lit seulement : pour le changer, utilisez draw.io.
+Un fichier `.drawio` s'ouvre en schéma, avec toutes ses pages. Glissez pour vous déplacer, `Ctrl` et la molette pour zoomer, double-clic pour tout voir. Il prend les couleurs sombres du programme ; la lune en haut rend celles du fichier, sur blanc. `Ctrl+Maj+M` passe à son XML et revient. Le schéma se lit seulement : pour le changer, utilisez draw.io.
 
 ### Un fichier JSON en tableau
 

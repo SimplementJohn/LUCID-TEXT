@@ -66,6 +66,8 @@ colours! {
 
     /// Behind a diagram, whose own colours are made for it.
     paper = rgb(0xffffff);
+    /// Behind a dark picture, on the dark ground.
+    picture_paper = rgb(0xd8dee9);
 
     // The setup, light as the other ones of Windows.
     setup_page = rgb(0xffffff);

@@ -110,7 +110,7 @@ impl Workspace {
                             }
                         });
                         this.say(tr("Enregistré", "Saved"), true, cx);
-                        this.note_recent(path, cx);
+                        this.note_recent(vec![path], cx);
                         this.session_changed(cx);
                         // What was typed meanwhile is not on the disk.
                         if closes && !editor.read(cx).is_modified() {

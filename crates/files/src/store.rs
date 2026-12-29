@@ -74,6 +74,8 @@ pub struct Preferences {
     pub ink: bool,
     pub automatic_updates: bool,
     pub preview_side: Side,
+    /// Diagrams in the colours of their file, on white.
+    pub light_diagrams: bool,
     /// Left, top, width, height.
     pub window: Option<[i32; 4]>,
 }
@@ -87,6 +89,7 @@ impl Default for Preferences {
             ink: true,
             automatic_updates: true,
             preview_side: Side::Right,
+            light_diagrams: false,
             window: None,
         }
     }
@@ -206,12 +209,19 @@ impl Store {
     }
 
     pub fn add_recent(&self, path: &Path) -> io::Result<()> {
-        let path = std::path::absolute(path)?;
+        self.add_all_recent(&[path.to_owned()])
+    }
+
+    /// The last one becomes the newest. One write for all of them.
+    pub fn add_all_recent(&self, paths: &[PathBuf]) -> io::Result<()> {
         fs::create_dir_all(&self.folder)?;
         let _lock = self.lock();
         let mut recent = self.read_recent();
-        recent.retain(|other| !is_same(other, &path));
-        recent.insert(0, path);
+        for path in paths {
+            let path = std::path::absolute(path)?;
+            recent.retain(|other| !is_same(other, &path));
+            recent.insert(0, path);
+        }
         recent.truncate(MAX_RECENT);
         let recent: Vec<RecentFile> = recent.into_iter().map(|path| RecentFile { path: Some(path) }).collect();
         self.replace(RECENT, &with_version("files", &recent)?)

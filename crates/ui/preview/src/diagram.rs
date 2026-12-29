@@ -6,9 +6,10 @@ use std::time::Duration;
 
 use gpui_kit::{prelude::*, *};
 use ropey::Rope;
-use ui_kit::{fonts, theme, tr};
+use ui_kit::{fonts, hint_view, theme, tr};
 
 use crate::drawio::{self, Across, Colour, Down, Form, Item, Label, Shape, Sheet, Tip};
+use crate::dusk;
 use crate::outline::outline;
 use crate::pictures::{self, Loaded};
 use crate::route::{P, Rect};
@@ -23,6 +24,10 @@ const MARGIN: f32 = 24.;
 /// Smaller letters are not drawn: nobody could read them.
 const SMALLEST_TEXT: f32 = 2.5;
 const LINE: f32 = 1.2;
+/// On the screen. What is smaller is a plain block: a frame with thousands of them stays fast.
+const SMALL: f32 = 9.;
+/// Arrows and round corners that nobody would see.
+const UNSEEN: f32 = 2.5;
 /// Between a shape and its text.
 const INSET: f32 = 4.;
 
@@ -32,17 +37,34 @@ enum Trouble {
     TooLarge,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum DiagramEvent {
+    /// The user wants the light colours of the file, or not any more.
+    Light(bool),
+}
+
 struct Drawing {
     sheets: Vec<Sheet>,
+    /// The same ones in the colours of the program.
+    dusk: Vec<Sheet>,
     /// Of each sheet.
-    pictures: Vec<Vec<Option<Loaded>>>,
+    pictures: Vec<Vec<Option<Shown>>>,
 }
+
+struct Shown {
+    loaded: Loaded,
+    /// Dark lines on nothing, which a dark ground would hide.
+    needs_paper: bool,
+}
+
+impl EventEmitter<DiagramEvent> for DiagramView {}
 
 pub struct DiagramView {
     focus: FocusHandle,
     drawing: Option<Arc<Drawing>>,
     sheet: usize,
     trouble: Option<Trouble>,
+    is_light: bool,
     zoom: f32,
     /// The point of the drawing in the corner of the view.
     corner: P,
@@ -72,6 +94,7 @@ impl DiagramView {
             drawing: None,
             sheet: 0,
             trouble: None,
+            is_light: false,
             zoom: 1.,
             corner: P::default(),
             fits: true,
@@ -81,10 +104,17 @@ impl DiagramView {
         }
     }
 
+    /// `true`: as the file has it, on white. Else in the colours of the program.
+    pub fn set_light(&mut self, light: bool, cx: &mut Context<Self>) {
+        self.is_light = light;
+        cx.notify();
+    }
+
     /// Shows this text soon.
     pub fn set_text(&mut self, text: Rope, cx: &mut Context<Self>) {
         let delay = if self.drawing.is_some() { DELAY } else { Duration::ZERO };
         let svg = cx.svg_renderer();
+        let paper = u32::from(theme::ground());
         self.reading = cx.spawn(async move |view, cx| {
             if !delay.is_zero() {
                 cx.background_executor().timer(delay).await;
@@ -104,13 +134,15 @@ impl DiagramView {
                     let load = AssertUnwindSafe(|| pictures::read(picture.bytes, picture.is_svg, svg));
                     let loaded = catch_unwind(load).ok().flatten()?;
                     used += loaded.bytes;
-                    Some(loaded)
+                    let needs_paper = is_dark_on_nothing(&loaded);
+                    Some(Shown { loaded, needs_paper })
                 };
                 let pictures = sheets
                     .iter_mut()
                     .map(|sheet| std::mem::take(&mut sheet.pictures).into_iter().map(&mut load).collect())
                     .collect();
-                Ok(Drawing { sheets, pictures })
+                let dusk = sheets.iter().map(|sheet| dusk::sheet(sheet, paper)).collect();
+                Ok(Drawing { sheets, dusk, pictures })
             });
             let read = read.await;
             view.update(cx, |view, cx| {
@@ -247,6 +279,45 @@ impl DiagramView {
         }
     }
 
+    fn moon(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let is_light = self.is_light;
+        let colour = if is_light { theme::faint_text() } else { theme::accent() };
+        let (title, explanation) = if is_light {
+            (
+                tr("Couleurs du fichier", "Colours of the file"),
+                tr(
+                    "Cliquez pour le thème sombre de l'application.",
+                    "Click for the dark theme of the program.",
+                ),
+            )
+        } else {
+            (
+                tr("Thème de l'application", "Theme of the program"),
+                tr(
+                    "Cliquez pour les couleurs du fichier, sur blanc.",
+                    "Click for the colours of the file, on white.",
+                ),
+            )
+        };
+        div()
+            .id("moon")
+            .debug_selector(|| "moon".into())
+            .role(Role::Button)
+            .aria_label(title)
+            .relative()
+            .flex_none()
+            .size(px(24.))
+            .rounded(px(4.))
+            .cursor_pointer()
+            .hover(|button| button.bg(theme::button_hover()))
+            .child(crescent(colour))
+            .tooltip(move |_, cx| hint_view(title.into(), Some(explanation.into()), cx))
+            .on_click(cx.listener(move |view, _, _, cx| {
+                view.set_light(!is_light, cx);
+                cx.emit(DiagramEvent::Light(!is_light));
+            }))
+    }
+
     /// The names of the sheets, and how large it is drawn.
     fn head(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let sheets = self.drawing.iter().flat_map(|drawing| &drawing.sheets).enumerate();
@@ -313,26 +384,70 @@ impl DiagramView {
             )
             .children(trouble.map(|text| div().flex_none().text_color(theme::danger()).child(text)))
             .when(self.drawing.is_some(), |head| {
-                head.child(button("smaller", "−".into()).on_click(cx.listener(|view, _, _, cx| {
-                    view.zoom_by(0.8, view.view.center(), cx);
-                })))
-                .child(button("all", percent.into()).on_click(cx.listener(|view, _, _, cx| view.fit(cx))))
-                .child(button("larger", "+".into()).on_click(cx.listener(|view, _, _, cx| {
-                    view.zoom_by(1.25, view.view.center(), cx);
-                })))
+                head.child(self.moon(cx))
+                    .child(button("smaller", "−".into()).on_click(cx.listener(|view, _, _, cx| {
+                        view.zoom_by(0.8, view.view.center(), cx);
+                    })))
+                    .child(button("all", percent.into()).on_click(cx.listener(|view, _, _, cx| view.fit(cx))))
+                    .child(button("larger", "+".into()).on_click(cx.listener(|view, _, _, cx| {
+                        view.zoom_by(1.25, view.view.center(), cx);
+                    })))
             })
     }
 }
 
+/// In the middle of its parent, which has a position.
+fn crescent(colour: Rgba) -> impl IntoElement {
+    canvas(
+        |_, _, _| (),
+        move |bounds, (), window, _| {
+            // An arc of a round, back along the one that covers it.
+            let arc = |x: f32, radius: f32, from: f32, to: f32| {
+                (0..=24).map(move |step| {
+                    let (sin, cos) = (from + (to - from) * step as f32 / 24.).to_radians().sin_cos();
+                    (x + radius * cos, radius * sin)
+                })
+            };
+            let (sin, cos) = (-30_f32).to_radians().sin_cos();
+            let points: Vec<_> = arc(0., 6.5, 50., 310.)
+                .chain(arc(4.9, 5.03, 262., 98.))
+                .map(|(x, y)| bounds.center() + point(px(x * cos - y * sin), px(x * sin + y * cos)))
+                .collect();
+            let mut path = PathBuilder::fill();
+            path.add_polygon(&points, true);
+            if let Ok(path) = path.build() {
+                window.paint_path(path, colour);
+            }
+        },
+    )
+    .absolute()
+    .inset_0()
+}
+
+/// By some of its pixels.
+fn is_dark_on_nothing(loaded: &Loaded) -> bool {
+    let pixels = loaded.image.as_bytes(0).unwrap_or_default().as_chunks::<4>().0;
+    let (mut nothing, mut dark, mut seen) = (0, 0, 0);
+    for [blue, green, red, opaque] in pixels.iter().step_by((pixels.len() / 4_000).max(1)) {
+        seen += 1;
+        if *opaque < 40 {
+            nothing += 1;
+        } else if (u32::from(*blue) + u32::from(*green) + u32::from(*red)) / 3 < 90 {
+            dark += 1;
+        }
+    }
+    nothing * 10 > seen && dark * 5 > seen - nothing
+}
+
 fn forget(drawing: &Drawing, cx: &mut App) {
-    for loaded in drawing.pictures.iter().flatten().flatten() {
-        cx.drop_image(loaded.image.clone(), None);
+    for shown in drawing.pictures.iter().flatten().flatten() {
+        cx.drop_image(shown.loaded.image.clone(), None);
     }
 }
 
 impl Render for DiagramView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let (drawing, sheet) = (self.drawing.clone(), self.sheet);
+        let (drawing, sheet, is_light) = (self.drawing.clone(), self.sheet, self.is_light);
         let view = cx.entity();
         let page = canvas(
             move |bounds, _, cx| {
@@ -351,6 +466,7 @@ impl Render for DiagramView {
                     corner,
                     zoom,
                     pictures: &drawing.pictures[sheet],
+                    is_light,
                 };
                 let seen = Rect {
                     x: corner.x,
@@ -358,17 +474,27 @@ impl Render for DiagramView {
                     w: f32::from(bounds.size.width) / zoom,
                     h: f32::from(bounds.size.height) / zoom,
                 };
-                for item in &drawing.sheets[sheet].items {
-                    // Its line, its arrow, or its turned corners may stand out.
-                    let more = item.width + 20. + item.place.w.max(item.place.h) / 4.;
-                    if touches(item.place, seen, more) {
-                        pen.item(item, window);
-                    }
+                let sheets = if is_light { &drawing.sheets } else { &drawing.dusk };
+                let items = &sheets[sheet].items;
+                let label = |item: &Item, window: &mut Window, cx: &mut App| {
                     if let Some(label) = &item.label
                         && touches(label.reach(), seen, 20.)
                     {
                         pen.label(label, window, cx);
                     }
+                };
+                for item in items {
+                    // Its line, its arrow, or its turned corners may stand out.
+                    let more = item.width + 20. + item.place.w.max(item.place.h) / 4.;
+                    if touches(item.place, seen, more) {
+                        pen.item(item, window);
+                    }
+                    if !item.is_over {
+                        label(item, window, cx);
+                    }
+                }
+                for item in items.iter().filter(|item| item.is_over) {
+                    label(item, window, cx);
                 }
             },
         )
@@ -380,7 +506,7 @@ impl Render for DiagramView {
             .size_full()
             .flex()
             .flex_col()
-            .bg(theme::paper())
+            .bg(if self.is_light { theme::paper() } else { theme::ground() })
             .text_color(theme::text())
             .font_family(fonts::TEXT)
             .text_size(px(fonts::SIZE))
@@ -434,16 +560,41 @@ struct Pen<'a> {
     origin: Point<Pixels>,
     corner: P,
     zoom: f32,
-    pictures: &'a [Option<Loaded>],
+    pictures: &'a [Option<Shown>],
+    is_light: bool,
 }
 
 impl Pen<'_> {
+    fn paper(&self) -> Colour {
+        if self.is_light {
+            drawio::WHITE
+        } else {
+            theme::ground().into()
+        }
+    }
+
     fn at(&self, point: P) -> Point<Pixels> {
         self.origin
             + gpui_kit::point(
                 px((point.x - self.corner.x) * self.zoom),
                 px((point.y - self.corner.y) * self.zoom),
             )
+    }
+
+    /// Without points that are too near to be told apart: a small round needs few. The last one stays.
+    fn on_screen(&self, points: &[P]) -> Vec<Point<Pixels>> {
+        let mut shown: Vec<Point<Pixels>> = Vec::with_capacity(points.len());
+        for (index, point) in points.iter().enumerate() {
+            let point = self.at(*point);
+            let is_near = shown.last().is_some_and(|last| {
+                let away = point - *last;
+                away.x.abs() < px(0.7) && away.y.abs() < px(0.7)
+            });
+            if !is_near || index + 1 == points.len() {
+                shown.push(point);
+            }
+        }
+        shown
     }
 
     fn bounds(&self, place: Rect) -> Bounds<Pixels> {
@@ -454,7 +605,7 @@ impl Pen<'_> {
     fn item(&self, item: &Item, window: &mut Window) {
         match &item.shape {
             Shape::Picture(index) => {
-                let Some(Some(loaded)) = self.pictures.get(*index) else {
+                let Some(Some(Shown { loaded, needs_paper })) = self.pictures.get(*index) else {
                     return;
                 };
                 // Whole, in the middle of its place.
@@ -469,6 +620,10 @@ impl Pen<'_> {
                     h,
                 };
                 let bounds = self.bounds(place);
+                if *needs_paper && !self.is_light {
+                    let around = bounds.dilate(px(3. * self.zoom));
+                    window.paint_quad(fill(around, theme::picture_paper()).corner_radii(px(4. * self.zoom)));
+                }
                 _ = window.paint_image(bounds, bounds, Corners::default(), loaded.image.clone(), 0, false);
             }
             Shape::Form { form, quarters, turned } => self.form(item, *form, *quarters, *turned, window),
@@ -492,13 +647,15 @@ impl Pen<'_> {
     }
 
     fn form(&self, item: &Item, form: Form, quarters: u8, turned: f32, window: &mut Window) {
-        // What most shapes are, without a path.
+        // What most shapes are, without a path, which costs far more.
         let is_plain = turned == 0. && !item.dashed;
-        if is_plain && matches!(form, Form::Box | Form::None | Form::Rounded) {
-            let radius = if form == Form::Rounded {
-                item.place.w.min(item.place.h) * 0.15 * self.zoom
-            } else {
-                0.
+        let (across, down) = (item.place.w * self.zoom, item.place.h * self.zoom);
+        let is_small = across.max(down) < SMALL && !matches!(form, Form::Rule | Form::Lane(_));
+        if is_small || (is_plain && matches!(form, Form::Box | Form::None | Form::Rounded)) {
+            let radius = match form {
+                Form::Rounded => across.min(down) * 0.15,
+                Form::Ellipse | Form::DoubleEllipse | Form::Rhombus | Form::Cloud => across.min(down) * 0.5,
+                _ => 0.,
             };
             let border = item.stroke.map_or(0., |_| (item.width * self.zoom).max(0.6));
             window.paint_quad(quad(
@@ -527,7 +684,7 @@ impl Pen<'_> {
     }
 
     fn fill(&self, points: &[P], colour: Colour, window: &mut Window) {
-        let points: Vec<_> = points.iter().map(|point| self.at(*point)).collect();
+        let points = self.on_screen(points);
         let mut path = PathBuilder::fill();
         path.add_polygon(&points, true);
         if let Ok(path) = path.build() {
@@ -540,8 +697,22 @@ impl Pen<'_> {
             return;
         };
         let width = (item.width * self.zoom).max(0.6);
+        let points = self.on_screen(points);
+        let rounded = rounded && 10. * self.zoom > UNSEEN;
+        let is_square = |pair: &[Point<Pixels>]| pair[0].x == pair[1].x || pair[0].y == pair[1].y;
+        // Blocks over each other would show through.
+        let is_whole = colour & 0xff == 0xff;
+        if is_whole && !item.dashed && !curved && !rounded && points.windows(2).all(is_square) {
+            for pair in points.windows(2) {
+                let corner = pair[0].min(&pair[1]);
+                let long = (pair[1] - pair[0]).map(|side| side.abs());
+                // As far as the middle of the next one's side, so that corners are whole.
+                let block = Bounds::new(corner, size(long.x, long.y)).dilate(px(width / 2.));
+                window.paint_quad(gpui_kit::fill(block, rgba(colour)));
+            }
+            return;
+        }
         let mut path = PathBuilder::stroke(px(width));
-        let points: Vec<_> = points.iter().map(|point| self.at(*point)).collect();
         let length: f32 = points
             .windows(2)
             .map(|pair| (pair[1] - pair[0]).magnitude() as f32)
@@ -591,6 +762,9 @@ impl Pen<'_> {
         }
         let (dx, dy) = ((to.x - from.x) / length, (to.y - from.y) / length);
         let size = 7. + 2. * width;
+        if size * self.zoom < UNSEEN {
+            return;
+        }
         // So far back along the line, and so far beside it.
         let at = |back: f32, beside: f32| {
             P::new(
@@ -616,11 +790,12 @@ impl Pen<'_> {
             width,
             dashed: false,
             label: None,
+            is_over: false,
         };
         if tip == Tip::Open {
             return self.stroke(&points, &line, false, false, window);
         }
-        self.fill(&points, if is_full { colour } else { drawio::WHITE }, window);
+        self.fill(&points, if is_full { colour } else { self.paper() }, window);
         if !is_full {
             let around = [points.as_slice(), &points[..1]].concat();
             self.stroke(&around, &line, false, false, window);
@@ -680,11 +855,14 @@ impl Pen<'_> {
             Across::Right => place.right() - px(inset) - width,
         };
         if let Some(ground) = label.ground {
-            let ground = fill(
-                Bounds::new(gpui_kit::point(left(wide), top), gpui_kit::size(wide, high)),
-                rgba(ground),
-            );
-            window.paint_quad(ground);
+            let behind = Bounds::new(gpui_kit::point(left(wide), top), gpui_kit::size(wide, high));
+            // A little air around the letters.
+            let air = Edges {
+                left: px(size * 0.25),
+                right: px(size * 0.25),
+                ..Default::default()
+            };
+            window.paint_quad(fill(behind.extend(air), rgba(ground)).corner_radii(px(size * 0.25)));
         }
         let align = match label.across {
             Across::Left => TextAlign::Left,

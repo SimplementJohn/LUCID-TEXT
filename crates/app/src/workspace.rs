@@ -6,7 +6,7 @@ use buffer::Rope;
 use editor::{Editor, EditorEvent};
 use files::{Content, Encoding, LineEnding, Loaded, Preferences, SavedTab, Side, Store};
 use gpui_kit::{prelude::*, *};
-use preview::{Caret, DiagramView, HexView, Preview, PreviewEvent, TableEvent, TableView};
+use preview::{Caret, DiagramEvent, DiagramView, HexView, Preview, PreviewEvent, TableEvent, TableView};
 use tabs::{Tab, TabBar, TabEvent};
 use ui_kit::{fonts, theme, tr};
 
@@ -25,6 +25,8 @@ use crate::{
 
 /// How high the menu bar and the tabs are together.
 const BARS: f32 = 58.;
+/// Files that are read before the first of them is shown.
+const TOGETHER: usize = 64;
 const TEXT_SIZES: std::ops::RangeInclusive<f32> = 8.0..=40.0;
 const LATER_STARTS: Duration = Duration::from_millis(60);
 /// How often to look whether a save has ended.
@@ -68,6 +70,10 @@ pub struct Workspace {
     pub part: Option<Part>,
     /// Nothing is remembered before the last tabs are back, or they would be lost.
     pub is_restoring: bool,
+    /// Tabs are being added, and the window waits for the last one.
+    is_together: bool,
+    /// What Windows was told last.
+    title: String,
     /// The tabs of the last time, when the window closes before they are back.
     pub not_restored: Option<files::Session>,
     pub writers: Writers,
@@ -139,6 +145,8 @@ impl Workspace {
             landing: None,
             part: None,
             is_restoring: false,
+            is_together: false,
+            title: String::new(),
             not_restored: None,
             writers: Writers::default(),
             session_timer: None,
@@ -390,6 +398,9 @@ impl Workspace {
     pub fn select(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
         self.end_part(cx);
         self.active = id;
+        if self.is_together {
+            return;
+        }
         self.show_preview(window, cx);
         self.show_tabs(cx);
         self.focus_text(window, cx);
@@ -418,6 +429,9 @@ impl Workspace {
 
     /// Tells the bar what is open.
     pub fn show_tabs(&mut self, cx: &mut Context<Self>) {
+        if self.is_together {
+            return;
+        }
         let shown = self.documents.iter().map(|document| Tab {
             id: document.id,
             title: document.title(cx),
@@ -556,60 +570,104 @@ impl Workspace {
 
     pub fn open_files(&mut self, paths: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
         cx.spawn_in(window, async move |this, cx| {
-            for path in paths {
-                let known = this.update_in(cx, |this, window, cx| {
-                    let known = this.documents.iter().find(|document| document.is_at(&path));
-                    let id = known.map(|document| document.id);
-                    if let Some(id) = id {
-                        this.select(id, window, cx);
-                    }
-                    id.is_some()
+            let mut paths = paths;
+            while !paths.is_empty() {
+                let rest = paths.split_off(paths.len().min(TOGETHER));
+                let batch = std::mem::replace(&mut paths, rest);
+                let unknown = this.read_with(cx, |this, _| {
+                    let is_known = |path: &PathBuf| this.documents.iter().any(|document| document.is_at(path));
+                    batch.iter().filter(|path| !is_known(path)).cloned().collect::<Vec<_>>()
                 });
-                match known {
-                    Ok(true) => continue,
-                    Ok(false) => {}
-                    Err(_) => return,
+                let Ok(unknown) = unknown else { return };
+                let work = cx.background_executor().spawn(async move {
+                    let loaded = files::load_all(&unknown);
+                    unknown.into_iter().zip(loaded).collect::<Vec<_>>()
+                });
+                let loaded = work.await;
+                let shown = this.update_in(cx, |this, window, cx| this.add_files(batch, loaded, window, cx));
+                if shown.is_err() {
+                    return;
                 }
-                let from = path.clone();
-                let loaded = cx.background_executor().spawn(async move { files::load(&from) }).await;
-                _ = this.update_in(cx, |this, window, cx| match loaded {
-                    Ok(loaded) => {
-                        let id = this.add_loaded(path.clone(), loaded, window, cx);
-                        // Nobody opens a diagram to read its XML.
-                        if this.active == id && this.active().is_some_and(|document| document.is_diagram(cx)) {
-                            this.set_view(View::Preview, window, cx);
-                        }
-                        this.note_recent(path, cx);
-                    }
-                    // `lucid-text new.md`: the file will be made by the first save.
-                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                        this.add_text(Some(path), Rope::new(), window, cx);
-                        this.say(tr("Nouveau fichier", "New file"), true, cx);
-                    }
-                    Err(error) => {
-                        let title = tr("Ce fichier ne s'ouvre pas", "This file does not open");
-                        let choices = vec![Choice::nothing("OK")];
-                        this.ask(title, format!("{}\n{error}", path.display()), choices, window, cx);
-                    }
-                });
             }
         })
         .detach();
     }
 
-    pub fn note_recent(&mut self, path: PathBuf, cx: &mut Context<Self>) {
-        self.recent.retain(|known| !same_path(known, &path));
-        self.recent.insert(0, path.clone());
+    /// The tabs of `paths`. Those that were not open are in `loaded`, in the same order.
+    fn add_files(
+        &mut self,
+        paths: Vec<PathBuf>,
+        loaded: Vec<(PathBuf, std::io::Result<Loaded>)>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (mut opened, mut failed) = (Vec::new(), Vec::new());
+        let mut loaded = loaded.into_iter().peekable();
+        self.together(window, cx, |this, window, cx| {
+            for path in paths {
+                let loaded = loaded.next_if(|(of, _)| *of == path);
+                let known = this.documents.iter().find(|document| document.is_at(&path));
+                if let Some(id) = known.map(|document| document.id) {
+                    this.select(id, window, cx);
+                    continue;
+                }
+                match loaded {
+                    Some((_, Ok(loaded))) => {
+                        let id = this.add_loaded(path.clone(), loaded, window, cx);
+                        if let Some(document) = this.document_mut(id)
+                            && document.is_diagram(cx)
+                        {
+                            // Nobody opens a diagram to read its XML.
+                            document.view = View::Preview;
+                        }
+                        opened.push(path);
+                    }
+                    // `lucid-text new.md`: the file will be made by the first save.
+                    Some((_, Err(error))) if error.kind() == std::io::ErrorKind::NotFound => {
+                        this.add_text(Some(path), Rope::new(), window, cx);
+                        this.say(tr("Nouveau fichier", "New file"), true, cx);
+                    }
+                    Some((_, Err(error))) => failed.push(format!("{}\n{error}", path.display())),
+                    // Closed while the others were read.
+                    None => {}
+                }
+            }
+        });
+        self.note_recent(opened, cx);
+        if !failed.is_empty() {
+            let title = tr("Ce fichier ne s'ouvre pas", "This file does not open");
+            self.ask(title, failed.join("\n\n"), vec![Choice::nothing("OK")], window, cx);
+        }
+    }
+
+    /// Many tabs come at once: the window follows only the last one.
+    pub fn together(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        work: impl FnOnce(&mut Self, &mut Window, &mut Context<Self>),
+    ) {
+        self.is_together = true;
+        work(self, window, cx);
+        self.is_together = false;
+        self.select(self.active, window, cx);
+    }
+
+    pub fn note_recent(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
+        for path in &paths {
+            self.recent.retain(|known| !same_path(known, path));
+            self.recent.insert(0, path.clone());
+        }
         self.recent.truncate(15);
         // What is open is not written down for who wants nothing remembered.
-        if self.preferences.forget_tabs {
+        if self.preferences.forget_tabs || paths.is_empty() {
             return;
         }
         if let Some(store) = self.store.clone() {
             let (writer, turn) = self.writers.recent.turn();
             cx.background_executor()
                 .spawn(async move {
-                    if let Err(error) = writer.add(turn, || store.add_recent(&path)) {
+                    if let Err(error) = writer.add(turn, || store.add_all_recent(&paths)) {
                         log::warn!("the recent files are not saved: {error}");
                     }
                 })
@@ -645,11 +703,7 @@ impl Workspace {
         }
         if document.is_diagram(cx) {
             if document.diagram.is_none() {
-                let diagram = cx.new(DiagramView::new);
-                if let Some(document) = self.document_mut(id) {
-                    document.diagram = Some(diagram);
-                    document.previewed = None;
-                }
+                self.add_diagram(id, cx);
             }
             return self.feed_preview(id, cx);
         }
@@ -675,6 +729,24 @@ impl Workspace {
         let line = editor.read(cx).top_line();
         if let Some(preview) = self.document(id).and_then(|document| document.preview.clone()) {
             preview.update(cx, |preview, cx| preview.scroll_to_line(line, cx));
+        }
+    }
+
+    fn add_diagram(&mut self, id: u64, cx: &mut Context<Self>) {
+        let diagram = cx.new(DiagramView::new);
+        diagram.update(cx, |diagram, cx| diagram.set_light(self.preferences.light_diagrams, cx));
+        let subscription = cx.subscribe(&diagram, |this, _, event: &DiagramEvent, cx| {
+            let DiagramEvent::Light(light) = *event;
+            this.preferences.light_diagrams = light;
+            for diagram in this.documents.iter().filter_map(|document| document.diagram.as_ref()) {
+                diagram.update(cx, |diagram, cx| diagram.set_light(light, cx));
+            }
+            this.save_preferences(cx);
+        });
+        if let Some(document) = self.document_mut(id) {
+            document.diagram = Some(diagram);
+            document.previewed = None;
+            document.subscriptions.push(subscription);
         }
     }
 
@@ -1345,15 +1417,16 @@ impl Workspace {
         } else {
             document.preview.clone().map(AnyView::from)
         };
+        let shown = shown.map(|shown| shown.cached(StyleRefinement::default().size_full()).into_any_element());
         match (document.view, shown) {
             (View::Side, Some(shown)) => self.both(editor, shown, cx),
-            (View::Preview, Some(shown)) => shown.into_any_element(),
+            (View::Preview, Some(shown)) => shown,
             _ => editor.into_any_element(),
         }
     }
 
     /// The text and its preview, with a bar between them that moves.
-    fn both(&mut self, editor: Entity<Editor>, preview: AnyView, cx: &mut Context<Self>) -> AnyElement {
+    fn both(&mut self, editor: Entity<Editor>, preview: AnyElement, cx: &mut Context<Self>) -> AnyElement {
         let side = self.preferences.preview_side;
         let is_row = matches!(side, Side::Right | Side::Left);
         let page = self.page.clone();
@@ -1438,7 +1511,10 @@ impl Render for Workspace {
             }
             None => crate::NAME.to_owned(),
         };
-        window.set_window_title(&title);
+        if self.title != title {
+            window.set_window_title(&title);
+            self.title = title;
+        }
         let open = match self.menu {
             Some((Opened::Bar(index), ..)) => Some(index),
             _ => None,
@@ -1486,7 +1562,12 @@ impl Render for Workspace {
             .text_size(px(fonts::SIZE))
             .bg(theme::ground())
             .child(bar)
-            .child(self.tabs.clone())
+            // Drawn again only when it changes, and not with each blink of the caret.
+            .child(
+                self.tabs
+                    .clone()
+                    .cached(StyleRefinement::default().flex_none().w_full().h(px(tabs::HEIGHT))),
+            )
             .children(self.strip(cx))
             .child(div().flex_1().min_h_0().w_full().child(self.body(cx)))
             .child(self.status_bar(cx))

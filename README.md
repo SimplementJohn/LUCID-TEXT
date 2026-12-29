@@ -102,7 +102,7 @@ Drag the handle at the top of the preview to put it **right, below, left or abov
   <sub>A <code>.drawio</code> file, drawn when it opens.</sub>
 </p>
 
-A `.drawio` file opens as its drawing, with all its pages. Drag to move, `Ctrl` and the wheel to zoom, a double click to see all of it. `Ctrl+Shift+M` goes to its XML and back. The drawing is only read: to change it, use draw.io.
+A `.drawio` file opens as its drawing, with all its pages. Drag to move, `Ctrl` and the wheel to zoom, a double click to see all of it. It has the dark colours of the program; the moon at the top gives the colours of the file, on white. `Ctrl+Shift+M` goes to its XML and back. The drawing is only read: to change it, use draw.io.
 
 ### A JSON file as a table
 

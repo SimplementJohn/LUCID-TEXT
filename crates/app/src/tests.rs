@@ -341,7 +341,7 @@ fn no_name_of_a_file_comes_after_the_button(cx: &mut TestAppContext) {
     let mut bench = start(folder, &[], cx);
     let path = bench.path("private.md");
     bench.workspace.update(bench.cx, |workspace, cx| {
-        workspace.note_recent(path, cx);
+        workspace.note_recent(vec![path], cx);
         workspace.set_forget(true, cx);
     });
     bench.settle();
@@ -522,6 +522,28 @@ fn the_preview_goes_to_another_side(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn many_files_open_in_their_order(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let names: Vec<String> = (0..150).map(|index| format!("f{index}.txt")).collect();
+    for name in &names {
+        fs::write(folder.path().join(name), name).unwrap();
+    }
+    let mut given: Vec<&str> = names.iter().map(String::as_str).collect();
+    // Twice the same, and one that is not there yet.
+    given.extend(["f3.txt", "new.txt"]);
+    let mut bench = start(folder, &given, cx);
+    bench.settle();
+    let mut texts = names.clone();
+    // Beside the active tab, which was the fourth one by then.
+    texts.insert(4, String::new());
+    assert_eq!(bench.texts(), texts);
+    let title = bench
+        .workspace
+        .read_with(bench.cx, |workspace, cx| workspace.active().unwrap().title(cx));
+    assert_eq!(title, "new.txt");
+}
+
+#[gpui_kit::test]
 fn a_drawio_file_opens_as_its_drawing(cx: &mut TestAppContext) {
     use crate::document::View;
     let folder = tempfile::tempdir().unwrap();
@@ -535,6 +557,16 @@ fn a_drawio_file_opens_as_its_drawing(cx: &mut TestAppContext) {
         })
     };
     assert_eq!(state(&mut bench), (View::Preview, true, false));
+    // Dark as the program, until the moon is clicked. Then the next one is light too.
+    let is_light = |bench: &mut Bench| {
+        bench
+            .workspace
+            .read_with(bench.cx, |workspace, _| workspace.preferences.light_diagrams)
+    };
+    assert!(!is_light(&mut bench));
+    let moon = bench.cx.debug_bounds("moon").unwrap().center();
+    bench.cx.simulate_click(moon, gpui_kit::Modifiers::none());
+    assert!(is_light(&mut bench));
     // Its keyboard moves the drawing, and never writes in the text.
     bench.keys("right x");
     assert_eq!(bench.texts(), [crate::demo::DIAGRAM]);
