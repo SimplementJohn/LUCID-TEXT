@@ -79,6 +79,8 @@ pub struct Preferences {
     pub preview_side: Side,
     /// Diagrams in the colours of their file, on white.
     pub light_diagrams: bool,
+    /// The pages of documents as on paper.
+    pub light_pages: bool,
     /// Left, top, width, height.
     pub window: Option<[i32; 4]>,
 }
@@ -94,6 +96,7 @@ impl Default for Preferences {
             automatic_updates: true,
             preview_side: Side::Right,
             light_diagrams: false,
+            light_pages: false,
             window: None,
         }
     }

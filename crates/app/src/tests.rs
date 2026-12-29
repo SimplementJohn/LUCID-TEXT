@@ -10,6 +10,7 @@ use crate::{
     Arguments,
     command::{self, Command},
     document::View,
+    early::Early,
     notice::{Notice, Refusal},
     workspace::Workspace,
 };
@@ -47,7 +48,9 @@ fn start<'a>(folder: TempDir, files: &[&str], cx: &'a mut TestAppContext) -> Ben
     });
     let mut workspace = None;
     let (_, cx) = cx.add_window_view(|window, cx| {
-        let view = cx.new(|cx| Workspace::new(arguments, store.preferences(), Some(store), None, window, cx));
+        let kept = Some(store.clone()).filter(|store| !store.preferences().forget_tabs);
+        let early = Early::new(kept, &arguments.files);
+        let view = cx.new(|cx| Workspace::new(arguments, store.preferences(), Some(store), None, early, window, cx));
         workspace = Some(view.clone());
         gpui_kit::base::Root::new(view, window, cx)
     });
@@ -653,7 +656,9 @@ fn a_text_written_before_the_last_tabs_are_back_is_kept(cx: &mut TestAppContext)
                     measure: true,
                     ..Default::default()
                 };
-                let mut workspace = Workspace::new(arguments, store.preferences(), Some(store), None, window, cx);
+                let early = Early::new(Some(store.clone()), &[]);
+                let mut workspace =
+                    Workspace::new(arguments, store.preferences(), Some(store), None, early, window, cx);
                 assert!(workspace.is_restoring);
                 workspace.run(Command::New, window, cx);
                 workspace.editor().unwrap().update(cx, |editor, cx| {
@@ -921,6 +926,34 @@ fn a_drawio_file_opens_as_its_drawing(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_pdf_file_opens_as_its_pages(cx: &mut TestAppContext) {
+    use crate::document::View;
+    let folder = tempfile::tempdir().unwrap();
+    fs::write(folder.path().join("a.pdf"), crate::demo::PDF).unwrap();
+    let mut bench = start(folder, &["a.pdf"], cx);
+    bench.settle();
+    let state = |bench: &mut Bench| {
+        bench.workspace.read_with(bench.cx, |workspace, _| {
+            let document = workspace.active().unwrap();
+            (
+                document.view,
+                document.pages.is_some(),
+                workspace.preferences.light_pages,
+            )
+        })
+    };
+    assert_eq!(state(&mut bench), (View::Preview, true, false));
+    // One choice for all pages, apart from the one for diagrams.
+    let moon = bench.cx.debug_bounds("moon").unwrap().center();
+    bench.cx.simulate_click(moon, gpui_kit::Modifiers::none());
+    assert_eq!(state(&mut bench), (View::Preview, true, true));
+    let diagrams = bench
+        .workspace
+        .read_with(bench.cx, |workspace, _| workspace.preferences.light_diagrams);
+    assert!(!diagrams);
+}
+
+#[gpui_kit::test]
 fn the_button_of_the_updates_turns_them_on_and_off(cx: &mut TestAppContext) {
     let mut bench = start(tempfile::tempdir().unwrap(), &[], cx);
     bench.settle();
@@ -1033,4 +1066,24 @@ fn an_svg_is_a_text_with_its_drawing_beside(cx: &mut TestAppContext) {
     assert_eq!(state(cx), (View::Text, false, false));
     cx.simulate_keystrokes("ctrl-shift-m");
     assert_eq!(state(cx), (View::Side, true, false));
+}
+
+#[gpui_kit::test]
+fn a_word_document_opens_as_its_pages(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    // By what it is, whatever its name says.
+    std::fs::write(folder.path().join("a.bin"), crate::demo::DOCX).unwrap();
+    let bench = start(folder, &["a.bin"], cx);
+    let Bench { workspace, cx, .. } = bench;
+    let state = |cx: &mut VisualTestContext| {
+        workspace.read_with(cx, |workspace, _| {
+            let document = workspace.active().unwrap();
+            (document.view, document.docx.is_some(), document.pages.is_some())
+        })
+    };
+    assert_eq!(state(cx), (View::Preview, true, false));
+    cx.simulate_keystrokes("ctrl-shift-m");
+    assert_eq!(state(cx).0, View::Text);
+    cx.simulate_keystrokes("ctrl-shift-m");
+    assert_eq!(state(cx).0, View::Preview);
 }

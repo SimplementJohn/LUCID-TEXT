@@ -111,7 +111,8 @@ pub fn caret_blinks() -> bool {
     unsafe { GetCaretBlinkTime() != u32::MAX }
 }
 
-/// Opens a web page in the browser of the user. Ignores anything but http and https: the shell would run it.
+/// Opens a web page in the browser of the user, or a letter in the mail program. Ignores anything but http, https and
+/// mailto: the shell would run it.
 pub fn open_url(url: &str) {
     if let Some(address) = address::of_web(url) {
         shell::open(address);

@@ -1,34 +1,41 @@
 //! The window: its tabs, and what every command does.
 
-use std::{cell::Cell, path::PathBuf, rc::Rc, time::Duration};
+use std::{
+    cell::Cell,
+    path::{Path, PathBuf},
+    rc::Rc,
+    sync::Arc,
+    time::Duration,
+};
 
 use buffer::Rope;
 use editor::{Editor, EditorEvent};
 use files::{Content, Encoding, LineEnding, Loaded, Preferences, SavedTab, Side, Store};
 use gpui_kit::{prelude::*, *};
-use preview::{Caret, DiagramEvent, DiagramView, HexView, PagesView, Preview, PreviewEvent, TableEvent, TableView};
+use preview::{
+    Caret, DiagramEvent, DiagramView, DocxEvent, DocxView, HexView, LightEvent, PagesView, Preview, PreviewEvent,
+    TableEvent, TableView,
+};
 use tabs::{Tab, TabBar, TabEvent};
 use ui_kit::{fonts, theme, tr};
 
 use crate::{
-    Starts,
     arguments::{Arguments, Demo},
     command::{Command, Run},
     demo,
     dialog::{Choice, Closed, Dialog},
     document::{Body, Document, View, first_line, same_path},
+    early::{Early, TOGETHER},
     menu::{self, Item, Menu, MenuEvent, Places},
     part::Part,
     session::Writers,
+    starts::Starts,
     updates::Updates,
 };
 
 /// How high the menu bar and the tabs are together.
 const BARS: f32 = 58.;
-/// Files that are read before the first of them is shown.
-const TOGETHER: usize = 64;
 const TEXT_SIZES: std::ops::RangeInclusive<f32> = 8.0..=40.0;
-const LATER_STARTS: Duration = Duration::from_millis(60);
 /// How often to look whether a save has ended.
 const SAVES: Duration = Duration::from_millis(50);
 /// Closed files that can be opened again.
@@ -92,6 +99,8 @@ pub struct Workspace {
     pub updates: Updates,
     /// The program that goes on when this window closes.
     next: Option<PathBuf>,
+    /// Takes the files of later starts, as long as this window is there.
+    starts: Option<Task<()>>,
     pub is_demo: bool,
     can_close: bool,
     focus: FocusHandle,
@@ -104,6 +113,7 @@ impl Workspace {
         preferences: Preferences,
         store: Option<Store>,
         starts: Option<Starts>,
+        early: Early,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -173,6 +183,7 @@ impl Workspace {
             closing: None,
             updates: Updates::new(),
             next: None,
+            starts: None,
             is_demo: arguments.demo.is_some(),
             can_close: false,
             focus: cx.focus_handle(),
@@ -182,7 +193,7 @@ impl Workspace {
             this.show_demo(demo, window, cx);
         } else {
             this.list_drafts(cx);
-            this.restore(arguments.files, window, cx);
+            this.restore(arguments.files, early, window, cx);
             if this.store.is_none() && !arguments.measure {
                 let text = tr(
                     "Rien ne sera gardé à la fermeture",
@@ -194,9 +205,7 @@ impl Workspace {
                 this.follow_updates(cx);
             }
         }
-        if let Some(starts) = starts {
-            this.follow_starts(starts, window, cx);
-        }
+        this.starts = starts.map(|starts| this.follow_starts(starts, window, cx));
         this
     }
 
@@ -231,9 +240,15 @@ impl Workspace {
             let path = Some(PathBuf::from("lamp.svg"));
             self.add_text(path, Rope::from_str(demo::SVG), window, cx);
         }
-        if demo == Demo::Picture {
-            let view = cx.new(|cx| HexView::new(demo::PICTURE.to_vec().into(), cx));
-            self.add(Body::Bytes(view), Some(PathBuf::from("logo.png")), window, cx);
+        let bytes = match demo {
+            Demo::Picture => Some((demo::PICTURE, "logo.png")),
+            Demo::Pdf => Some((demo::PDF, "lamps.pdf")),
+            Demo::Docx => Some((demo::DOCX, "lighthouse.docx")),
+            _ => None,
+        };
+        if let Some((bytes, name)) = bytes {
+            let view = cx.new(|cx| HexView::new(bytes.to_vec().into(), cx));
+            self.add(Body::Bytes(view), Some(PathBuf::from(name)), window, cx);
             self.set_view(View::Preview, window, cx);
         }
         if demo == Demo::Write {
@@ -268,23 +283,17 @@ impl Workspace {
             | Demo::Diagram
             | Demo::Svg
             | Demo::Picture
+            | Demo::Pdf
+            | Demo::Docx
             | Demo::Setup
             | Demo::Uninstall => {}
         });
     }
 
-    fn follow_starts(&mut self, starts: Starts, window: &Window, cx: &mut Context<Self>) {
+    fn follow_starts(&self, starts: Starts, window: &Window, cx: &mut Context<Self>) -> Task<()> {
         cx.spawn_in(window, async move |this, cx| {
-            // All of it: with only `files` in here, the receiver would be dropped and later starts reach nobody.
-            let starts = starts;
             loop {
-                cx.background_executor().timer(LATER_STARTS).await;
-                let Ok(files) = starts.files.try_recv() else {
-                    if this.upgrade().is_none() {
-                        break;
-                    }
-                    continue;
-                };
+                let files = starts.next().await;
                 let hwnd = this.update_in(cx, |this, window, cx| {
                     if files.is_empty() {
                         this.add_text(None, Rope::new(), window, cx);
@@ -298,7 +307,6 @@ impl Workspace {
                 }
             }
         })
-        .detach();
     }
 
     // The tabs.
@@ -333,6 +341,7 @@ impl Workspace {
             id,
             is_draft: path.as_deref().is_some_and(|path| self.is_draft(path)),
             path,
+            is_docx: body.is_docx(cx),
             body,
             encoding: Encoding::Utf8,
             line_ending: LineEnding::system(),
@@ -342,6 +351,7 @@ impl Workspace {
             table: None,
             diagram: None,
             pages: None,
+            docx: None,
             previewed: None,
             is_saving: false,
             refused: None,
@@ -470,6 +480,7 @@ impl Workspace {
         let is_drawn = document.editor().is_none() || document.is_svg(cx);
         let pages = document.pages.as_ref().filter(|_| is_drawn);
         let handle = match (&document.body, &document.preview, document.view) {
+            (_, _, View::Preview) if let Some(docx) = &document.docx => docx.focus_handle(cx),
             (_, _, View::Preview) if let Some(pages) = pages => pages.focus_handle(cx),
             (Body::Bytes(view), ..) => view.focus_handle(cx),
             (Body::Text(_), _, View::Preview) if let Some(diagram) = diagram => diagram.focus_handle(cx),
@@ -669,7 +680,7 @@ impl Workspace {
     }
 
     /// The tabs of `paths`. Those that were not open are in `loaded`, in the same order.
-    fn add_files(
+    pub fn add_files(
         &mut self,
         paths: Vec<PathBuf>,
         loaded: Vec<(PathBuf, std::io::Result<Loaded>)>,
@@ -778,13 +789,15 @@ impl Workspace {
             return;
         }
         if let Body::Bytes(view) = &document.body {
-            if document.pages.is_none() {
-                let bytes = view.read(cx).bytes();
-                let pages = cx.new(PagesView::new);
-                pages.update(cx, |pages, cx| pages.set_bytes(bytes, cx));
-                if let Some(document) = self.document_mut(id) {
-                    document.pages = Some(pages);
+            if document.is_docx {
+                if document.docx.is_none() {
+                    let bytes = view.read(cx).bytes();
+                    self.add_docx(id, bytes, window, cx);
                 }
+            } else if document.pages.is_none() {
+                let bytes = view.read(cx).bytes();
+                self.add_pages(id, window, cx)
+                    .update(cx, |pages, cx| pages.set_bytes(bytes, cx));
             }
             return;
         }
@@ -793,11 +806,7 @@ impl Workspace {
         };
         if document.is_svg(cx) {
             if document.pages.is_none() {
-                let pages = cx.new(PagesView::new);
-                if let Some(document) = self.document_mut(id) {
-                    document.pages = Some(pages);
-                    document.previewed = None;
-                }
+                self.add_pages(id, window, cx);
             }
             return self.feed_preview(id, cx);
         }
@@ -830,6 +839,56 @@ impl Workspace {
         if let Some(preview) = self.document(id).and_then(|document| document.preview.clone()) {
             preview.update(cx, |preview, cx| preview.scroll_to_line(line, cx));
         }
+    }
+
+    fn add_pages(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) -> Entity<PagesView> {
+        let pages = cx.new(PagesView::new);
+        pages.update(cx, |pages, cx| pages.set_light(self.preferences.light_pages, cx));
+        let subscription = cx.subscribe(&pages, |this, _, event: &LightEvent, cx| {
+            this.set_light_pages(event.0, cx)
+        });
+        let links = cx.subscribe_in(&pages, window, move |this, _, event: &PreviewEvent, window, cx| {
+            this.on_preview(id, event, window, cx);
+        });
+        if let Some(document) = self.document_mut(id) {
+            document.pages = Some(pages.clone());
+            document.previewed = None;
+            document.subscriptions.extend([subscription, links]);
+        }
+        pages
+    }
+
+    fn add_docx(&mut self, id: u64, bytes: Arc<Vec<u8>>, window: &mut Window, cx: &mut Context<Self>) {
+        let docx = cx.new(DocxView::new);
+        let path = self.document(id).and_then(|document| document.path.as_deref());
+        let base = path.and_then(Path::parent).map(Path::to_owned);
+        docx.update(cx, |docx, cx| {
+            docx.set_light(self.preferences.light_pages, cx);
+            docx.set_bytes(bytes, base, cx);
+        });
+        let light = cx.subscribe(&docx, |this, _, event: &LightEvent, cx| {
+            this.set_light_pages(event.0, cx)
+        });
+        let links = cx.subscribe_in(&docx, window, |this, _, event: &DocxEvent, window, cx| {
+            let DocxEvent::Open(link) = event;
+            this.open_link(link, window, cx);
+        });
+        if let Some(document) = self.document_mut(id) {
+            document.docx = Some(docx);
+            document.subscriptions.extend([light, links]);
+        }
+    }
+
+    /// One choice for the pages of all documents.
+    fn set_light_pages(&mut self, light: bool, cx: &mut Context<Self>) {
+        self.preferences.light_pages = light;
+        for pages in self.documents.iter().filter_map(|document| document.pages.as_ref()) {
+            pages.update(cx, |pages, cx| pages.set_light(light, cx));
+        }
+        for docx in self.documents.iter().filter_map(|document| document.docx.as_ref()) {
+            docx.update(cx, |docx, cx| docx.set_light(light, cx));
+        }
+        self.save_preferences(cx);
     }
 
     fn add_diagram(&mut self, id: u64, cx: &mut Context<Self>) {
@@ -935,7 +994,10 @@ impl Workspace {
 
     /// A page goes to the browser. Beside it, only texts open: a link must not start a program.
     fn open_link(&mut self, link: &str, window: &mut Window, cx: &mut Context<Self>) {
-        if link.starts_with("https://") || link.starts_with("http://") {
+        if ["https://", "http://", "mailto:"]
+            .iter()
+            .any(|scheme| link.starts_with(scheme))
+        {
             return win::window::open_url(link);
         }
         // The preview gives whole paths. A server of a link must not get the sign-in of the user.
@@ -1108,7 +1170,9 @@ impl Workspace {
             ],
             2 => vec![
                 Item::new(
-                    if self
+                    if self.active().is_some_and(|document| document.has_pages(cx)) {
+                        tr("Document Word", "Word Document")
+                    } else if self
                         .active()
                         .is_some_and(|document| document.is_svg(cx) || document.is_picture(cx))
                     {
@@ -1554,9 +1618,9 @@ impl Workspace {
         };
         let editor = match &document.body {
             Body::Bytes(view) => {
-                return match &document.pages {
+                let docx = document.docx.clone().map(AnyView::from);
+                return match docx.or(document.pages.clone().map(AnyView::from)) {
                     Some(pages) if document.view == View::Preview => {
-                        let pages = AnyView::from(pages.clone());
                         pages.cached(StyleRefinement::default().size_full()).into_any_element()
                     }
                     _ => view.clone().into_any_element(),

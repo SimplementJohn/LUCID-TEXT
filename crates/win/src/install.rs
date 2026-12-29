@@ -42,7 +42,7 @@ const FILE_KIND: &str = "LucidText.Document";
 /// Those that say whether it is the default program.
 const MAIN_EXTENSIONS: [&str; 2] = [".md", ".txt"];
 /// Those it is offered for.
-const EXTENSIONS: [&str; 44] = [
+const EXTENSIONS: [&str; 48] = [
     ".md",
     ".markdown",
     ".txt",
@@ -87,6 +87,10 @@ const EXTENSIONS: [&str; 44] = [
     ".ico",
     ".webp",
     ".dio",
+    ".docx",
+    ".docm",
+    ".dotx",
+    ".dotm",
 ];
 
 /// Where everything goes. The tests have their own.

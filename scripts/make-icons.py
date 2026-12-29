@@ -10,7 +10,7 @@ from PIL import Image, ImageDraw, ImageFilter
 ICONS = Path(__file__).resolve().parent.parent / "crates/app/assets/icon"
 # The word under the letter cannot be read below this size.
 WITH_WORD_FROM = 40
-WORD = (440, 725, 925, 815)
+WORD = (110, 806, 915, 955)
 # The letter alone, larger, for the small sizes.
 LETTER = (165, 180, 860, 845)
 
@@ -26,16 +26,16 @@ def without_word(source: Image.Image) -> Image.Image:
     """The tile with a larger letter and no word."""
     left, top, right, bottom = WORD
     clean = source.copy()
-    # The ground is a vertical gradient there: the columns beside the word have it too.
+    # The ground is a vertical gradient there: the columns beside the word have it too, above the round corners.
     for y in range(top, bottom):
-        clean.paste(source.getpixel((930, y)), (left, y, right, y + 1))
+        clean.paste(source.getpixel((930, min(y, 870))), (left, y, right, y + 1))
     letter = clean.crop(LETTER)
     # The glow must end softly on the ground around it.
     mask = Image.new("L", letter.size)
     ImageDraw.Draw(mask).rectangle((24, 24, letter.width - 24, letter.height - 24), fill=255)
     mask = mask.filter(ImageFilter.GaussianBlur(10))
     size = (round(letter.width * 1.24), round(letter.height * 1.24))
-    ground = source.copy()
+    ground = clean.copy()
     draw = ImageDraw.Draw(ground)
     for y in range(120, 900):
         draw.line((90, y, 930, y), fill=source.getpixel((90, y)))

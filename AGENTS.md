@@ -47,8 +47,9 @@ If the repository is on a network drive, set `CARGO_TARGET_DIR` to a local folde
 | Languages and their colours | `crates/syntax` |
 | Drawing a text, keys, mouse, search bar | `crates/ui/editor`; the typing effect in `ink.rs` |
 | The bar of the tabs | `crates/ui/tabs` |
-| Markdown preview, JSON table, draw.io diagram, pictures, SVG, PDF, hexadecimal view | `crates/ui/preview` |
-| Moving and zooming in a diagram or a picture | `stage.rs` in `crates/ui/preview` |
+| Markdown preview, JSON table, draw.io diagram, pictures, SVG, PDF, Word files (`docx`), hexadecimal view | `crates/ui/preview` |
+| Pages of a PDF: drawing, dark colours, links, search | `pdf/` in `crates/ui/preview` |
+| Moving and zooming in a diagram, a picture or pages | `stage.rs` in `crates/ui/preview` |
 | Colours, fonts | `crates/ui/ui-kit` |
 | Finding, checking and installing updates | `crates/updater` |
 | Installing the program, one instance, icons, registry | `crates/win` |

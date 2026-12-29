@@ -61,7 +61,8 @@ Le programme n'a pas de signature Authenticode : Windows peut afficher « Window
 |---|---|
 | **Rapide** | Une image coûte autant pour dix lignes que pour un million : seul ce que vous voyez est dessiné. Les fichiers sont lus en arrière-plan |
 | **Tout texte** | UTF-8, UTF-16 et Windows-1252, en LF ou CRLF. Chaque fichier garde les siens. Un fichier qui n'est pas du texte est montré en octets |
-| **Images** | Les fichiers [PNG, JPEG, ICO, SVG, PDF](#images-svg-et-pdf) et [draw.io](#un-fichier-drawio-en-schéma) sont montrés tels qu'ils sont |
+| **Images** | Les fichiers [PNG, JPEG, ICO, SVG](#images-et-svg) et [draw.io](#un-fichier-drawio-en-schéma) sont montrés tels qu'ils sont |
+| **Documents** | Les fichiers [Word et PDF](#fichiers-word-et-pdf) avec leurs pages et leur sommaire, en sombre ou sur blanc |
 | **Markdown** | [Aperçu](#markdown-à-côté-du-texte) à côté du texte, seul, ou pas du tout |
 | **Onglets** | Ils [reviennent](#des-onglets-qui-reviennent-ou-pas), avec les textes jamais enregistrés. Ou chaque lancement est propre : un bouton |
 | **Enregistrer** | `Ctrl+S`, tout de suite et sans question, [et jamais une moitié de fichier](#enregistrer) |
@@ -105,7 +106,7 @@ Glissez la poignée en haut de l'aperçu pour le placer **à droite, dessous, à
 
 Un fichier `.drawio` s'ouvre en schéma, avec toutes ses pages, et avec les formes et les images de draw.io lui-même : appareils réseau, nuages, baies. Glissez pour vous déplacer, aussi avec la molette enfoncée, `Ctrl` et la molette pour zoomer, double-clic pour tout voir. Il prend les couleurs sombres du programme ; la lune en haut rend celles du fichier, sur blanc. `Ctrl+Maj+M` passe à son XML et revient. Le schéma se lit seulement : pour le changer, utilisez draw.io.
 
-### Images, SVG et PDF
+### Images et SVG
 
 <p align="center">
   <img src="docs/images/svg.png" alt="Un texte SVG et son dessin côte à côte, sur un damier clair"><br>
@@ -116,7 +117,18 @@ Les fichiers PNG, JPEG, GIF, BMP, WebP et ICO s'ouvrent en image, une icône ave
 
 `Ctrl+Maj+M` sur un fichier SVG montre son dessin à côté du texte, redessiné pendant que vous écrivez, et net même de très près.
 
-Un fichier PDF s'ouvre avec ses pages l'une sous l'autre : la molette fait défiler, `Ctrl` et la molette zoome, `Début` et `Fin` vont à la première et à la dernière page. Tout cela se lit seulement, et `Ctrl+Maj+M` montre les octets d'une image ou d'un PDF.
+Une image se lit seulement, et `Ctrl+Maj+M` montre ses octets.
+
+### Fichiers Word et PDF
+
+<p align="center">
+  <img src="docs/images/docx.png" alt="Un document Word dans le thème sombre, avec son sommaire sur le côté"><br>
+  <sub>Un fichier <code>.docx</code>, avec son sommaire.</sub>
+</p>
+
+Un fichier `.docx` ou `.pdf` s'ouvre avec ses pages l'une sous l'autre, pour être lu. Les titres sont sur le côté : cliquez-en un pour y aller. Les liens marchent aussi, même ceux d'un sommaire dans la page.
+
+Les pages prennent les couleurs sombres du programme, et la lune en haut en fait des feuilles blanches, comme dans le fichier. La molette fait défiler, `Ctrl` et la molette zoome, `Début` et `Fin` vont à la première et à la dernière page. Sélectionnez un texte à la souris et copiez-le avec `Ctrl+C`. Dans un PDF, `Ctrl+F` cherche, `Alt+Gauche` revient après un lien, et un mot de passe est demandé si le fichier en a un.
 
 ### Un fichier JSON en tableau
 
@@ -209,7 +221,8 @@ La seule connexion est la recherche de mises à jour, vers GitHub. Aucune télé
 - Une ligne de plus de 4 096 octets n'a pas de couleurs. PowerShell n'en a pas encore non plus.
 - Le texte suit une grille de cases égales : l'arabe et les autres écritures liées s'affichent mal.
 - Un fichier draw.io est dessiné par LUCID-TEXT lui-même, avec les bibliothèques de draw.io. Une forme rare peut manquer et devient alors un rectangle, et une image du web n'est pas chargée.
-- Un GIF animé montre sa première image. Un PDF se regarde seulement : son texte ne se sélectionne pas et ne se cherche pas, et un PDF avec mot de passe ne s'ouvre pas.
+- Un GIF animé montre sa première image.
+- Les fichiers Word et PDF se lisent seulement. Un `.docx` est mis en page par LUCID-TEXT lui-même : une ligne ou une page peut finir ailleurs que dans Word. Les images EMF ou WMF deviennent un cadre avec leur nom, les équations sont en texte simple, et un ancien `.doc` ne s'ouvre pas.
 - Le tableau JSON s'arrête à 64 Mo et à 500 colonnes, et se lit seulement : le texte se change dans le texte.
 - L'aperçu s'arrête à 16 Mo de Markdown, et son texte se sélectionne un bloc à la fois, quand vous y écrivez.
 - Les couleurs suivent des motifs et ne comprennent pas le code : un code inhabituel peut être mal coloré.

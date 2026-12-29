@@ -4,11 +4,11 @@ Où en est LUCID-TEXT, jour par jour. Le plus récent en premier. Les règles de
 
 ## Où on en est
 
-- **Version publiée** : 0.11.0.
+- **Version publiée** : 0.12.0.
 - **Ensuite, dans l'ordre** (détail dans `ROADMAP.md`) :
-  1. [ ] 0.12.0 : lire les `.docx`, sommaire et feuille claire pour les PDF, démarrage encore plus rapide
-  2. [ ] Essayer sur Windows 10, un PC ARM et un vrai bureau Linux
-  3. [ ] Mesurer les chiffres du README sur de vrais ordinateurs
+  1. [ ] Essayer sur Windows 10, un PC ARM et un vrai bureau Linux
+  2. [ ] Mesurer les chiffres du README sur de vrais ordinateurs
+  3. [ ] Décider : laisser ou non le programme en veille après la fermeture, pour un démarrage immédiat
   4. [ ] Exporter l'aperçu en HTML
 - **À savoir** : même base que RUSTY-RDC pour le dépôt, les mises à jour et l'installation. La clé de RUSTY-RDC ne sert jamais ici.
 
@@ -46,6 +46,11 @@ Où en est LUCID-TEXT, jour par jour. Le plus récent en premier. Les règles de
 - Version 0.11.0, images : PNG, JPEG, GIF, BMP, WebP, ICO, SVG et PDF s'ouvrent, en lecture seule. `Ctrl+Maj+M` montre le dessin d'un SVG à côté du texte.
 - Version 0.11.0, bandeau : il dit quand un texte n'a pas de place sur le PC, n'est gardé nulle part, ou n'a pas pu être enregistré.
 - Version 0.11.0, nom : « LUCID-TEXT » partout, aussi dans « Ouvrir avec ». Pas essayé : ce que l'Explorateur montre après la mise à jour d'une vraie installation.
+- Mise à jour réelle de la 0.10.0 à la 0.11.0 : bonne, onglets et brouillon rendus. Une première fenêtre d'essai est restée noire : l'ordinateur était à 100 %.
+- Version 0.12.0 : les fichiers `.docx` et PDF ont un sommaire à cliquer, des liens, la copie de texte, et deux aspects, sombre comme le programme ou feuille blanche. Recherche et mot de passe pour les PDF. Écrits par des agents, puis assemblés, relus et corrigés ici.
+- Version 0.12.0, essayé dans une vraie fenêtre : un document Word et des PDF, en sombre et en clair, le sommaire et la sélection de Word, l'écran du mot de passe. Par les tests seulement : liens, recherche dans un PDF, mot de passe tapé.
+- Version 0.12.0, vitesse, mesurée avec la 0.11.0 sur le même Windows 11 : fichier de 100 Mo affiché en 0,61 s au lieu de 0,75 s ; démarrage à vide de 0,585 à 0,572 s, presque pareil. Le reste est le lancement du processus et le pilote graphique.
+- Version 0.12.0, logo : nouveau dessin, avec le nom plus grand. Entier à partir de 40 pixels, la lettre seule en dessous.
 - Pas encore essayé : Windows 10, un PC ARM, un vrai bureau Linux, l'application par défaut sous Linux.
 
 ## 2026-12-28

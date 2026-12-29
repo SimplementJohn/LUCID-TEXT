@@ -34,6 +34,8 @@ pub enum Demo {
     Diagram,
     Svg,
     Picture,
+    Pdf,
+    Docx,
     /// The question behind the button of the updates.
     News,
     /// The list of that button when there is nothing new.
@@ -62,6 +64,8 @@ impl Arguments {
                 Some("--demo=drawio") => arguments.demo = Some(Demo::Diagram),
                 Some("--demo=svg") => arguments.demo = Some(Demo::Svg),
                 Some("--demo=picture") => arguments.demo = Some(Demo::Picture),
+                Some("--demo=pdf") => arguments.demo = Some(Demo::Pdf),
+                Some("--demo=docx") => arguments.demo = Some(Demo::Docx),
                 Some("--demo=news") => arguments.demo = Some(Demo::News),
                 Some("--demo=updates") => arguments.demo = Some(Demo::Updates),
                 Some("--demo=setup") => arguments.demo = Some(Demo::Setup),

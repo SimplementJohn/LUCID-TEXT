@@ -1,4 +1,5 @@
-//! A picture, or the pages of a PDF file. They are only read. What is seen is drawn as sharp as the screen can show it.
+//! A picture, or a drawing. They are only read. What is seen is drawn as sharp as the screen can show it. The pages of a PDF
+//! file have a view of their own inside of this one.
 
 use std::collections::HashMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -6,17 +7,16 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gpui_kit::{prelude::*, *};
-use hayro::hayro_interpret::InterpreterSettings;
-use hayro::hayro_syntax::{LoadPdfError, Pdf};
-use hayro::vello_cpu::color::palette::css::WHITE;
-use hayro::{PixmapSettings, RenderCache, RenderSettings};
 use image::{Frame, RgbaImage};
 use ropey::Rope;
 use ui_kit::{fonts, theme, tr};
 
+use crate::contents::LightEvent;
+use crate::pdf::{PdfView, is_pdf};
 use crate::pictures::{self, Loaded};
-use crate::route::{P, Rect};
+use crate::route::Rect;
 use crate::stage::{Fit, Stage, button};
+use crate::view::PreviewEvent;
 
 /// After the last letter of an SVG text, and after the last step of a zoom.
 const DELAY: Duration = Duration::from_millis(150);
@@ -28,8 +28,6 @@ const MOST_PIXELS: f32 = 24e6;
 const MOST_KEPT: usize = 256 << 20;
 /// Between two pages.
 const GAP: f32 = 16.;
-/// Pixels of a PDF file for each of its points, as at 96 dots per inch.
-const POINT: f32 = 96. / 72.;
 /// Pixels of the screen of one square behind what is clear.
 const SQUARE: usize = 8;
 const SQUARES: usize = 64;
@@ -37,7 +35,6 @@ const SQUARES: usize = 64;
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Trouble {
     Unreadable,
-    Locked,
     TooLarge,
 }
 
@@ -45,7 +42,6 @@ enum Source {
     /// With all their pixels.
     Pixels(Vec<Loaded>),
     Svg(Box<(ParsedSvg, SvgRenderer)>),
-    Pdf(Box<Pdf>),
 }
 
 struct Page {
@@ -83,17 +79,27 @@ pub struct PagesView {
     reading: Task<()>,
     squares: Arc<RenderImage>,
     frame: u64,
+    /// The pages of a PDF file, in place of everything here.
+    pdf: Option<Entity<PdfView>>,
+    is_light: bool,
 }
 
+impl EventEmitter<LightEvent> for PagesView {}
+/// Only links that are opened.
+impl EventEmitter<PreviewEvent> for PagesView {}
+
 impl Focusable for PagesView {
-    fn focus_handle(&self, _: &App) -> FocusHandle {
-        self.focus.clone()
+    fn focus_handle(&self, cx: &App) -> FocusHandle {
+        match &self.pdf {
+            Some(pdf) => pdf.focus_handle(cx),
+            None => self.focus.clone(),
+        }
     }
 }
 
 /// Whether [`PagesView`] can show a file that begins like this.
 pub fn is_picture(bytes: &[u8]) -> bool {
-    bytes.starts_with(b"%PDF-")
+    is_pdf(bytes)
         || matches!(
             image::guess_format(bytes),
             Ok(image::ImageFormat::Png
@@ -126,18 +132,38 @@ impl PagesView {
             reading: Task::ready(()),
             squares: squares(),
             frame: 0,
+            pdf: None,
+            is_light: false,
+        }
+    }
+
+    /// Pages of a PDF file as on paper. Pictures and drawings always have their own colours.
+    pub fn set_light(&mut self, light: bool, cx: &mut Context<Self>) {
+        self.is_light = light;
+        if let Some(pdf) = &self.pdf {
+            pdf.update(cx, |pdf, cx| pdf.set_light(light, cx));
         }
     }
 
     /// The bytes of a file that [`is_picture`].
     pub fn set_bytes(&mut self, bytes: Arc<Vec<u8>>, cx: &mut Context<Self>) {
-        self.read(Duration::ZERO, cx, move |_| {
-            if bytes.starts_with(b"%PDF-") {
-                read_pdf(bytes)
-            } else {
-                read_pixels(&bytes)
-            }
-        });
+        if is_pdf(&bytes) {
+            let light = self.is_light;
+            let pdf = self.pdf.get_or_insert_with(|| {
+                let pdf = cx.new(PdfView::new);
+                cx.subscribe(&pdf, |_, _, event: &LightEvent, cx| cx.emit(*event))
+                    .detach();
+                cx.subscribe(&pdf, |_, _, event: &PreviewEvent, cx| cx.emit(event.clone()))
+                    .detach();
+                pdf
+            });
+            pdf.update(cx, |pdf, cx| {
+                pdf.set_light(light, cx);
+                pdf.set_bytes(bytes, cx);
+            });
+            return cx.notify();
+        }
+        self.read(Duration::ZERO, cx, move |_| read_pixels(&bytes));
     }
 
     /// The text of an SVG file.
@@ -182,11 +208,6 @@ impl PagesView {
             .iter()
             .map(|page| page.place)
             .reduce(|all, page| all.with(page));
-        if self.book.is_none() && matches!(book.source, Source::Pdf(_)) {
-            let view = self.stage.view;
-            self.stage = Stage::new(Fit::Width);
-            self.stage.set_view(view);
-        }
         self.stage.set_place(place.unwrap_or_default());
         self.trouble = None;
         self.work = None;
@@ -201,12 +222,6 @@ impl PagesView {
         for (_, drawn) in self.drawn.drain() {
             drop_images(&drawn.loaded, cx);
         }
-    }
-
-    fn is_pdf(&self) -> bool {
-        self.book
-            .as_ref()
-            .is_some_and(|book| matches!(book.source, Source::Pdf(_)))
     }
 
     /// The pages in view, those that must be drawn first at the front.
@@ -310,35 +325,12 @@ impl PagesView {
         }
     }
 
-    /// The one at the middle of the view.
-    fn page(&self) -> usize {
-        let seen = self.stage.seen();
-        let middle = seen.center().y;
-        let count = self.book.as_ref().map_or(0, |book| book.pages.len());
-        let above = |page: &Page| page.place.bottom() < middle;
-        let page = self.book.as_ref().map_or(0, |book| book.pages.partition_point(above));
-        page.min(count.saturating_sub(1))
-    }
-
-    fn turn(&mut self, page: usize) {
-        let Some(book) = &self.book else { return };
-        if let Some(page) = book.pages.get(page.min(book.pages.len().saturating_sub(1))) {
-            let above = 12. / self.stage.zoom;
-            self.stage.move_to(P::new(self.stage.corner.x, page.place.y - above));
-        }
-    }
-
     fn key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
         let key = &event.keystroke;
         if key.modifiers.control || key.modifiers.alt || key.modifiers.platform {
             return;
         }
-        let high = f32::from(self.stage.view.size.height) * 0.9;
         match key.key.as_str() {
-            "pagedown" | "space" if self.is_pdf() => self.stage.move_by(0., high),
-            "pageup" if self.is_pdf() => self.stage.move_by(0., -high),
-            "home" if self.is_pdf() => self.turn(0),
-            "end" if self.is_pdf() => self.turn(usize::MAX),
             key if self.stage.key(key) => {}
             _ => return,
         }
@@ -348,24 +340,6 @@ impl PagesView {
 
     fn head(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let about = self.book.as_ref().map(|book| book.about.clone());
-        let count = self.book.as_ref().map_or(0, |book| book.pages.len());
-        let turns = self.is_pdf().then(|| {
-            let page = self.page();
-            let text = format!("{} {} / {count}", tr("Page", "Page"), page + 1);
-            div()
-                .flex()
-                .flex_none()
-                .items_center()
-                .child(button("earlier", "‹").on_click(cx.listener(|view, _, _, cx| {
-                    view.turn(view.page().saturating_sub(1));
-                    cx.notify();
-                })))
-                .child(div().px(px(4.)).child(text))
-                .child(button("later", "›").on_click(cx.listener(|view, _, _, cx| {
-                    view.turn(view.page() + 1);
-                    cx.notify();
-                })))
-        });
         let trouble = self.trouble.filter(|_| self.book.is_some()).map(message);
         let center = |view: &Self| view.stage.view.center();
         div()
@@ -385,7 +359,6 @@ impl PagesView {
                     .children(about),
             )
             .children(trouble.map(|text| div().flex_none().text_color(theme::danger()).child(text)))
-            .children(turns)
             .when(self.book.is_some(), |head| {
                 let percent = format!("{} %", (self.stage.zoom * 100.).round());
                 head.child(button("smaller", "−").on_click(cx.listener(move |view, _, _, cx| {
@@ -416,10 +389,6 @@ impl PagesView {
             let bounds = self.stage.on_screen(page.place);
             let loaded = match &book.source {
                 Source::Pixels(pictures) => Some(&pictures[index]),
-                Source::Pdf(_) => {
-                    window.paint_quad(fill(bounds, theme::paper()));
-                    self.drawn.get(&index).map(|drawn| &drawn.loaded)
-                }
                 Source::Svg(_) => self.drawn.get(&index).map(|drawn| &drawn.loaded),
             };
             if let Some(loaded) = loaded {
@@ -484,10 +453,6 @@ fn squares() -> Arc<RenderImage> {
 fn message(trouble: Trouble) -> &'static str {
     match trouble {
         Trouble::Unreadable => tr("Ce fichier ne peut pas être affiché", "This file cannot be shown"),
-        Trouble::Locked => tr(
-            "Ce PDF est protégé par un mot de passe",
-            "This PDF is protected by a password",
-        ),
         Trouble::TooLarge => tr("Trop grand pour une image (16 Mo)", "Too large for a picture (16 MB)"),
     }
 }
@@ -586,28 +551,6 @@ fn read_svg(text: &str, renderer: SvgRenderer) -> Option<Book> {
     })
 }
 
-fn read_pdf(bytes: Arc<Vec<u8>>) -> Result<Book, Trouble> {
-    let pdf = Pdf::new(bytes).map_err(|error| match error {
-        LoadPdfError::Decryption(_) => Trouble::Locked,
-        LoadPdfError::Invalid => Trouble::Unreadable,
-    })?;
-    let sizes = pdf.pages().iter().map(|page| {
-        let (width, height) = page.render_dimensions();
-        // One without a size would stop everything.
-        ((width * POINT).clamp(1., 20_000.), (height * POINT).clamp(1., 20_000.))
-    });
-    let pages = stacked(sizes);
-    let first = pages.first().ok_or(Trouble::Unreadable)?.place;
-    // In millimetres, as paper is sold.
-    let paper = size_text(first.w * 25.4 / 96., first.h * 25.4 / 96.);
-    let about = format!("PDF · {paper} mm");
-    Ok(Book {
-        source: Source::Pdf(Box::new(pdf)),
-        pages,
-        about,
-    })
-}
-
 /// Slow. `scale`: pixels of the picture for each of the page.
 fn draw(book: &Book, index: usize, scale: f32) -> Option<Loaded> {
     let place = book.pages.get(index)?.place;
@@ -620,34 +563,14 @@ fn draw(book: &Book, index: usize, scale: f32) -> Option<Loaded> {
             let image = renderer.render_parsed(svg, wanted).ok()?;
             Some(Loaded::new(image, place.w, place.h))
         }
-        Source::Pdf(pdf) => {
-            let page = pdf.pages().get(index)?;
-            let scale = scale * POINT;
-            let settings = PixmapSettings {
-                x_scale: scale,
-                y_scale: scale,
-                bg_color: WHITE,
-            };
-            let pixmap = hayro::render(
-                page,
-                &RenderCache::new(),
-                &InterpreterSettings::default(),
-                &RenderSettings::default(),
-                &settings,
-            );
-            let (width, height) = (u32::from(pixmap.width()), u32::from(pixmap.height()));
-            let mut pixels = pixmap.data_as_u8_slice().to_vec();
-            for pixel in pixels.as_chunks_mut::<4>().0 {
-                pixel.swap(0, 2);
-            }
-            let image = RenderImage::new(vec![Frame::new(RgbaImage::from_raw(width, height, pixels)?)]);
-            Some(Loaded::new(Arc::new(image), place.w, place.h))
-        }
     }
 }
 
 impl Render for PagesView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(pdf) = &self.pdf {
+            return pdf.clone().into_any_element();
+        }
         let (measured, painted) = (cx.entity(), cx.entity());
         let page = canvas(
             move |bounds, window, cx| {
@@ -662,7 +585,6 @@ impl Render for PagesView {
             },
         )
         .size_full();
-        let zooms = !self.is_pdf();
         let press = |view: &mut Self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>| {
             window.focus(&view.focus, cx);
             if event.click_count == 2 && event.button == MouseButton::Left {
@@ -717,9 +639,9 @@ impl Render for PagesView {
                             page.cursor_grab()
                         }
                     })
-                    .on_scroll(cx.listener(move |view, event: &ScrollEvent, _, cx| {
+                    .on_scroll(cx.listener(|view, event: &ScrollEvent, _, cx| {
                         cx.stop_propagation();
-                        view.stage.wheel(event, zooms);
+                        view.stage.wheel(event, true);
                         cx.notify();
                     }))
                     .on_mouse_down(MouseButton::Left, cx.listener(press))
@@ -734,6 +656,7 @@ impl Render for PagesView {
                     .child(page)
                     .children(nothing),
             )
+            .into_any_element()
     }
 }
 
@@ -745,35 +668,6 @@ mod tests {
     use image::codecs::ico::{IcoEncoder, IcoFrame};
 
     use super::*;
-
-    /// Pages of 200 × 100 points, each with a red square in its corner at the bottom left.
-    fn pdf(count: usize) -> Vec<u8> {
-        let kids: String = (0..count).map(|index| format!("{} 0 R ", 4 + index)).collect();
-        let drawing = "1 0 0 rg 0 0 50 50 re f";
-        let mut objects = vec![
-            "<</Type/Catalog/Pages 2 0 R>>".to_owned(),
-            format!("<</Type/Pages/Count {count}/Kids[{kids}]>>"),
-            format!("<</Length {}>>stream\n{drawing}\nendstream", drawing.len()),
-        ];
-        let page = "<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 100]/Contents 3 0 R/Resources<<>>>>";
-        objects.extend((0..count).map(|_| page.to_owned()));
-        let mut text = String::from("%PDF-1.4\n");
-        let mut places = Vec::new();
-        for (index, object) in objects.iter().enumerate() {
-            places.push(text.len());
-            text += &format!("{} 0 obj\n{object}\nendobj\n", index + 1);
-        }
-        let start = text.len();
-        text += &format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1);
-        for place in places {
-            text += &format!("{place:010} 00000 n \n");
-        }
-        text += &format!(
-            "trailer\n<</Size {}/Root 1 0 R>>\nstartxref\n{start}\n%%EOF",
-            objects.len() + 1
-        );
-        text.into_bytes()
-    }
 
     fn png(side: u32, alpha: u8) -> Vec<u8> {
         let mut bytes = std::io::Cursor::new(Vec::new());
@@ -791,7 +685,7 @@ mod tests {
 
     #[test]
     fn knows_what_it_can_show() {
-        assert!(is_picture(&png(2, 255)) && is_picture(&pdf(1)));
+        assert!(is_picture(&png(2, 255)) && is_picture(b"%PDF-1.4"));
         assert!(is_picture(b"\0\0\x01\0\x01\0") && is_picture(b"\xff\xd8\xff\xe0"));
         assert!(!is_picture(b"MZ\x90\0") && !is_picture(b""));
     }
@@ -826,37 +720,6 @@ mod tests {
         // A place outside of the file is not read.
         bytes[18..22].copy_from_slice(&u32::MAX.to_le_bytes());
         assert_eq!(icons(&bytes).len(), 2);
-    }
-
-    #[test]
-    fn a_pdf_has_its_pages_one_below_the_other() {
-        let book = read_pdf(Arc::new(pdf(3))).unwrap();
-        assert_eq!(book.pages.len(), 3);
-        assert_eq!(book.pages[1].place.y, 100. * POINT + GAP);
-        let page = draw(&book, 0, 1.).unwrap();
-        let size = page.image.size(0);
-        assert_eq!((size.width.0, size.height.0), (266, 133));
-        let pixels = page.image.as_bytes(0).unwrap();
-        let at = |x: usize, y: usize| &pixels[(y * 266 + x) * 4..][..4];
-        assert_eq!(at(10, 120), [0, 0, 255, 255]);
-        assert_eq!(at(200, 20), [255; 4]);
-        assert!(draw(&book, 3, 1.).is_none());
-        assert!(read_pdf(Arc::new(b"%PDF-1.4 nothing".to_vec())).is_err());
-    }
-
-    #[gpui_kit::test]
-    fn a_long_pdf_draws_only_what_is_seen(cx: &mut TestAppContext) {
-        let (view, cx) = cx.add_window_view(|_, cx| PagesView::new(cx));
-        view.update(cx, |view, cx| view.set_bytes(Arc::new(pdf(400)), cx));
-        settle(cx);
-        cx.update(|window, cx| window.focus(&view.focus_handle(cx), cx));
-        let drawn = |cx: &mut VisualTestContext| view.read_with(cx, |view, _| (view.page(), view.drawn.len()));
-        assert!(drawn(cx).1 > 0 && drawn(cx).1 < 40, "{:?}", drawn(cx));
-        cx.simulate_keystrokes("end");
-        settle(cx);
-        assert!(drawn(cx).0 > 390 && drawn(cx).1 < 80, "{:?}", drawn(cx));
-        cx.simulate_keystrokes("home");
-        assert!(drawn(cx).0 < 10);
     }
 
     #[gpui_kit::test]

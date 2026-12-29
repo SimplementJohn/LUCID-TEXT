@@ -1,8 +1,10 @@
 //! What a Markdown text looks like, and the bytes of a file that is no text.
 
 mod address;
+mod contents;
 mod diagram;
 mod document;
+mod docx;
 mod drawio;
 mod dusk;
 mod hex;
@@ -13,6 +15,7 @@ mod pack;
 mod pages;
 mod parse;
 mod part;
+mod pdf;
 mod pictures;
 mod render;
 mod route;
@@ -24,7 +27,9 @@ mod table;
 mod tests;
 mod view;
 
+pub use contents::LightEvent;
 pub use diagram::{DiagramEvent, DiagramView};
+pub use docx::{DocxEvent, DocxView, is_docx};
 pub use hex::HexView;
 pub use pages::{PagesView, is_picture};
 pub use part::{Caret, place_in_source};

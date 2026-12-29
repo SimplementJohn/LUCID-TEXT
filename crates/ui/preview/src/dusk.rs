@@ -6,13 +6,13 @@ use crate::route::{P, Rect};
 use crate::stencil::Colours;
 
 /// Hue, saturation, lightness, each from 0 to 1.
-type Hsl = (f32, f32, f32);
+pub type Hsl = (f32, f32, f32);
 
-fn split(colour: Colour) -> [f32; 3] {
+pub fn split(colour: Colour) -> [f32; 3] {
     [24, 16, 8].map(|shift| ((colour >> shift) & 0xff) as f32 / 255.)
 }
 
-fn hsl(colour: Colour) -> Hsl {
+pub fn hsl(colour: Colour) -> Hsl {
     let [r, g, b] = split(colour);
     let (most, least) = (r.max(g).max(b), r.min(g).min(b));
     let (l, range) = ((most + least) / 2., most - least);
@@ -31,7 +31,7 @@ fn hsl(colour: Colour) -> Hsl {
 }
 
 /// As opaque as `like`.
-fn colour((h, s, l): Hsl, like: Colour) -> Colour {
+pub fn colour((h, s, l): Hsl, like: Colour) -> Colour {
     let reach = s * l.min(1. - l);
     let part = |n: f32| {
         let k = (n + h * 12.) % 12.;
@@ -42,12 +42,12 @@ fn colour((h, s, l): Hsl, like: Colour) -> Colour {
 }
 
 /// How bright the eye finds it, from 0 to 1.
-fn light(colour: Colour) -> f32 {
+pub fn light(colour: Colour) -> f32 {
     let [r, g, b] = split(colour).map(|part| part.powf(2.2));
     0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 
-const BRIGHT: f32 = 0.3;
+pub const BRIGHT: f32 = 0.3;
 /// Of letters and what is behind them.
 const READABLE: f32 = 4.5;
 /// Of a line.
@@ -60,7 +60,7 @@ fn is_grey((_, s, l): Hsl) -> bool {
     s < 0.12 || l > 0.97 || l < 0.04
 }
 
-fn ground(of: Colour, paper: Colour) -> Colour {
+pub fn ground(of: Colour, paper: Colour) -> Colour {
     let (h, s, l) = hsl(of);
     if l < 0.55 {
         return of;
@@ -75,7 +75,7 @@ fn ground(of: Colour, paper: Colour) -> Colour {
     colour((h, s.min(most), l_new), of)
 }
 
-fn line(of: Colour, behind: Colour) -> Colour {
+pub fn line(of: Colour, behind: Colour) -> Colour {
     if light(behind) > BRIGHT {
         return of;
     }
@@ -85,12 +85,12 @@ fn line(of: Colour, behind: Colour) -> Colour {
 }
 
 /// As accessibility rules measure it.
-fn contrast(a: Colour, b: Colour) -> f32 {
+pub fn contrast(a: Colour, b: Colour) -> f32 {
     let (a, b) = (light(a), light(b));
     (a.max(b) + 0.05) / (a.min(b) + 0.05)
 }
 
-fn letters(of: Colour, behind: Colour) -> Colour {
+pub fn letters(of: Colour, behind: Colour) -> Colour {
     let (h, s, l) = hsl(of);
     let is_bright = light(behind) > BRIGHT;
     let l = if is_bright {

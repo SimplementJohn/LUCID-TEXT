@@ -78,9 +78,16 @@ impl Stage {
             center.x - width / self.zoom / 2.,
             match self.fit {
                 Fit::Whole => center.y - height / self.zoom / 2.,
-                Fit::Width => place.y - MARGIN,
+                // Another width leaves the user at the same line.
+                Fit::Width => self.down(self.corner.y),
             },
         );
+    }
+
+    /// Of pages: not above the first one, and not below the last one.
+    fn down(&self, y: f32) -> f32 {
+        let (first, last) = (self.place.y - MARGIN, self.place.bottom() + MARGIN);
+        y.min(last - f32::from(self.view.size.height) / self.zoom).max(first)
     }
 
     /// The point under `at` stays there.
@@ -89,25 +96,37 @@ impl Stage {
         let within = at - self.view.origin;
         let moved = 1. / self.zoom - 1. / zoom;
         self.zoom = zoom;
+        self.fits = false;
         self.move_to(self.corner + P::new(f32::from(within.x) * moved, f32::from(within.y) * moved));
     }
 
     /// Some of it always stays in view.
     pub fn move_to(&mut self, corner: P) {
+        if self.fit == Fit::Width {
+            // They go on following the size of the window while somebody reads.
+            if !self.fits {
+                self.corner.x = self.across(corner.x);
+            }
+            self.corner.y = self.down(corner.y);
+            return;
+        }
         let place = self.place;
         let size = self.view.size.map(|side| f32::from(side) / self.zoom);
         let some = 60. / self.zoom;
         self.corner = P::new(
-            corner.x.clamp(
-                place.x - (size.width - some).max(0.),
-                (place.right() - some).max(place.x),
-            ),
+            self.across(corner.x),
             corner.y.clamp(
                 place.y - (size.height - some).max(0.),
                 (place.bottom() - some).max(place.y),
             ),
         );
         self.fits = false;
+    }
+
+    fn across(&self, x: f32) -> f32 {
+        let (wide, some) = (f32::from(self.view.size.width) / self.zoom, 60. / self.zoom);
+        let place = self.place;
+        x.clamp(place.x - (wide - some).max(0.), (place.right() - some).max(place.x))
     }
 
     pub fn move_by(&mut self, across: f32, down: f32) {
@@ -176,6 +195,19 @@ impl Stage {
             y: self.corner.y,
             w: f32::from(self.view.size.width) / self.zoom,
             h: f32::from(self.view.size.height) / self.zoom,
+        }
+    }
+
+    /// The line of the page that counts as the one in view: a third from the top, but the ends when nothing is behind them. A last page
+    /// that is short never comes to the middle.
+    pub fn reading(&self) -> f32 {
+        let (seen, place) = (self.seen(), self.place);
+        if seen.y <= place.y {
+            place.y
+        } else if seen.bottom() >= place.bottom() {
+            place.bottom()
+        } else {
+            seen.y + seen.h / 3.
         }
     }
 

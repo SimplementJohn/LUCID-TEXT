@@ -6,6 +6,7 @@ mod command;
 mod demo;
 mod dialog;
 mod document;
+mod early;
 mod menu;
 mod notice;
 mod part;
@@ -13,6 +14,7 @@ mod saving;
 mod session;
 mod setup;
 mod side;
+mod starts;
 mod status;
 mod strip;
 #[cfg(test)]
@@ -30,9 +32,11 @@ use std::{
 use files::{Preferences, Store};
 use gpui_kit::*;
 use ui_kit::tr;
-use win::single_instance::{self, Receiver, Start};
+use win::single_instance::{self, Start};
 
 pub use arguments::{Arguments, Demo};
+use early::Early;
+use starts::{Line, Starts};
 use workspace::Workspace;
 
 pub const NAME: &str = "LUCID-TEXT";
@@ -49,12 +53,6 @@ pub fn logo() -> Arc<Image> {
         Arc::new(Image::from_bytes(ImageFormat::Png, bytes.to_vec()))
     });
     LOGO.clone()
-}
-
-/// What later starts of the program ask for.
-struct Starts {
-    _receiver: Receiver,
-    files: std::sync::mpsc::Receiver<Vec<PathBuf>>,
 }
 
 pub fn start(line: Vec<PathBuf>) {
@@ -91,14 +89,15 @@ pub fn start(line: Vec<PathBuf>) {
             .iter()
             .map(|path| path.to_string_lossy().into_owned())
             .collect();
-        let (sender, received) = std::sync::mpsc::channel();
-        let tell = move |line: Vec<String>| _ = sender.send(line.into_iter().map(PathBuf::from).collect());
+        let line = Line::default();
+        let sender = line.clone();
+        let tell = move |line: Vec<String>| sender.send(line.into_iter().map(PathBuf::from).collect());
         match single_instance::start(PROGRAM, &files, tell) {
             Start::Sent => return,
             Start::Alone(receiver) => {
                 starts = receiver.map(|receiver| Starts {
                     _receiver: receiver,
-                    files: received,
+                    line,
                 });
             }
         }
@@ -112,7 +111,17 @@ pub fn start(line: Vec<PathBuf>) {
     let preferences = store.as_ref().map(Store::preferences).unwrap_or_default();
     // Another one that cannot be reached has the tabs, as one that runs with more rights.
     let store = store.filter(|_| owner.is_some());
-    run(arguments, preferences, store, starts, started);
+    let kept = store.clone().filter(|_| !preferences.forget_tabs);
+    let early = Early::new(kept, &arguments.files).start();
+    let begin = Begin {
+        arguments,
+        preferences,
+        store,
+        starts,
+        early,
+        started,
+    };
+    run(begin);
     drop(owner);
     // Only now: it reads the tabs this one has written, and it must not give its files to it.
     if let Some(Next { program, files }) = NEXT.lock().unwrap_or_else(PoisonError::into_inner).take()
@@ -139,13 +148,23 @@ pub fn go_on_with(next: Next) {
     *NEXT.lock().unwrap_or_else(PoisonError::into_inner) = Some(next);
 }
 
-fn run(arguments: Arguments, preferences: Preferences, store: Option<Store>, starts: Option<Starts>, started: Instant) {
+/// What the window needs.
+struct Begin {
+    arguments: Arguments,
+    preferences: Preferences,
+    store: Option<Store>,
+    starts: Option<Starts>,
+    early: Early,
+    started: Instant,
+}
+
+fn run(begin: Begin) {
     let application = gpui_kit::application().with_quit_mode(QuitMode::LastWindowClosed);
     application.run(move |cx| {
         start_widgets(cx);
         command::bind_keys(cx);
         editor::init(cx);
-        open(arguments, preferences, store, starts, started, cx);
+        open(begin, cx);
     });
 }
 
@@ -164,14 +183,15 @@ fn start_widgets(cx: &mut App) {
     Theme::change(ThemeMode::Dark, None, cx);
 }
 
-fn open(
-    arguments: Arguments,
-    preferences: Preferences,
-    store: Option<Store>,
-    starts: Option<Starts>,
-    started: Instant,
-    cx: &mut App,
-) {
+fn open(begin: Begin, cx: &mut App) {
+    let Begin {
+        arguments,
+        preferences,
+        store,
+        starts,
+        early,
+        started,
+    } = begin;
     let options = WindowOptions {
         window_bounds: Some(bounds(&preferences, cx)),
         titlebar: Some(TitlebarOptions {
@@ -184,7 +204,7 @@ fn open(
     };
     let measures = arguments.measure;
     let opened = gpui_kit::open_window(options, cx, move |window, cx| {
-        cx.new(|cx| Workspace::new(arguments, preferences, store, starts, window, cx))
+        cx.new(|cx| Workspace::new(arguments, preferences, store, starts, early, window, cx))
     });
     cx.spawn(async move |cx| {
         let (window, _) = match opened.await {

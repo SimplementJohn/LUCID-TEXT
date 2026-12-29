@@ -6,7 +6,7 @@ use buffer::Rope;
 use editor::Editor;
 use files::{Encoding, LineEnding, Stamp};
 use gpui_kit::*;
-use preview::{DiagramView, HexView, PagesView, Preview, TableView, is_picture};
+use preview::{DiagramView, DocxView, HexView, PagesView, Preview, TableView, is_docx, is_picture};
 use ui_kit::tr;
 
 use crate::notice::{Notice, Refusal};
@@ -42,6 +42,12 @@ pub enum Body {
     Bytes(Entity<HexView>),
 }
 
+impl Body {
+    pub fn is_docx(&self, cx: &App) -> bool {
+        matches!(self, Self::Bytes(view) if is_docx(&view.read(cx).bytes()))
+    }
+}
+
 pub struct Document {
     pub id: u64,
     pub path: Option<PathBuf>,
@@ -61,6 +67,10 @@ pub struct Document {
     pub diagram: Option<Entity<DiagramView>>,
     /// A picture, the pages of a PDF file, or the preview of an SVG text.
     pub pages: Option<Entity<PagesView>>,
+    /// The pages of a Word document.
+    pub docx: Option<Entity<DocxView>>,
+    /// The bytes are a Word document. Asked once: it takes a look at their end.
+    pub is_docx: bool,
     /// The version of the text the preview has.
     pub previewed: Option<u64>,
     pub is_saving: bool,
@@ -95,9 +105,14 @@ impl Document {
         begins_as_diagram(&editor.read(cx).text())
     }
 
-    /// A file that is shown as what it is: a picture, or a PDF.
+    /// Pages to read: a Word file or a PDF.
+    pub fn has_pages(&self, cx: &App) -> bool {
+        self.is_docx || matches!(&self.body, Body::Bytes(view) if view.read(cx).bytes().starts_with(b"%PDF-"))
+    }
+
+    /// A file that is shown as what it is: a picture, a PDF, or a Word document.
     pub fn is_picture(&self, cx: &App) -> bool {
-        matches!(&self.body, Body::Bytes(view) if is_picture(&view.read(cx).bytes()))
+        self.is_docx || matches!(&self.body, Body::Bytes(view) if is_picture(&view.read(cx).bytes()))
     }
 
     /// By its name, or by how it begins.

@@ -61,7 +61,8 @@ The program has no Authenticode signature: Windows may show "Windows protected y
 |---|---|
 | **Fast** | A frame costs the same for ten lines or a million: only what you see is drawn. Files are read in the background |
 | **Any text** | UTF-8, UTF-16 and Windows-1252, with LF or CRLF. Each file keeps what it has. A file that is not text is shown as bytes |
-| **Pictures** | [PNG, JPEG, ICO, SVG, PDF](#pictures-svg-and-pdf) and [draw.io](#a-drawio-file-as-its-drawing) files are shown as what they are |
+| **Pictures** | [PNG, JPEG, ICO, SVG](#pictures-and-svg) and [draw.io](#a-drawio-file-as-its-drawing) files are shown as what they are |
+| **Documents** | [Word and PDF](#word-and-pdf-files) files with their pages and a table of contents, dark or on white |
 | **Markdown** | [Preview](#markdown-beside-the-text) beside the text, alone, or not at all |
 | **Tabs** | They [come back](#tabs-that-come-back-or-not), with the texts you never saved. Or each start is a clean one: one button |
 | **Saving** | `Ctrl+S`, at once and without a question, [and never half a file](#saving) |
@@ -105,7 +106,7 @@ Drag the handle at the top of the preview to put it **right, below, left or abov
 
 A `.drawio` file opens as its drawing, with all its pages, and with the shapes and pictures of draw.io itself: network devices, clouds, racks. Drag to move, also with the wheel held down, `Ctrl` and the wheel to zoom, a double click to see all of it. It has the dark colours of the program; the moon at the top gives the colours of the file, on white. `Ctrl+Shift+M` goes to its XML and back. The drawing is only read: to change it, use draw.io.
 
-### Pictures, SVG and PDF
+### Pictures and SVG
 
 <p align="center">
   <img src="docs/images/svg.png" alt="An SVG text and its drawing side by side, on a light checkerboard"><br>
@@ -116,7 +117,18 @@ PNG, JPEG, GIF, BMP, WebP and ICO files open as pictures, an icon with each of i
 
 `Ctrl+Shift+M` on an SVG file shows its drawing beside the text, drawn again while you write, and sharp however near you look.
 
-A PDF file opens with its pages one below the other: the wheel scrolls, `Ctrl` and the wheel zooms, `Home` and `End` go to the first and the last page. All of them are only read, and `Ctrl+Shift+M` shows the bytes of a picture or a PDF.
+A picture is only read, and `Ctrl+Shift+M` shows its bytes.
+
+### Word and PDF files
+
+<p align="center">
+  <img src="docs/images/docx.png" alt="A Word document in the dark theme, with its table of contents at the side"><br>
+  <sub>A <code>.docx</code> file, with its table of contents.</sub>
+</p>
+
+A `.docx` or a `.pdf` file opens with its pages one below the other, to be read. The headings are at the side: click one to go there. Links work too, also those of a table of contents on the page.
+
+The pages have the dark colours of the program, and the moon at the top turns them into white sheets of paper, as the file has them. The wheel scrolls, `Ctrl` and the wheel zooms, `Home` and `End` go to the first and the last page. Select a text with the mouse and copy it with `Ctrl+C`. In a PDF, `Ctrl+F` searches, `Alt+Left` goes back after a link, and a password is asked for when the file needs one.
 
 ### A JSON file as a table
 
@@ -270,7 +282,8 @@ The only connection is the check for updates, to GitHub. No telemetry.
 - Text sits on a grid of equal cells: Arabic and other joined scripts do not look right.
 - The preview stops at 16 MB of Markdown, and its text is selected one block at a time, while you write in it.
 - A draw.io file is drawn by LUCID-TEXT itself, with the libraries of draw.io. A rare shape can be missing and is then a box, and a picture on the web is not loaded.
-- A moving GIF shows its first picture. A PDF is only looked at: its text cannot be selected or searched, and one with a password does not open.
+- A moving GIF shows its first picture.
+- Word and PDF files are only read. A `.docx` is laid out by LUCID-TEXT itself, so a line or a page can end elsewhere than in Word. Pictures in EMF or WMF are a frame with their name, equations are plain text, and an old `.doc` does not open.
 - The JSON table stops at 64 MB and at 500 columns, and is only read: the text is changed in the text.
 - Colours follow patterns and do not understand the code: unusual code can be coloured wrongly.
 - The encoding of a file without a mark is a guess. If it is wrong, click it in the status bar and read the file again with another one.

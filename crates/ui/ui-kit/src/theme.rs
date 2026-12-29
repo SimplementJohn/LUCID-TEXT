@@ -66,8 +66,18 @@ colours! {
 
     /// Behind a diagram, whose own colours are made for it.
     paper = rgb(0xffffff);
+    /// Selected letters on it.
+    paper_selection = rgb(0xb4d2f0);
+    /// A page of a document in the colours of the program, a little lighter than the ground.
+    sheet = rgb(0x3a434d);
+    sheet_selection = rgb(0x5a6a7a);
     /// Behind a dark picture, on the dark ground.
     picture_paper = rgb(0xd8dee9);
+    /// White paper and black ink in the dark colours of the program. The pages of a PDF have all between them.
+    night_paper = rgb(0x363f49);
+    night_ink = rgb(0xf0f3f7);
+    /// Over the text of a page that is chosen, whatever its colours are.
+    page_selection = rgba(0x6699cc70);
     /// The squares behind what is clear in a picture: light, in the hue of the ground.
     clear_light = rgb(0xc3cbd6);
     clear_dark = rgb(0xaab4c1);

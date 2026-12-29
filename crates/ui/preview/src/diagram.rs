@@ -9,8 +9,9 @@ use std::time::Duration;
 
 use gpui_kit::{prelude::*, *};
 use ropey::Rope;
-use ui_kit::{fonts, hint_view, theme, tr};
+use ui_kit::{fonts, theme, tr};
 
+use crate::contents::moon;
 use crate::drawio::{self, Across, Colour, Down, Form, Item, Label, Shape, Sheet, Tip};
 use crate::dusk;
 use crate::outline::outline;
@@ -187,45 +188,6 @@ impl DiagramView {
         cx.notify();
     }
 
-    fn moon(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let is_light = self.is_light;
-        let colour = if is_light { theme::faint_text() } else { theme::accent() };
-        let (title, explanation) = if is_light {
-            (
-                tr("Couleurs du fichier", "Colours of the file"),
-                tr(
-                    "Cliquez pour le thème sombre de l'application.",
-                    "Click for the dark theme of the program.",
-                ),
-            )
-        } else {
-            (
-                tr("Thème de l'application", "Theme of the program"),
-                tr(
-                    "Cliquez pour les couleurs du fichier, sur blanc.",
-                    "Click for the colours of the file, on white.",
-                ),
-            )
-        };
-        div()
-            .id("moon")
-            .debug_selector(|| "moon".into())
-            .role(Role::Button)
-            .aria_label(title)
-            .relative()
-            .flex_none()
-            .size(px(24.))
-            .rounded(px(4.))
-            .cursor_pointer()
-            .hover(|button| button.bg(theme::button_hover()))
-            .child(crescent(colour))
-            .tooltip(move |_, cx| hint_view(title.into(), Some(explanation.into()), cx))
-            .on_click(cx.listener(move |view, _, _, cx| {
-                view.set_light(!is_light, cx);
-                cx.emit(DiagramEvent::Light(!is_light));
-            }))
-    }
-
     /// The names of the sheets, and how large it is drawn.
     fn head(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let sheets = self.drawing.iter().flat_map(|drawing| &drawing.sheets).enumerate();
@@ -277,40 +239,19 @@ impl DiagramView {
             )
             .children(trouble.map(|text| div().flex_none().text_color(theme::danger()).child(text)))
             .when(self.drawing.is_some(), |head| {
-                head.child(self.moon(cx))
-                    .child(button("smaller", "−").on_click(cx.listener(|view, _, _, cx| view.zoom_by(0.8, cx))))
-                    .child(button("all", percent).on_click(cx.listener(|view, _, _, cx| view.fit(cx))))
-                    .child(button("larger", "+").on_click(cx.listener(|view, _, _, cx| view.zoom_by(1.25, cx))))
+                head.child(moon(
+                    self.is_light,
+                    |view: &mut Self, light, cx| {
+                        view.set_light(light, cx);
+                        cx.emit(DiagramEvent::Light(light));
+                    },
+                    cx,
+                ))
+                .child(button("smaller", "−").on_click(cx.listener(|view, _, _, cx| view.zoom_by(0.8, cx))))
+                .child(button("all", percent).on_click(cx.listener(|view, _, _, cx| view.fit(cx))))
+                .child(button("larger", "+").on_click(cx.listener(|view, _, _, cx| view.zoom_by(1.25, cx))))
             })
     }
-}
-
-/// In the middle of its parent, which has a position.
-fn crescent(colour: Rgba) -> impl IntoElement {
-    canvas(
-        |_, _, _| (),
-        move |bounds, (), window, _| {
-            // An arc of a round, back along the one that covers it.
-            let arc = |x: f32, radius: f32, from: f32, to: f32| {
-                (0..=24).map(move |step| {
-                    let (sin, cos) = (from + (to - from) * step as f32 / 24.).to_radians().sin_cos();
-                    (x + radius * cos, radius * sin)
-                })
-            };
-            let (sin, cos) = (-30_f32).to_radians().sin_cos();
-            let points: Vec<_> = arc(0., 6.5, 50., 310.)
-                .chain(arc(4.9, 5.03, 262., 98.))
-                .map(|(x, y)| bounds.center() + point(px(x * cos - y * sin), px(x * sin + y * cos)))
-                .collect();
-            let mut path = PathBuilder::fill();
-            path.add_polygon(&points, true);
-            if let Ok(path) = path.build() {
-                window.paint_path(path, colour);
-            }
-        },
-    )
-    .absolute()
-    .inset_0()
 }
 
 /// On several processors: a file may have hundreds of them.

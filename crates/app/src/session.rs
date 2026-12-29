@@ -15,7 +15,11 @@ use files::{SavedTab, Session, Store};
 use gpui_kit::*;
 use ui_kit::tr;
 
-use crate::{document::View, workspace::Workspace};
+use crate::{
+    document::View,
+    early::{self, Early, TOGETHER},
+    workspace::Workspace,
+};
 
 /// After the last change.
 const PAUSE: Duration = Duration::from_millis(900);
@@ -255,9 +259,9 @@ impl Workspace {
     }
 
     /// The tabs of the last time, then the files of the command line.
-    pub fn restore(&mut self, files: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn restore(&mut self, files: Vec<PathBuf>, early: Early, window: &mut Window, cx: &mut Context<Self>) {
         let store = self.store.clone().filter(|_| !self.preferences.forget_tabs);
-        let Some(store) = store else {
+        if store.is_none() {
             // What a crash may have left.
             if let Some(store) = self.store.clone() {
                 let (session, recent) = (self.writers.session.turn(), self.writers.recent.turn());
@@ -271,43 +275,56 @@ impl Workspace {
                     })
                     .detach();
             }
-            self.first_tab(files, window, cx);
-            return;
-        };
-        self.is_restoring = true;
+        }
+        self.is_restoring = store.is_some();
+        if let Some(read) = early.ready() {
+            return self.put_back(read, files, window, cx);
+        }
+        if store.is_none() {
+            // Nothing comes back: there is something to write in at once.
+            self.add_text(None, Rope::new(), window, cx);
+            if files.is_empty() {
+                return;
+            }
+        }
         cx.spawn_in(window, async move |this, cx| {
-            let work = cx.background_executor().spawn(async move { read(&store) });
-            let (tabs, active, missing) = work.await;
-            _ = this.update_in(cx, |this, window, cx| {
-                let mut ids = Vec::new();
-                this.together(window, cx, |this, window, cx| {
-                    for (tab, loaded) in tabs {
-                        this.restore_tab(tab, loaded, window, cx);
-                        ids.push(this.active);
-                    }
-                    if let Some(id) = active.and_then(|index| ids.get(index)) {
-                        this.select(*id, window, cx);
-                    }
-                });
-                this.is_restoring = false;
-                this.first_tab(files, window, cx);
-                this.session_changed(cx);
-                this.saves_soon(cx);
-                if missing > 0 {
-                    let text = tr("Fichiers introuvables", "Files that are gone");
-                    this.say(format!("{text} : {missing}"), false, cx);
-                }
-            });
+            let read = cx.background_executor().spawn(async move { early.wait() }).await;
+            _ = this.update_in(cx, |this, window, cx| this.put_back(read, files, window, cx));
         })
         .detach();
     }
 
-    fn first_tab(&mut self, files: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
+    /// `files`: all of the command line. The first ones are in `read`.
+    fn put_back(&mut self, read: early::Read, mut files: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
+        let (tabs, active, missing) = read.tabs;
+        if self.is_restoring {
+            let mut ids = Vec::new();
+            self.together(window, cx, |this, window, cx| {
+                for (tab, loaded) in tabs {
+                    this.restore_tab(tab, loaded, window, cx);
+                    ids.push(this.active);
+                }
+                if let Some(id) = active.and_then(|index| ids.get(index)) {
+                    this.select(*id, window, cx);
+                }
+            });
+            self.is_restoring = false;
+        }
         if self.documents.is_empty() {
             self.add_text(None, Rope::new(), window, cx);
         }
         if !files.is_empty() {
-            self.open_files(files, window, cx);
+            let rest = files.split_off(files.len().min(TOGETHER));
+            self.add_files(files, read.files, window, cx);
+            if !rest.is_empty() {
+                self.open_files(rest, window, cx);
+            }
+        }
+        self.session_changed(cx);
+        self.saves_soon(cx);
+        if missing > 0 {
+            let text = tr("Fichiers introuvables", "Files that are gone");
+            self.say(format!("{text} : {missing}"), false, cx);
         }
     }
 
@@ -360,10 +377,10 @@ impl Workspace {
     }
 }
 
-type Read = (Vec<(SavedTab, Option<files::Loaded>)>, Option<usize>, usize);
+pub type Read = (Vec<(SavedTab, Option<files::Loaded>)>, Option<usize>, usize);
 
 /// Reads the files again, and leaves out those that are gone.
-fn read(store: &Store) -> Read {
+pub fn read(store: &Store) -> Read {
     let Some(session) = store.session() else {
         return (Vec::new(), None, 0);
     };

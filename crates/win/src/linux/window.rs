@@ -34,7 +34,8 @@ pub fn caret_blinks() -> bool {
     true
 }
 
-/// Opens a web page in the browser of the user. Ignores anything but http and https.
+/// Opens a web page in the browser of the user, or a letter in the mail program. Ignores anything but http, https and
+/// mailto.
 pub fn open_url(url: &str) {
     if let Some(address) = address::of_web(url) {
         open(address.as_ref());

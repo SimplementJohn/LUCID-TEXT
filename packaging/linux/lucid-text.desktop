@@ -12,6 +12,6 @@ Terminal=false
 Categories=Utility;TextEditor;
 Keywords=text;editor;markdown;notes;
 Keywords[fr]=texte;éditeur;markdown;notes;
-MimeType=text/plain;text/markdown;image/svg+xml;application/pdf;image/png;image/jpeg;image/gif;image/bmp;image/webp;image/vnd.microsoft.icon;
+MimeType=text/plain;text/markdown;image/svg+xml;application/pdf;image/png;image/jpeg;image/gif;image/bmp;image/webp;image/vnd.microsoft.icon;application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/vnd.openxmlformats-officedocument.wordprocessingml.template;application/vnd.ms-word.document.macroEnabled.12;application/vnd.ms-word.template.macroEnabled.12;
 StartupNotify=true
 StartupWMClass=lucid-text

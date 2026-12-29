@@ -64,6 +64,7 @@ impl Workspace {
         let preview = (has_preview || view != View::Text).then(|| {
             let text = match view {
                 View::Text if is_picture => tr("Octets", "Bytes"),
+                View::Preview if document.is_some_and(|document| document.has_pages(cx)) => tr("Document", "Document"),
                 View::Preview if is_picture => tr("Image", "Picture"),
                 View::Text if is_drawing => tr("Image", "Picture"),
                 View::Text if is_diagram => tr("Schéma", "Diagram"),
