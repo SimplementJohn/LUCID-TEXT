@@ -4,9 +4,9 @@ Où en est LUCID TEXT, jour par jour. Le plus récent en premier. Les règles de
 
 ## Où on en est
 
-- **Version publiée** : 0.1.0.
+- **Version publiée** : 0.2.0.
 - **Ensuite, dans l'ordre** (détail dans `ROADMAP.md`) :
-  1. [ ] Version 0.2.0 : écrire directement dans l'aperçu Markdown, placer l'aperçu à droite, dessous, à gauche ou dessus
+  1. [x] Version 0.2.0 : écrire directement dans l'aperçu Markdown, placer l'aperçu à droite, dessous, à gauche ou dessus
   2. [ ] Vérifier que la version 0.1.0 installée se met à jour seule
   3. [ ] Version 0.3.0 : un fichier JSON en tableau, avec `Ctrl+Maj+M`
   4. [ ] Essayer sur Windows 10, un PC ARM et un vrai bureau Linux
@@ -22,6 +22,8 @@ Où en est LUCID TEXT, jour par jour. Le plus récent en premier. Les règles de
 - Bandeau de mise à jour sous les onglets : téléchargement, redémarrer, nouveautés, plus tard.
 - Essayé pour de vrai sous Windows 11 : installer avec un texte jamais enregistré, le retrouver dans le programme installé, désinstaller pendant qu'il tourne. Rien ne reste. La page « Applications par défaut » de Windows s'ouvre parfois sur la liste complète : la question le dit.
 - Dépôt public. Clé de signature créée : partie privée dans l'environnement `release` de GitHub, avec une copie chez le mainteneur, à garder hors ligne aussi.
+- Version 0.1.0 publiée, signée, vérifiée après téléchargement et installée sur un bureau Windows à part.
+- Version 0.2.0 : un clic sur un bloc de l'aperçu permet d'y écrire, la case d'une tâche se coche, l'aperçu se glisse sur un autre côté avec la place montrée. Essayé dans une fenêtre réelle : le glissement de droite à dessous, et un bloc ouvert. La frappe dans un bloc : par les tests seulement.
 - Pas encore essayé : une mise à jour de bout en bout, Windows 10, un PC ARM, un vrai bureau Linux, l'application par défaut sous Linux.
 
 ## 2026-12-28
