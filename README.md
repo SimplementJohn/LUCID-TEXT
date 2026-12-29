@@ -62,7 +62,7 @@ The program has no Authenticode signature: Windows may show "Windows protected y
 | **Fast** | A frame costs the same for ten lines or a million: only what you see is drawn. Files are read in the background |
 | **Any text** | UTF-8, UTF-16 and Windows-1252, with LF or CRLF. Each file keeps what it has. A file that is not text is shown as bytes |
 | **Markdown** | [Preview](#markdown-beside-the-text) beside the text, alone, or not at all |
-| **Tabs** | They [come back](#tabs-that-come-back-or-not), with the texts you never saved. Or nothing is kept: one button |
+| **Tabs** | They [come back](#tabs-that-come-back-or-not), with the texts you never saved. Or each start is a clean one: one button |
 | **Saving** | `Ctrl+S`, at once and without a question, [and never half a file](#saving) |
 | **Typing** | Letters [appear softly](#the-typing-effect), and the caret glides |
 | **Code** | Colours for many languages, several carets, search and replace with regular expressions |
@@ -129,13 +129,13 @@ What you type fades in, what you erase fades out, and the caret glides between t
   <sub>The bar of the tabs. The button decides whether they are kept.</sub>
 </p>
 
-Close the window without a thought: your tabs are there the next time, and so are the texts you never saved. For a shared computer, press **Do not keep tabs** in the bar. Then nothing is remembered, neither texts nor names of files, and what was kept is erased. Closing still asks before the changes of a file are lost. A text that never had a file is simply gone. Two limits: Windows has its own list of recent files, which LUCID TEXT does not touch, and it asks nothing when it shuts down.
+Two buttons at the right of the bar, both on at first. With the ghost, **Do not keep tabs**, each start is a clean one. Turn it off, and your tabs come back as you left them. With the disk, [**Automatic saving**](#saving), no text is lost either way. For a shared computer, turn the disk off and leave the ghost on: then nothing is remembered, neither texts nor names of files, and a text that never had a file is gone when you close. Two limits: Windows has its own list of recent files, which LUCID TEXT does not touch, and it asks nothing when it shuts down.
 
 ### Saving
 
 The new text is written beside the old file and takes its place only once it is complete. If another program changed the file meanwhile, LUCID TEXT asks instead of overwriting it. If the encoding of the file lacks one of your characters, it says which one, and proposes UTF-8.
 
-Press the disk in the bar of the tabs, and open files **save themselves**: a second after you stop typing, when you go to another program, when you close, and when Windows shuts down. It never overwrites what another program changed: the status bar tells you, and `Ctrl+S` lets you choose. A text that never had a file needs one `Ctrl+S` first.
+Your texts **save themselves**, as long as the disk in the bar of the tabs is on: a second after you stop typing, when you go to another program, when you close, and when Windows shuts down. It never overwrites what another program changed: the status bar tells you, and `Ctrl+S` lets you choose. A text that never had a place is kept as a draft, named after its first line: find it in **File > Open Recent**, and press `Ctrl+S` to put it where you want.
 
 ### Four menus, no more
 

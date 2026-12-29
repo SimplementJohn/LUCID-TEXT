@@ -227,6 +227,7 @@ impl Workspace {
         self.session_timer = None;
         if let Some(store) = self.store.clone() {
             self.recent.clear();
+            self.list_drafts(cx);
             if let Err(error) = self.writers.clear(&store) {
                 log::error!("the session is not cleared: {error}");
                 let text = tr(
@@ -237,10 +238,17 @@ impl Workspace {
             }
         }
         self.say(
-            tr(
-                "Rien ne sera gardé à la fermeture",
-                "Nothing will be kept when you close",
-            ),
+            if self.preferences.auto_save {
+                tr(
+                    "Les onglets ne reviendront pas. Vos textes restent dans Fichier > Récents",
+                    "The tabs will not come back. Your texts stay in File > Open Recent",
+                )
+            } else {
+                tr(
+                    "Rien ne sera gardé à la fermeture",
+                    "Nothing will be kept when you close",
+                )
+            },
             true,
             cx,
         );

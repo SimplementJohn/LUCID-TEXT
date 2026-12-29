@@ -336,7 +336,7 @@ checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 
 [[package]]
 name = "app"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "buffer",
  "editor",
@@ -923,7 +923,7 @@ dependencies = [
 
 [[package]]
 name = "buffer"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "regex",
  "ropey",
@@ -1638,7 +1638,7 @@ checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 
 [[package]]
 name = "editor"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "buffer",
  "gpui-kit",
@@ -1919,7 +1919,7 @@ dependencies = [
 
 [[package]]
 name = "files"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "encoding_rs",
  "log",
@@ -5697,7 +5697,7 @@ checksum = "e8cf8e6a8aa66ce33f63993ffc4ea4271eb5b0530a9002db8455ea6050c77bfa"
 
 [[package]]
 name = "preview"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "base64 0.22.1",
  "gpui-kit",
@@ -7179,7 +7179,7 @@ dependencies = [
 
 [[package]]
 name = "syntax"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "log",
  "ropey",
@@ -7251,7 +7251,7 @@ dependencies = [
 
 [[package]]
 name = "tabs"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "gpui-kit",
  "ui-kit",
@@ -7742,7 +7742,7 @@ dependencies = [
 
 [[package]]
 name = "ui-kit"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "gpui-kit",
  "log",
@@ -7829,7 +7829,7 @@ checksum = "8ecb6da28b8a351d773b68d5825ac39017e680750f980f3a1a85cd8dd28a47c1"
 
 [[package]]
 name = "updater"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "aws-lc-rs",
  "base64 0.22.1",
@@ -8448,7 +8448,7 @@ dependencies = [
 
 [[package]]
 name = "win"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "libc",
  "log",

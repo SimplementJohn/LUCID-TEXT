@@ -24,3 +24,4 @@ Write one when a future contributor would otherwise have to guess. Skip it for a
 | [0008](0008-installs-itself.md) | The program installs itself |
 | [0009](0009-writing-in-the-preview.md) | Writing in the preview |
 | [0010](0010-automatic-saving.md) | Automatic saving |
+| [0011](0011-drafts.md) | Drafts, and both buttons on at first |

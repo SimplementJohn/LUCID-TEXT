@@ -13,6 +13,8 @@ impl Workspace {
     pub fn save(&mut self, id: u64, closes: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(document) = self.document(id) else { return };
         match document.path.clone() {
+            // It has no place yet: this is the moment to choose one.
+            Some(_) if document.is_draft => self.save_as(id, closes, window, cx),
             Some(path) if document.editor().is_some() => self.write(id, path, false, closes, window, cx),
             Some(_) => {}
             None => self.save_as(id, closes, window, cx),
@@ -22,7 +24,7 @@ impl Workspace {
     pub fn save_as(&mut self, id: u64, closes: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(document) = self.document(id) else { return };
         let Some(editor) = document.editor() else { return };
-        let (folder, name) = match &document.path {
+        let (folder, name) = match document.path.as_ref().filter(|_| !document.is_draft) {
             Some(path) => (
                 path.parent().unwrap_or(Path::new("")).to_owned(),
                 path.file_name()
@@ -30,7 +32,8 @@ impl Workspace {
                     .unwrap_or_default(),
             ),
             None => {
-                let near = self.recent.first().and_then(|path| path.parent());
+                let near = self.recent.iter().find(|path| !self.is_draft(path));
+                let near = near.and_then(|path| path.parent());
                 let folder = near.map_or_else(|| std::env::home_dir().unwrap_or_default(), Path::to_owned);
                 (folder, files::suggested_name(&editor.read(cx).text()))
             }
@@ -89,13 +92,15 @@ impl Workspace {
             });
             let saved = work.await;
             _ = this.update_in(cx, |this, window, cx| {
+                let is_draft = this.is_draft(&path);
                 let Some(document) = this.document_mut(id) else { return };
                 document.is_saving = false;
                 match saved {
                     Ok(stamp) => {
                         let is_new = !document.is_at(&path);
-                        document.stamp = Some(stamp);
-                        document.path = Some(path.clone());
+                        let (old, known) = (document.path.replace(path.clone()), document.stamp.replace(stamp));
+                        let left = old.zip(known).filter(|_| document.is_draft && is_new);
+                        document.is_draft = is_draft;
                         // The folder of the pictures may be another one.
                         document.previewed = None;
                         let is_other_format = (document.encoding, document.line_ending) != (encoding, line_ending);
@@ -110,6 +115,10 @@ impl Workspace {
                             }
                         });
                         this.say(tr("Enregistré", "Saved"), true, cx);
+                        // The text has its place now.
+                        if let Some((old, known)) = left {
+                            this.drop_draft(old, known, cx);
+                        }
                         this.note_recent(vec![path], cx);
                         this.session_changed(cx);
                         // What was typed meanwhile is not on the disk.

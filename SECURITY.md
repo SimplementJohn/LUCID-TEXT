@@ -23,7 +23,7 @@ Only the latest release gets security fixes.
 
 - A file is read, never run. The Markdown preview runs no script and loads nothing from the web: a remote picture is not shown. A drive that you mapped to a server counts as local.
 - A link opens only when you click it, in your browser, and only `http` and `https` addresses go there.
-- Texts that are not saved are kept in the folder of the settings so that they come back, **not encrypted**. Any program that runs under your account can read them there. "Do not keep tabs" in the bar of the tabs erases them and keeps nothing from then on. Windows itself may still list files you chose in its Open and Save dialogs.
+- Texts that are not saved are kept in the folder of the settings so that they come back, **not encrypted**. Any program that runs under your account can read them there. "Do not keep tabs" in the bar of the tabs erases them. With automatic saving, texts without a place are files in the folder `drafts` there, also not encrypted: to leave nothing, turn the disk off and empty that folder. Windows itself may still list files you chose in its Open and Save dialogs.
 - One program holds every tab: a second start gives it the names of its files. Only programs of the same user can do that.
 
 ## Updates

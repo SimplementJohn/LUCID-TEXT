@@ -225,7 +225,12 @@ impl Workspace {
             })
         };
         let (title, text, main) = if is_ready {
-            let text = if self.preferences.forget_tabs {
+            let text = if self.preferences.forget_tabs && self.preferences.auto_save {
+                tr(
+                    "LUCID TEXT enregistre vos textes, se ferme et se rouvre aussitôt avec les mêmes.",
+                    "LUCID TEXT saves your texts, closes, and opens again at once with the same ones.",
+                )
+            } else if self.preferences.forget_tabs {
                 tr(
                     "LUCID TEXT se ferme et se rouvre aussitôt, avec les fichiers ouverts. Vos onglets ne sont pas \
                      gardés : si un texte n'est pas enregistré, il vous sera d'abord demandé quoi en faire.",

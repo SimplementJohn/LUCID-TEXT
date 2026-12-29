@@ -28,6 +28,7 @@ const RECENT: &str = "recent.json";
 const LOCK: &str = "lock";
 /// Locked as long as the program that has the tabs runs.
 const OWNER: &str = "owner";
+const DRAFTS: &str = "drafts";
 
 /// The open tabs.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -68,7 +69,7 @@ pub enum Side {
 pub struct Preferences {
     /// The tabs are not remembered.
     pub forget_tabs: bool,
-    /// Changed files are written without Ctrl+S.
+    /// Changed texts are written without Ctrl+S.
     pub auto_save: bool,
     pub wrap: bool,
     pub text_size: f32,
@@ -85,8 +86,8 @@ pub struct Preferences {
 impl Default for Preferences {
     fn default() -> Self {
         Self {
-            forget_tabs: false,
-            auto_save: false,
+            forget_tabs: true,
+            auto_save: true,
             wrap: false,
             text_size: 14.,
             ink: true,
@@ -122,6 +123,11 @@ impl Store {
 
     pub fn at(folder: PathBuf) -> Self {
         Self { folder }
+    }
+
+    /// Of the texts that were never given a place.
+    pub fn drafts(&self) -> PathBuf {
+        self.folder.join(DRAFTS)
     }
 
     pub fn folder(&self) -> &Path {
@@ -193,7 +199,12 @@ impl Store {
     pub fn preferences(&self) -> Preferences {
         let _lock = self.lock();
         let given = self.read(PREFERENCES).and_then(|mut file| file.remove("preferences"));
+        let is_told = given.as_ref().is_some_and(|given| given["forget_tabs"].is_boolean());
         let mut preferences: Preferences = given.map(lenient).unwrap_or_default();
+        // The file is lost or damaged, but tabs were kept: a default must not erase them.
+        if !is_told && [SESSION, PREVIOUS].iter().any(|name| self.folder.join(name).exists()) {
+            preferences.forget_tabs = false;
+        }
         preferences.text_size = preferences.text_size.clamp(6., 100.);
         preferences
     }
@@ -225,6 +236,9 @@ impl Store {
             recent.retain(|other| !is_same(other, &path));
             recent.insert(0, path);
         }
+        // A draft that has another name now, or a place of its own.
+        let drafts = self.drafts();
+        recent.retain(|path| !path.starts_with(&drafts) || path.exists());
         recent.truncate(MAX_RECENT);
         let recent: Vec<RecentFile> = recent.into_iter().map(|path| RecentFile { path: Some(path) }).collect();
         self.replace(RECENT, &with_version("files", &recent)?)

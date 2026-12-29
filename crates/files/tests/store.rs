@@ -149,16 +149,26 @@ fn preferences_come_back_field_by_field() {
         store.preferences()
     };
     let expected = Preferences {
-        forget_tabs: true,
+        forget_tabs: false,
         ..Preferences::default()
     };
     assert_eq!(
-        read(r#"{"forget_tabs":true,"text_size":"big","window":[1],"ink":3,"new":{}}"#),
+        read(r#"{"forget_tabs":false,"text_size":"big","window":[1],"ink":3,"new":{}}"#),
         expected
     );
-    assert_eq!(read(r#"{"forget_tabs":true}"#), expected);
+    assert_eq!(read(r#"{"forget_tabs":false}"#), expected);
     assert_eq!(read("[]"), Preferences::default());
     assert_eq!(read(r#"{"text_size":1e30}"#).text_size, 100.);
+}
+
+#[test]
+fn damaged_preferences_do_not_erase_the_kept_tabs() {
+    let (_folder, store) = store();
+    assert!(store.preferences().forget_tabs, "of a new user");
+    store.save_session(&Session::default()).unwrap();
+    assert!(!store.preferences().forget_tabs);
+    fs::write(store.folder().join("preferences.json"), "{").unwrap();
+    assert!(!store.preferences().forget_tabs);
 }
 
 #[test]

@@ -339,20 +339,16 @@ impl TabBar {
     fn save_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let on = self.auto_save;
         let title = tr("Enregistrement automatique", "Automatic saving");
-        // With both buttons on, a text without a file is the one thing that is lost.
-        let explanation = match (on, self.forget) {
-            (true, false) => tr(
-                "Activé : un fichier ouvert s'enregistre seul, peu après la frappe. Un texte sans fichier revient au prochain démarrage. Cliquez pour arrêter.",
-                "On: an open file saves itself, shortly after you type. A text without a file comes back at the next start. Click to stop.",
-            ),
-            (true, true) => tr(
-                "Activé : un fichier ouvert s'enregistre seul, peu après la frappe. Mais le fantôme est activé : un texte sans fichier sera perdu, enregistrez-le une fois avec Ctrl+S.",
-                "On: an open file saves itself, shortly after you type. But the ghost is on: a text without a file will be lost, save it once with Ctrl+S.",
-            ),
-            (false, _) => tr(
-                "Désactivé : un fichier s'enregistre avec Ctrl+S. Cliquez pour qu'il s'enregistre seul, aussi quand le PC s'éteint.",
-                "Off: a file is saved with Ctrl+S. Click and it saves itself, also when the computer shuts down.",
-            ),
+        let explanation = if on {
+            tr(
+                "Activé : vos textes s'enregistrent seuls, peu après la frappe. Un texte sans emplacement va dans les brouillons : Fichier > Récents. Cliquez pour arrêter.",
+                "On: your texts save themselves, shortly after you type. A text without a place goes to the drafts: File > Open Recent. Click to stop.",
+            )
+        } else {
+            tr(
+                "Désactivé : un texte s'enregistre avec Ctrl+S. Cliquez pour qu'il s'enregistre seul, aussi quand le PC s'éteint.",
+                "Off: a text is saved with Ctrl+S. Click and it saves itself, also when the computer shuts down.",
+            )
         };
         button("auto-save", title)
             .map(|this| switch(this, Icon::Disk, on))
@@ -366,7 +362,12 @@ impl TabBar {
     fn forget_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let on = self.forget;
         let title = tr("Ne pas garder les onglets", "Do not keep tabs");
-        let explanation = if on {
+        let explanation = if on && self.auto_save {
+            tr(
+                "Activé : les onglets ne reviendront pas. Vos textes, eux, sont enregistrés par la disquette : éteignez-la aussi pour ne rien laisser.",
+                "On: the tabs will not come back. Your texts are saved by the disk beside it: turn that off too to leave nothing.",
+            )
+        } else if on {
             tr(
                 "Activé : à la fermeture, tout est oublié. Les onglets et les textes non enregistrés ne reviendront pas. Cliquez pour les garder.",
                 "On: everything is forgotten on closing. Tabs and unsaved texts will not come back. Click to keep them.",

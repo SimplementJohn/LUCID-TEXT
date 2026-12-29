@@ -4,7 +4,7 @@ Où en est LUCID TEXT, jour par jour. Le plus récent en premier. Les règles de
 
 ## Où on en est
 
-- **Version publiée** : 0.9.0.
+- **Version publiée** : 0.10.0.
 - **Ensuite, dans l'ordre** (détail dans `ROADMAP.md`) :
   1. [ ] Essayer sur Windows 10, un PC ARM et un vrai bureau Linux
   2. [ ] Mesurer les chiffres du README sur de vrais ordinateurs
@@ -38,6 +38,8 @@ Où en est LUCID TEXT, jour par jour. Le plus récent en premier. Les règles de
 - Version 0.8.0, vitesse, mesurée avant et après sur le même Windows 11 : ouvrir 200 fichiers, de 1,7 à 0,9 s ; 100 fichiers d'un lecteur réseau, de 1,6 à 0,8 s ; retour de 200 onglets, de 0,8 à 0,7 s ; 40 lettres avec 200 onglets, de 234 à 94 ms de processeur ; une image d'un schéma de 5 000 formes vu en entier, de 100 à 1 ms. Démarrage à vide inchangé, environ 0,55 s jusqu'à la fenêtre, lancement du processus compris.
 - Mise à jour réelle de la 0.7.0 à la 0.8.0 : bonne, et la lune essayée dedans.
 - Version 0.9.0 : enregistrement automatique, un bouton disquette à côté du fantôme, éteint au départ. Essayé dans une vraie fenêtre : après une pause, à la fermeture, et avec le message d'extinction de Windows envoyé à la main. Pas essayé : une vraie extinction, une coupure de courant.
+- Mise à jour réelle de la 0.8.0 à la 0.9.0 : bonne. Enregistrement automatique essayé avec le programme publié.
+- Version 0.10.0 : un texte jamais enregistré devient un brouillon, dans un dossier à nous et dans Fichier > Récents. Disquette et fantôme activés au départ. Essayé dans une vraie fenêtre, comme au premier lancement : pause, fermeture aussitôt, retour par le menu.
 - Pas encore essayé : Windows 10, un PC ARM, un vrai bureau Linux, l'application par défaut sous Linux.
 
 ## 2026-12-28

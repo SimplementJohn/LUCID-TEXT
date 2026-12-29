@@ -43,6 +43,8 @@ pub enum Body {
 pub struct Document {
     pub id: u64,
     pub path: Option<PathBuf>,
+    /// The file is one of ours, until the user chooses a place.
+    pub is_draft: bool,
     pub body: Body,
     pub encoding: Encoding,
     pub line_ending: LineEnding,
@@ -81,7 +83,8 @@ impl Document {
         let extension = self.path.as_deref().and_then(Path::extension);
         if let Some(extension) = extension {
             return ["drawio", "dio"].iter().any(|own| extension.eq_ignore_ascii_case(own))
-                || (extension.eq_ignore_ascii_case("xml") && begins_as_diagram(&editor.read(cx).text()));
+                || ((self.is_draft || extension.eq_ignore_ascii_case("xml"))
+                    && begins_as_diagram(&editor.read(cx).text()));
         }
         begins_as_diagram(&editor.read(cx).text())
     }
@@ -105,7 +108,12 @@ impl Document {
     }
 
     pub fn title(&self, cx: &App) -> SharedString {
-        if let Some(name) = self.path.as_deref().and_then(Path::file_name) {
+        if let Some(name) = self
+            .path
+            .as_deref()
+            .and_then(Path::file_name)
+            .filter(|_| !self.is_draft)
+        {
             return name.to_string_lossy().into_owned().into();
         }
         let first = self.editor().map(|editor| {

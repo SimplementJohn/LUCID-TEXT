@@ -62,7 +62,7 @@ Le programme n'a pas de signature Authenticode : Windows peut afficher « Window
 | **Rapide** | Une image coûte autant pour dix lignes que pour un million : seul ce que vous voyez est dessiné. Les fichiers sont lus en arrière-plan |
 | **Tout texte** | UTF-8, UTF-16 et Windows-1252, en LF ou CRLF. Chaque fichier garde les siens. Un fichier qui n'est pas du texte est montré en octets |
 | **Markdown** | [Aperçu](#markdown-à-côté-du-texte) à côté du texte, seul, ou pas du tout |
-| **Onglets** | Ils [reviennent](#des-onglets-qui-reviennent-ou-pas), avec les textes jamais enregistrés. Ou rien n'est gardé : un bouton |
+| **Onglets** | Ils [reviennent](#des-onglets-qui-reviennent-ou-pas), avec les textes jamais enregistrés. Ou chaque lancement est propre : un bouton |
 | **Enregistrer** | `Ctrl+S`, tout de suite et sans question, [et jamais une moitié de fichier](#enregistrer) |
 | **Écrire** | Les lettres [apparaissent en douceur](#leffet-décriture), et le curseur glisse |
 | **Code** | Des couleurs pour de nombreux langages, plusieurs curseurs, recherche et remplacement avec expressions régulières |
@@ -129,13 +129,13 @@ Ce que vous tapez apparaît en douceur, ce que vous effacez s'en va de même, et
   <sub>La barre des onglets. Le bouton décide s’ils sont gardés.</sub>
 </p>
 
-Fermez la fenêtre sans y penser : vos onglets sont là la fois suivante, avec les textes jamais enregistrés. Sur un ordinateur partagé, pressez **Ne pas garder les onglets** dans la barre. Rien n'est alors retenu, ni texte ni nom de fichier, et ce qui était gardé est effacé. La fermeture demande quand même avant de perdre les changements d'un fichier. Un texte qui n'a jamais eu de fichier, lui, disparaît. Deux limites : Windows tient sa propre liste de fichiers récents, que LUCID TEXT ne touche pas, et rien n'est demandé quand Windows s'arrête.
+Deux boutons à droite de la barre, activés au départ. Avec le fantôme, **Ne pas garder les onglets**, chaque lancement est propre. Éteignez-le, et vos onglets reviennent comme vous les avez laissés. Avec la disquette, l'[**enregistrement automatique**](#enregistrer), aucun texte n'est perdu dans les deux cas. Sur un ordinateur partagé, éteignez la disquette et laissez le fantôme : rien n'est alors retenu, ni texte ni nom de fichier, et un texte qui n'a jamais eu de fichier disparaît à la fermeture. Deux limites : Windows tient sa propre liste de fichiers récents, que LUCID TEXT ne touche pas, et rien n'est demandé quand Windows s'arrête.
 
 ### Enregistrer
 
 Le nouveau texte est écrit à côté de l'ancien fichier et ne prend sa place qu'une fois complet. Si un autre programme a changé le fichier entre-temps, LUCID TEXT demande au lieu de l'écraser. Si l'encodage du fichier n'a pas l'un de vos caractères, il dit lequel et propose l'UTF-8.
 
-Pressez la disquette dans la barre des onglets, et les fichiers ouverts **s'enregistrent seuls** : une seconde après la frappe, quand vous passez à un autre programme, à la fermeture, et quand Windows s'arrête. Ce qu'un autre programme a changé n'est jamais écrasé : la barre d'état le dit, et `Ctrl+S` laisse choisir. Un texte qui n'a jamais eu de fichier demande d'abord un `Ctrl+S`.
+Vos textes **s'enregistrent seuls**, tant que la disquette de la barre des onglets est activée : une seconde après la frappe, quand vous passez à un autre programme, à la fermeture, et quand Windows s'arrête. Ce qu'un autre programme a changé n'est jamais écrasé : la barre d'état le dit, et `Ctrl+S` laisse choisir. Un texte sans emplacement est gardé en brouillon, nommé d'après sa première ligne : il est dans **Fichier > Récents**, et `Ctrl+S` le range où vous voulez.
 
 ### Quatre menus, pas plus
 

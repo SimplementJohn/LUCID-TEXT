@@ -33,6 +33,8 @@ const LATER_STARTS: Duration = Duration::from_millis(60);
 const SAVES: Duration = Duration::from_millis(50);
 /// Closed files that can be opened again.
 const CLOSED: usize = 30;
+/// In the menu.
+pub const RECENT: usize = 15;
 
 /// Which list is open.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -49,7 +51,7 @@ pub struct Workspace {
     pub documents: Vec<Document>,
     pub active: u64,
     next_id: u64,
-    closed: Vec<PathBuf>,
+    pub closed: Vec<PathBuf>,
     pub preferences: Preferences,
     pub store: Option<Store>,
     pub recent: Vec<PathBuf>,
@@ -141,7 +143,11 @@ impl Workspace {
             active: 0,
             next_id: 1,
             closed: Vec::new(),
-            recent: store.as_ref().map(Store::recent).unwrap_or_default(),
+            recent: store
+                .as_ref()
+                .filter(|_| !preferences.forget_tabs)
+                .map(Store::recent)
+                .unwrap_or_default(),
             preferences,
             store,
             tabs,
@@ -175,6 +181,7 @@ impl Workspace {
         if let Some(demo) = arguments.demo {
             this.show_demo(demo, window, cx);
         } else {
+            this.list_drafts(cx);
             this.restore(arguments.files, window, cx);
             if this.store.is_none() && !arguments.measure {
                 let text = tr(
@@ -308,6 +315,7 @@ impl Workspace {
         let place = after.map_or(self.documents.len(), |index| index + 1);
         let document = Document {
             id,
+            is_draft: path.as_deref().is_some_and(|path| self.is_draft(path)),
             path,
             body,
             encoding: Encoding::Utf8,
@@ -449,6 +457,11 @@ impl Workspace {
             id: document.id,
             title: document.title(cx),
             hint: match &document.path {
+                Some(_) if document.is_draft => tr(
+                    "Brouillon gardé. Ctrl+S pour choisir un emplacement",
+                    "A kept draft. Ctrl+S to choose a place",
+                )
+                .into(),
                 Some(path) => path.to_string_lossy().into_owned().into(),
                 None => tr("Pas encore enregistré", "Not saved yet").into(),
             },
@@ -528,9 +541,14 @@ impl Workspace {
         if !document.has_unsaved(cx) {
             return self.remove(id, window, cx);
         }
-        if self.preferences.auto_save && !self.is_demo && document.can_save_itself(cx) {
-            return self.save(id, true, window, cx);
+        if self.preferences.auto_save && self.can_save_itself(document, cx) {
+            self.save_quietly(cx);
+            // Then it closes, or asks if that failed.
+            if self.document(id).is_some_and(|document| document.is_saving) {
+                return self.close_tab(id, window, cx);
+            }
         }
+        let Some(document) = self.document(id) else { return };
         let title = document.title(cx);
         self.select(id, window, cx);
         let this = cx.weak_entity();
@@ -553,7 +571,14 @@ impl Workspace {
             return;
         };
         let document = self.documents.remove(index);
-        if let Some(path) = document.path {
+        let is_empty = document
+            .editor()
+            .is_some_and(|editor| editor.read(cx).text().len() == 0);
+        if document.is_draft && is_empty {
+            if let (Some(path), Some(stamp)) = (document.path, document.stamp) {
+                self.drop_draft(path, stamp, cx);
+            }
+        } else if let Some(path) = document.path {
             self.closed.push(path);
             if self.closed.len() > CLOSED {
                 self.closed.remove(0);
@@ -676,7 +701,7 @@ impl Workspace {
             self.recent.retain(|known| !same_path(known, path));
             self.recent.insert(0, path.clone());
         }
-        self.recent.truncate(15);
+        self.recent.truncate(RECENT);
         // What is open is not written down for who wants nothing remembered.
         if self.preferences.forget_tabs || paths.is_empty() {
             return;
@@ -965,10 +990,20 @@ impl Workspace {
                     .recent
                     .iter()
                     .enumerate()
-                    .map(|(index, path)| Item::new(path.to_string_lossy().into_owned(), "", Command::OpenRecent(index)))
+                    .map(|(index, path)| {
+                        let name = match path.file_name().filter(|_| self.is_draft(path)) {
+                            Some(name) => format!("{} ({})", name.to_string_lossy(), tr("brouillon", "draft")),
+                            None => path.to_string_lossy().into_owned(),
+                        };
+                        Item::new(name, "", Command::OpenRecent(index))
+                    })
                     .collect();
                 if !recent.is_empty() {
                     recent.push(Item::Line);
+                    if self.recent.iter().any(|path| self.is_draft(path)) {
+                        let label = tr("Dossier des brouillons", "Folder of the drafts");
+                        recent.push(Item::new(label, "", Command::ShowDrafts));
+                    }
                     recent.push(Item::new(
                         tr("Effacer la liste", "Clear the list"),
                         "",
@@ -1089,6 +1124,11 @@ impl Workspace {
             Command::OpenRecent(index) => {
                 if let Some(path) = self.recent.get(index).cloned() {
                     self.open_files(vec![path], window, cx);
+                }
+            }
+            Command::ShowDrafts => {
+                if let Some(store) = &self.store {
+                    cx.open_with_system(&store.drafts());
                 }
             }
             Command::ClearRecent => {
@@ -1310,7 +1350,8 @@ impl Workspace {
         self.save_preferences_now();
         if self.preferences.forget_tabs || self.store.is_none() {
             // Texts without a file were never meant to stay: the button says so. But who only changes program is not done.
-            let is_meant = self.preferences.forget_tabs && self.next.is_none();
+            // With automatic saving, one that is left could not be written.
+            let is_meant = self.preferences.forget_tabs && self.next.is_none() && !self.preferences.auto_save;
             let unsaved = |document: &&Document| document.has_unsaved(cx) && (document.path.is_some() || !is_meant);
             let names: Vec<String> = self
                 .documents
@@ -1531,8 +1572,8 @@ impl Render for Workspace {
         let title = match self.active() {
             Some(document) => {
                 let shown = match &document.path {
-                    Some(path) => path.to_string_lossy().into_owned(),
-                    None => document.title(cx).to_string(),
+                    Some(path) if !document.is_draft => path.to_string_lossy().into_owned(),
+                    _ => document.title(cx).to_string(),
                 };
                 let mark = if document.has_unsaved(cx) { " •" } else { "" };
                 format!("{shown}{mark} - {}", crate::NAME)

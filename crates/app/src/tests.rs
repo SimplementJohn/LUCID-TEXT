@@ -19,8 +19,17 @@ struct Bench<'a> {
     cx: &'a mut VisualTestContext,
 }
 
+/// With kept tabs and `Ctrl+S`, unless the folder says something else already.
 fn start<'a>(folder: TempDir, files: &[&str], cx: &'a mut TestAppContext) -> Bench<'a> {
     let store = Store::at(folder.path().join("store"));
+    if !folder.path().join("store/preferences.json").exists() {
+        let preferences = Preferences {
+            forget_tabs: false,
+            auto_save: false,
+            ..Preferences::default()
+        };
+        store.save_preferences(&preferences).unwrap();
+    }
     let arguments = Arguments {
         // No network.
         measure: true,
@@ -309,6 +318,138 @@ fn a_shutdown_saves_the_file_and_the_kept_tab_knows(cx: &mut TestAppContext) {
     let mut bench = start(folder, &[], cx);
     assert_eq!(bench.texts(), ["Xa"]);
     assert!(!bench.is_modified());
+}
+
+/// As the first start of a new user.
+fn start_new(cx: &mut TestAppContext) -> Bench<'_> {
+    let folder = tempfile::tempdir().unwrap();
+    let store = Store::at(folder.path().join("store"));
+    store.save_preferences(&Preferences::default()).unwrap();
+    start(folder, &[], cx)
+}
+
+impl Bench<'_> {
+    fn drafts(&self) -> Vec<(String, String)> {
+        let found = files::drafts(&self.path("store/drafts")).into_iter().map(|path| {
+            let name = path.file_name().unwrap().to_string_lossy().into_owned();
+            (name, fs::read_to_string(path).unwrap())
+        });
+        let mut found: Vec<_> = found.collect();
+        found.sort();
+        found
+    }
+
+    fn recent(&mut self) -> Vec<String> {
+        self.workspace.read_with(self.cx, |workspace, _| {
+            let names = workspace.recent.iter().filter_map(|path| path.file_name());
+            names.map(|name| name.to_string_lossy().into_owned()).collect()
+        })
+    }
+}
+
+fn draft(name: &str, text: &str) -> (String, String) {
+    (name.into(), text.into())
+}
+
+#[gpui_kit::test]
+fn a_new_text_goes_to_the_drafts_and_is_found_again(cx: &mut TestAppContext) {
+    let mut bench = start_new(cx);
+    bench.write("shop");
+    bench.settle();
+    bench.write("ping");
+    bench.settle();
+    assert_eq!(bench.drafts(), [draft("shopping.txt", "shopping")]);
+    assert_eq!(bench.recent(), ["shopping.txt"]);
+    assert!(!bench.is_modified());
+    assert!(bench.closes(), "nothing is left to ask");
+    let Bench { folder, .. } = bench;
+    let mut bench = start(folder, &[], cx);
+    assert_eq!(bench.texts(), [""], "the tabs are not kept");
+    assert_eq!(bench.recent(), ["shopping.txt"]);
+    let workspace = bench.workspace.clone();
+    bench.cx.update(|window, cx| {
+        workspace.update(cx, |workspace, cx| workspace.run(Command::OpenRecent(0), window, cx));
+    });
+    bench.settle();
+    assert_eq!(bench.texts(), ["shopping"]);
+    bench.keys("end");
+    bench.write("!");
+    bench.settle();
+    assert_eq!(bench.drafts(), [draft("shopping!.txt", "shopping!")]);
+}
+
+#[gpui_kit::test]
+fn closing_at_once_keeps_a_new_text(cx: &mut TestAppContext) {
+    let mut bench = start_new(cx);
+    bench.write("in a hurry");
+    assert!(!bench.closes(), "it waits for the disk");
+    bench.cx.run_until_parked();
+    assert!(bench.closes() && !bench.asks());
+    assert_eq!(bench.drafts(), [draft("in a hurry.txt", "in a hurry")]);
+}
+
+#[gpui_kit::test]
+fn closing_the_tab_keeps_a_new_text_without_a_question(cx: &mut TestAppContext) {
+    let mut bench = start_new(cx);
+    bench.write("one");
+    bench.keys("ctrl-w");
+    bench.settle();
+    assert!(!bench.asks());
+    assert_eq!(bench.texts(), [""]);
+    assert_eq!(bench.drafts(), [draft("one.txt", "one")]);
+}
+
+#[gpui_kit::test]
+fn a_shutdown_keeps_a_new_text(cx: &mut TestAppContext) {
+    let mut bench = start_new(cx);
+    bench.write("one");
+    let workspace = bench.workspace.clone();
+    workspace.update(bench.cx, |workspace, cx| workspace.keep_all(cx));
+    assert_eq!(bench.drafts(), [draft("one.txt", "one")]);
+}
+
+#[gpui_kit::test]
+fn saving_a_draft_asks_for_a_place_and_moves_it(cx: &mut TestAppContext) {
+    let mut bench = start_new(cx);
+    bench.write("one");
+    bench.settle();
+    bench.keys("ctrl-s");
+    let place = bench.path("mine.txt");
+    let chosen = place.clone();
+    bench.cx.simulate_new_path_selection(move |_| Some(chosen));
+    bench.settle();
+    assert_eq!(fs::read(&place).unwrap(), b"one");
+    assert!(bench.drafts().is_empty());
+    assert_eq!(bench.recent(), ["mine.txt"]);
+    // From now on, a file like the others.
+    bench.write("!");
+    bench.settle();
+    assert_eq!(fs::read(&place).unwrap(), b"one!");
+    assert!(bench.drafts().is_empty());
+}
+
+#[gpui_kit::test]
+fn an_emptied_draft_goes_with_its_tab(cx: &mut TestAppContext) {
+    let mut bench = start_new(cx);
+    bench.write("one");
+    bench.settle();
+    bench.keys("ctrl-a backspace ctrl-w");
+    bench.settle();
+    assert!(!bench.asks());
+    assert_eq!(fs::read_dir(bench.path("store/drafts")).unwrap().count(), 0);
+    assert!(bench.recent().is_empty());
+}
+
+#[gpui_kit::test]
+fn a_new_text_that_cannot_be_written_holds_the_window(cx: &mut TestAppContext) {
+    let mut bench = start_new(cx);
+    // A file where the folder should be.
+    fs::write(bench.path("store/drafts"), "").unwrap();
+    bench.write("one");
+    assert!(!bench.closes());
+    bench.settle();
+    assert!(!bench.closes());
+    assert!(bench.asks());
 }
 
 #[gpui_kit::test]
