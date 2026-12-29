@@ -51,6 +51,7 @@ Où en est LUCID-TEXT, jour par jour. Le plus récent en premier. Les règles de
 - Version 0.12.0, essayé dans une vraie fenêtre : un document Word et des PDF, en sombre et en clair, le sommaire et la sélection de Word, l'écran du mot de passe. Par les tests seulement : liens, recherche dans un PDF, mot de passe tapé.
 - Version 0.12.0, vitesse, mesurée avec la 0.11.0 sur le même Windows 11 : fichier de 100 Mo affiché en 0,61 s au lieu de 0,75 s ; démarrage à vide de 0,585 à 0,572 s, presque pareil. Le reste est le lancement du processus et le pilote graphique.
 - Version 0.12.0, logo : nouveau dessin, avec le nom plus grand. Entier à partir de 40 pixels, la lettre seule en dessous.
+- Mise à jour réelle de la 0.11.0 à la 0.12.0 : en place en 11 s, redémarrée, onglets et brouillon gardés. Vérifiée par les processus et les fichiers : la session Windows était déconnectée, donc aucune image du programme publié.
 - Pas encore essayé : Windows 10, un PC ARM, un vrai bureau Linux, l'application par défaut sous Linux.
 
 ## 2026-12-28
