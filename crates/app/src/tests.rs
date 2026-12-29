@@ -3,7 +3,7 @@
 use std::{fs, path::PathBuf};
 
 use files::{Preferences, Store};
-use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
+use gpui_kit::{AppContext as _, ClipboardItem, Entity, Focusable as _, TestAppContext, VisualTestContext};
 use tempfile::TempDir;
 
 use crate::{
@@ -548,4 +548,32 @@ fn a_json_file_is_a_table(cx: &mut TestAppContext) {
     assert_eq!(state(&mut bench).0, View::Text);
     bench.write("x");
     assert_eq!(bench.texts(), ["x[{\"a\": 1}, {\"a\": 2}]"]);
+}
+
+#[gpui_kit::test]
+fn beside_the_text_the_block_keeps_the_keyboard(cx: &mut TestAppContext) {
+    let mut bench = previewed("one\n\ntwo\n", cx);
+    bench.cx.update(|window, _| window.activate_window());
+    // Back to the text, then side by side.
+    bench.keys("ctrl-shift-m ctrl-shift-m");
+    bench.settle();
+    bench.write_at(2, preview::Caret::End);
+    bench.cx.write_to_clipboard(ClipboardItem::new_string("+".into()));
+    // As the menu does, which had the keyboard meanwhile.
+    bench.workspace.update_in(bench.cx, |workspace, window, cx| {
+        workspace.run(Command::Paste, window, cx);
+    });
+    bench.write("a");
+    bench.keys("ctrl-v");
+    assert_eq!(bench.texts(), ["one\n\ntwo+a+\n"]);
+    assert!(bench.is_written());
+    // The text beside it takes the keyboard: the block is done.
+    let editor = bench
+        .workspace
+        .read_with(bench.cx, |workspace, _| workspace.editor().unwrap());
+    bench.cx.update(|window, cx| window.focus(&editor.focus_handle(cx), cx));
+    bench.settle();
+    assert!(!bench.is_written());
+    bench.keys("ctrl-home ctrl-v");
+    assert_eq!(bench.texts(), ["+one\n\ntwo+a+\n"]);
 }

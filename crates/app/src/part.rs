@@ -23,7 +23,7 @@ pub struct Part {
     lead: &'static str,
     /// Of the text, after the last letter that came from here.
     version: u64,
-    _subscription: Subscription,
+    _subscriptions: [Subscription; 2],
 }
 
 impl Workspace {
@@ -73,6 +73,10 @@ impl Workspace {
             editor
         });
         let subscription = cx.subscribe_in(&editor, window, |this, _, event, _, cx| this.on_part(*event, cx));
+        // The text beside it takes the keyboard: the block is done.
+        let left = cx.on_focus(&main.focus_handle(cx), window, |this, _, cx| {
+            this.end_part(cx);
+        });
         main.update(cx, |main, _| main.end_part());
         window.focus(&editor.focus_handle(cx), cx);
         preview.update(cx, |preview, cx| {
@@ -86,7 +90,7 @@ impl Workspace {
             editor,
             range,
             lead,
-            _subscription: subscription,
+            _subscriptions: [subscription, left],
         });
         cx.notify();
     }

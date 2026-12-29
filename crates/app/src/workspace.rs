@@ -380,14 +380,14 @@ impl Workspace {
         let Some(document) = self.active() else {
             return window.focus(&self.focus, cx);
         };
+        if let Some(editor) = self.part_editor() {
+            return window.focus(&editor.focus_handle(cx), cx);
+        }
         let table = document.table.as_ref().filter(|_| document.is_json(cx));
         let handle = match (&document.body, &document.preview, document.view) {
             (Body::Bytes(view), ..) => view.focus_handle(cx),
             (Body::Text(_), _, View::Preview) if let Some(table) = table => table.focus_handle(cx),
-            (Body::Text(_), Some(preview), View::Preview) => match self.part_editor() {
-                Some(editor) => editor.focus_handle(cx),
-                None => preview.focus_handle(cx),
-            },
+            (Body::Text(_), Some(preview), View::Preview) => preview.focus_handle(cx),
             (Body::Text(editor), ..) => editor.focus_handle(cx),
         };
         window.focus(&handle, cx);
@@ -976,6 +976,7 @@ impl Workspace {
             Command::Paste => edit!(paste),
             Command::SelectAll => edit!(select_all),
             Command::Find | Command::Replace | Command::GotoLine => {
+                self.end_part(cx);
                 if self.active().is_some_and(|document| document.view == View::Preview) {
                     self.set_view(View::Side, window, cx);
                 }
