@@ -16,7 +16,7 @@ The boxes are ticked once the code is there and was tried in the program.
 - [x] A JSON file as a table, with a colour for each column
 - [x] Bytes of a file that is not text
 - [x] Installs itself for the current user
-- [ ] Updates from GitHub
+- [x] Updates from GitHub, signed
 
 ## Next
 

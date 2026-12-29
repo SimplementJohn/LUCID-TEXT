@@ -4,12 +4,11 @@ Où en est LUCID TEXT, jour par jour. Le plus récent en premier. Les règles de
 
 ## Où on en est
 
-- **Version publiée** : 0.2.0.
+- **Version publiée** : 0.3.0.
 - **Ensuite, dans l'ordre** (détail dans `ROADMAP.md`) :
-  1. [x] Version 0.2.0 : écrire directement dans l'aperçu Markdown, placer l'aperçu à droite, dessous, à gauche ou dessus
-  2. [ ] Vérifier que la version 0.1.0 installée se met à jour seule
-  3. [ ] Version 0.3.0 : un fichier JSON en tableau, avec `Ctrl+Maj+M`
-  4. [ ] Essayer sur Windows 10, un PC ARM et un vrai bureau Linux
+  1. [ ] Essayer sur Windows 10, un PC ARM et un vrai bureau Linux
+  2. [ ] Mesurer les chiffres du README sur de vrais ordinateurs
+  3. [ ] Exporter l'aperçu en HTML
 - **À savoir** : même base que RUSTY-RDC pour le dépôt, les mises à jour et l'installation. La clé de RUSTY-RDC ne sert jamais ici.
 
 ## 2026-12-29
@@ -24,7 +23,9 @@ Où en est LUCID TEXT, jour par jour. Le plus récent en premier. Les règles de
 - Dépôt public. Clé de signature créée : partie privée dans l'environnement `release` de GitHub, avec une copie chez le mainteneur, à garder hors ligne aussi.
 - Version 0.1.0 publiée, signée, vérifiée après téléchargement et installée sur un bureau Windows à part.
 - Version 0.2.0 : un clic sur un bloc de l'aperçu permet d'y écrire, la case d'une tâche se coche, l'aperçu se glisse sur un autre côté avec la place montrée. Essayé dans une fenêtre réelle : le glissement de droite à dessous, et un bloc ouvert. La frappe dans un bloc : par les tests seulement.
-- Pas encore essayé : une mise à jour de bout en bout, Windows 10, un PC ARM, un vrai bureau Linux, l'application par défaut sous Linux.
+- Mise à jour essayée pour de vrai sous Windows 11 : la 0.1.0 installée a trouvé la 0.2.0 seule, l'a mise en place en 9 s, a montré le bandeau, et « Redémarrer » a rendu le texte jamais enregistré. L'empreinte est celle de la version publiée.
+- Version 0.3.0 : `Ctrl+Maj+M` sur un fichier JSON montre un tableau, une couleur par colonne. Corrigé : Coller et Annuler du menu allaient au texte principal pendant l'écriture dans l'aperçu.
+- Pas encore essayé : Windows 10, un PC ARM, un vrai bureau Linux, l'application par défaut sous Linux.
 
 ## 2026-12-28
 
