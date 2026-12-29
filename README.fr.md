@@ -4,7 +4,7 @@
 
 # LUCID-TEXT
 
-**Un éditeur de texte très rapide, en Rust. Des onglets, tous les fichiers texte, et un aperçu Markdown à côté du texte quand vous le voulez.**
+**Un éditeur de texte très rapide, en Rust. Il montre aussi vos fichiers Markdown, Word, PDF, draw.io, JSON et vos images.**
 
 [![Test](https://github.com/SimplementJohn/LUCID-TEXT/actions/workflows/test.yml/badge.svg)](https://github.com/SimplementJohn/LUCID-TEXT/actions/workflows/test.yml)
 [![Release](https://img.shields.io/github/v/release/SimplementJohn/LUCID-TEXT?color=f9ae58)](https://github.com/SimplementJohn/LUCID-TEXT/releases/latest)
@@ -13,20 +13,42 @@
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-3b3b3b)](#installer)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2ea043)](LICENSE)
 
+[![Télécharger pour Windows](https://img.shields.io/badge/T%C3%A9l%C3%A9charger%20pour%20Windows-f97316?style=for-the-badge)](https://github.com/SimplementJohn/LUCID-TEXT/releases/latest)
+[![Télécharger pour Linux](https://img.shields.io/badge/T%C3%A9l%C3%A9charger%20pour%20Linux-3b3b3b?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/SimplementJohn/LUCID-TEXT/releases/latest)
+
 [Installer](#installer) · [Fonctions](#fonctions) · [Raccourcis](#raccourcis) · [Mises à jour](#mises-à-jour) · [Limites](#limites) · [Compiler](#compiler) · [English](README.md)
 
-<a href="https://github.com/SimplementJohn/LUCID-TEXT/releases/latest"><img src="docs/images/hero.png" alt="LUCID-TEXT avec un fichier Markdown et son aperçu côte à côte" width="900"></a><br>
-<sub>Un fichier Markdown, avec son aperçu à côté.</sub>
+<a href="https://github.com/SimplementJohn/LUCID-TEXT/releases/latest"><img src="docs/images/hero.webp" alt="Trois fenêtres de LUCID-TEXT : un fichier Markdown avec son aperçu, un tableau JSON et un schéma draw.io" width="100%"></a><br>
+<sub>Un fichier Markdown et son aperçu. Derrière : un fichier JSON en tableau, et un schéma draw.io.</sub>
 
 </div>
+
+Parfois il faut un bloc-notes tout de suite, parfois on lit un long `.md`. LUCID-TEXT fait les deux dans une petite fenêtre, avec quatre menus : Fichier, Édition, Affichage, Aide.
+
+## En un coup d'œil
+
+Ouvrez un fichier, voyez ce qu'il est. Le trait orange sépare les deux aspects d'une page : sombre comme le programme, ou blanche comme une feuille. **La lune** passe de l'un à l'autre.
+
+<table>
+<tr>
+<td width="50%" align="center"><a href="#fichiers-word-et-pdf"><img src="docs/images/docx.webp" alt="Word: Pages, tableaux, graphiques, sommaire à cliquer"></a><br><b>Word</b><br><sub>Pages, tableaux, graphiques, sommaire à cliquer</sub></td>
+<td width="50%" align="center"><a href="#fichiers-word-et-pdf"><img src="docs/images/pdf.webp" alt="PDF: Recherche, copie, liens et sommaire"></a><br><b>PDF</b><br><sub>Recherche, copie, liens et sommaire</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><a href="#un-fichier-drawio-en-schéma"><img src="docs/images/drawio.webp" alt="draw.io: Les vraies formes, toutes les pages"></a><br><b>draw.io</b><br><sub>Les vraies formes, toutes les pages</sub></td>
+<td width="50%" align="center"><a href="#un-fichier-json-en-tableau"><img src="docs/images/json.webp" alt="JSON: Un tableau, une couleur par colonne"></a><br><b>JSON</b><br><sub>Un tableau, une couleur par colonne</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><a href="#images-et-svg"><img src="docs/images/svg.webp" alt="SVG et images: Redessiné pendant que vous écrivez"></a><br><b>SVG et images</b><br><sub>Redessiné pendant que vous écrivez</sub></td>
+<td width="50%" align="center"><a href="#markdown-à-côté-du-texte"><img src="docs/images/write.webp" alt="Markdown: Écrivez dans le texte, ou dans l'aperçu lui-même"></a><br><b>Markdown</b><br><sub>Écrivez dans le texte, ou dans l'aperçu lui-même</sub></td>
+</tr>
+</table>
 
 > [!NOTE]
 > LUCID-TEXT est un projet indépendant, sans lien avec Sublime HQ. Il ne contient aucun fichier, icône ou code du programme Sublime Text. Toutes les images montrent des textes inventés.
 
 > [!WARNING]
 > **Le projet est jeune.** C'est une première version. Gardez une copie de ce qui compte, et [dites ce qui ne va pas](https://github.com/SimplementJohn/LUCID-TEXT/issues).
-
-Parfois il faut un bloc-notes tout de suite, parfois on lit un long `.md`. LUCID-TEXT fait les deux dans une petite fenêtre, avec quatre menus : Fichier, Édition, Affichage, Aide.
 
 ## Installer
 
@@ -40,7 +62,7 @@ Tout est dans la [dernière version](https://github.com/SimplementJohn/LUCID-TEX
 | Autres systèmes Linux | `linux-x64.AppImage` |
 
 <p align="center">
-  <img src="docs/images/setup.png" alt="La fenêtre d'installation, prête à installer" width="600">
+  <img src="docs/images/setup.webp" alt="La fenêtre d'installation, à sa première page" width="600">
 </p>
 
 **Windows.** Lancez le `setup.exe` et suivez la fenêtre. Aucun droit d'administrateur n'est demandé. LUCID-TEXT est alors dans le menu Démarrer, dans « Ouvrir avec » pour les fichiers Markdown, texte et autres fichiers texte courants, et dans les applications installées de Windows et le Panneau de configuration, où vous pouvez le désinstaller. Il se met à jour tout seul. Pour les scripts : `--quiet`.
@@ -82,7 +104,7 @@ Mesuré sur le PC Windows 11 du mainteneur, avec la version finale :
 ### Markdown à côté du texte
 
 <p align="center">
-  <img src="docs/images/markdown.png" alt="Un texte Markdown et son aperçu côte à côte"><br>
+  <img src="docs/images/markdown.webp" alt="Un texte Markdown et son aperçu côte à côte"><br>
   <sub>Le texte à gauche, son aperçu à droite.</sub>
 </p>
 
@@ -93,15 +115,15 @@ Cliquez un bloc de l'aperçu pour **y écrire** : son Markdown s'affiche à sa p
 Glissez la poignée en haut de l'aperçu pour le placer **à droite, dessous, à gauche ou dessus** : la place qu'il prendra est montrée. Un clic sur la poignée passe de droite à dessous.
 
 <p align="center">
-  <img src="docs/images/write.png" alt="Un texte Markdown avec son aperçu dessous, et un bloc en cours d'écriture dans l'aperçu"><br>
+  <img src="docs/images/write.webp" alt="Un texte Markdown avec son aperçu dessous, et un bloc en cours d'écriture dans l'aperçu"><br>
   <sub>L'aperçu sous le texte, et un bloc en cours d'écriture.</sub>
 </p>
 
 ### Un fichier draw.io en schéma
 
 <p align="center">
-  <img src="docs/images/drawio.png" alt="Un schéma réseau draw.io affiché dans l'éditeur"><br>
-  <sub>Un fichier <code>.drawio</code>, dessiné dès son ouverture.</sub>
+  <img src="docs/images/drawio.webp" alt="Un schéma réseau draw.io affiché dans l'éditeur"><br>
+  <sub>Un fichier <code>.drawio</code>. À gauche du trait : les couleurs du programme. À droite : celles du fichier.</sub>
 </p>
 
 Un fichier `.drawio` s'ouvre en schéma, avec toutes ses pages, et avec les formes et les images de draw.io lui-même : appareils réseau, nuages, baies. Glissez pour vous déplacer, aussi avec la molette enfoncée, `Ctrl` et la molette pour zoomer, double-clic pour tout voir. Il prend les couleurs sombres du programme ; la lune en haut rend celles du fichier, sur blanc. `Ctrl+Maj+M` passe à son XML et revient. Le schéma se lit seulement : pour le changer, utilisez draw.io.
@@ -109,7 +131,7 @@ Un fichier `.drawio` s'ouvre en schéma, avec toutes ses pages, et avec les form
 ### Images et SVG
 
 <p align="center">
-  <img src="docs/images/svg.png" alt="Un texte SVG et son dessin côte à côte, sur un damier clair"><br>
+  <img src="docs/images/svg.webp" alt="Un texte SVG et son dessin côte à côte, sur un damier clair"><br>
   <sub>Un texte SVG, et ce qu'il dessine.</sub>
 </p>
 
@@ -122,8 +144,8 @@ Une image se lit seulement, et `Ctrl+Maj+M` montre ses octets.
 ### Fichiers Word et PDF
 
 <p align="center">
-  <img src="docs/images/docx.png" alt="Un document Word dans le thème sombre, avec son sommaire sur le côté"><br>
-  <sub>Un fichier <code>.docx</code>, avec son sommaire.</sub>
+  <img src="docs/images/docx.webp" alt="Un document Word, moitié dans le thème sombre, moitié sur blanc, avec son sommaire sur le côté"><br>
+  <sub>Un fichier <code>.docx</code>, avec son sommaire. À gauche du trait : sombre. À droite : comme sur papier.</sub>
 </p>
 
 Un fichier `.docx` ou `.pdf` s'ouvre avec ses pages l'une sous l'autre, pour être lu. Les titres sont sur le côté : cliquez-en un pour y aller. Les liens marchent aussi, même ceux d'un sommaire dans la page.
@@ -133,7 +155,7 @@ Les pages prennent les couleurs sombres du programme, et la lune en haut en fait
 ### Un fichier JSON en tableau
 
 <p align="center">
-  <img src="docs/images/json.png" alt="Un fichier JSON avec son tableau dessous, une couleur par colonne"><br>
+  <img src="docs/images/json.webp" alt="Un fichier JSON avec son tableau dessous, une couleur par colonne"><br>
   <sub>Un fichier JSON, et son tableau avec une couleur par colonne.</sub>
 </p>
 
@@ -142,8 +164,8 @@ Les pages prennent les couleurs sombres du programme, et la lune en haut en fait
 ### L'effet d'écriture
 
 <p align="center">
-  <img src="docs/images/typing.png" alt="Des lettres qui apparaissent pendant la frappe"><br>
-  <sub>Les dernières lettres sont encore en train d’apparaître.</sub>
+  <img src="docs/images/typing.webp" width="592" alt="Des lettres qui apparaissent pendant la frappe"><br>
+  <sub>Enregistré dans le programme.</sub>
 </p>
 
 Ce que vous tapez apparaît en douceur, ce que vous effacez s'en va de même, et le curseur glisse. Ce n'est qu'un dessin : une lettre est dans le texte dès que la touche est pressée. L'effet vient du terminal SSH de [RUSTY-RDC](https://github.com/SimplementJohn/RUSTY-RDC). Il s'arrête quand les animations sont désactivées dans votre système, et le menu Affichage le coupe.
@@ -151,7 +173,7 @@ Ce que vous tapez apparaît en douceur, ce que vous effacez s'en va de même, et
 ### Des onglets qui reviennent, ou pas
 
 <p align="center">
-  <img src="docs/images/tabs.png" alt="La barre des onglets avec son bouton"><br>
+  <img src="docs/images/tabs.webp" alt="La barre des onglets avec son bouton"><br>
   <sub>La barre des onglets. Le bouton décide s’ils sont gardés.</sub>
 </p>
 
@@ -166,7 +188,7 @@ Vos textes **s'enregistrent seuls**, tant que la disquette de la barre des ongle
 ### Quatre menus, pas plus
 
 <p align="center">
-  <img src="docs/images/menu.png" alt="Le menu Fichier"><br>
+  <img src="docs/images/menu.webp" alt="Le menu Fichier"><br>
   <sub>Le menu Fichier.</sub>
 </p>
 

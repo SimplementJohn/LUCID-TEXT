@@ -21,6 +21,7 @@ LUCID-TEXT: a very fast text editor in Rust with GPUI, with a Markdown preview b
 | CI scripts | `cd .github/scripts && python -m unittest` |
 | Shapes of draw.io, from a checkout of its repository | `python scripts/pack-drawio.py <checkout>` |
 | Icons, after a change of the logo | `python scripts/make-icons.py` |
+| Pictures of the README, from pictures of the window | `python scripts/readme-pictures.py <folder>` |
 | Picture of a window | `powershell -ExecutionPolicy Bypass -File scripts/window-shot.ps1 -Exe <lucid-text.exe> -Out <shot.png> -Arguments "--demo" -WaitSeconds 2` |
 
 If the repository is on a network drive, set `CARGO_TARGET_DIR` to a local folder.

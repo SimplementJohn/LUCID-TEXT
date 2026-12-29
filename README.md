@@ -4,7 +4,7 @@
 
 # LUCID-TEXT
 
-**A very fast text editor in Rust. Tabs, any text file, and a Markdown preview beside the text when you want one.**
+**A very fast text editor in Rust. It also shows your Markdown, Word, PDF, draw.io, JSON and pictures.**
 
 [![Test](https://github.com/SimplementJohn/LUCID-TEXT/actions/workflows/test.yml/badge.svg)](https://github.com/SimplementJohn/LUCID-TEXT/actions/workflows/test.yml)
 [![Release](https://img.shields.io/github/v/release/SimplementJohn/LUCID-TEXT?color=f9ae58)](https://github.com/SimplementJohn/LUCID-TEXT/releases/latest)
@@ -13,20 +13,42 @@
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-3b3b3b)](#install)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2ea043)](LICENSE)
 
+[![Download for Windows](https://img.shields.io/badge/Download%20for%20Windows-f97316?style=for-the-badge)](https://github.com/SimplementJohn/LUCID-TEXT/releases/latest)
+[![Download for Linux](https://img.shields.io/badge/Download%20for%20Linux-3b3b3b?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/SimplementJohn/LUCID-TEXT/releases/latest)
+
 [Install](#install) · [Features](#features) · [Shortcuts](#shortcuts) · [How it works](#how-it-works) · [Updates](#updates) · [Limitations](#limitations) · [Build](#build-from-source) · [Roadmap](ROADMAP.md) · [Français](README.fr.md)
 
-<a href="https://github.com/SimplementJohn/LUCID-TEXT/releases/latest"><img src="docs/images/hero.png" alt="LUCID-TEXT with a Markdown file and its preview side by side" width="900"></a><br>
-<sub>A Markdown file, with its preview beside it.</sub>
+<a href="https://github.com/SimplementJohn/LUCID-TEXT/releases/latest"><img src="docs/images/hero.webp" alt="Three windows of LUCID-TEXT: a Markdown file with its preview, a JSON table and a draw.io diagram" width="100%"></a><br>
+<sub>A Markdown file and its preview. Behind: a JSON file as a table, and a draw.io diagram.</sub>
 
 </div>
+
+Sometimes you need a quick notepad, sometimes you read a long `.md`. LUCID-TEXT does both in one small window, and has four menus: File, Edit, View, Help.
+
+## At a glance
+
+Open a file, and see what it is. One orange line shows the two looks of a page: dark like the program, or white like paper. **The moon** changes it.
+
+<table>
+<tr>
+<td width="50%" align="center"><a href="#word-and-pdf-files"><img src="docs/images/docx.webp" alt="Word: Pages, tables, charts, a table of contents to click"></a><br><b>Word</b><br><sub>Pages, tables, charts, a table of contents to click</sub></td>
+<td width="50%" align="center"><a href="#word-and-pdf-files"><img src="docs/images/pdf.webp" alt="PDF: Search, copy, links, and a table of contents"></a><br><b>PDF</b><br><sub>Search, copy, links, and a table of contents</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><a href="#a-drawio-file-as-its-drawing"><img src="docs/images/drawio.webp" alt="draw.io: The real shapes, all the pages"></a><br><b>draw.io</b><br><sub>The real shapes, all the pages</sub></td>
+<td width="50%" align="center"><a href="#a-json-file-as-a-table"><img src="docs/images/json.webp" alt="JSON: A table, with a colour for each column"></a><br><b>JSON</b><br><sub>A table, with a colour for each column</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><a href="#pictures-and-svg"><img src="docs/images/svg.webp" alt="SVG and pictures: Drawn again while you write"></a><br><b>SVG and pictures</b><br><sub>Drawn again while you write</sub></td>
+<td width="50%" align="center"><a href="#markdown-beside-the-text"><img src="docs/images/write.webp" alt="Markdown: Write in the text, or in the preview itself"></a><br><b>Markdown</b><br><sub>Write in the text, or in the preview itself</sub></td>
+</tr>
+</table>
 
 > [!NOTE]
 > LUCID-TEXT is an independent project, not affiliated with Sublime HQ. It contains no file, icon or code of the program Sublime Text. Every picture here shows made-up texts.
 
 > [!WARNING]
 > **Status: early.** This is a first version. Keep a backup of what matters, and [say what goes wrong](https://github.com/SimplementJohn/LUCID-TEXT/issues).
-
-Sometimes you need a quick notepad, sometimes you read a long `.md`. LUCID-TEXT does both in one small window, and has four menus: File, Edit, View, Help.
 
 ## Install
 
@@ -40,7 +62,7 @@ Everything is in the [latest release](https://github.com/SimplementJohn/LUCID-TE
 | Other Linux systems | `linux-x64.AppImage` |
 
 <p align="center">
-  <img src="docs/images/setup.png" alt="The setup window, ready to install" width="600">
+  <img src="docs/images/setup.webp" alt="The setup window, on its first page" width="600">
 </p>
 
 **Windows.** Start the `setup.exe` and follow the window. It needs no administrator rights. LUCID-TEXT is then in the Start menu, in "Open with" for Markdown, text and other common text files, and in the installed apps of Windows and the Control Panel, where you can uninstall it. It keeps itself up to date. For scripts: `--quiet`.
@@ -82,7 +104,7 @@ Measured on the Windows 11 computer of the maintainer, with the release build:
 ### Markdown beside the text
 
 <p align="center">
-  <img src="docs/images/markdown.png" alt="A Markdown text and its preview side by side"><br>
+  <img src="docs/images/markdown.webp" alt="A Markdown text and its preview side by side"><br>
   <sub>The text on the left, its preview on the right.</sub>
 </p>
 
@@ -93,15 +115,15 @@ Click a block of the preview to **write in it**: its Markdown stands there while
 Drag the handle at the top of the preview to put it **right, below, left or above**: the place it will take is shown. A click on the handle goes from right to below.
 
 <p align="center">
-  <img src="docs/images/write.png" alt="A Markdown text with its preview below, and a block being written in the preview"><br>
+  <img src="docs/images/write.webp" alt="A Markdown text with its preview below, and a block being written in the preview"><br>
   <sub>The preview below the text, and a block being written in it.</sub>
 </p>
 
 ### A draw.io file as its drawing
 
 <p align="center">
-  <img src="docs/images/drawio.png" alt="A draw.io network diagram shown in the editor"><br>
-  <sub>A <code>.drawio</code> file, drawn when it opens.</sub>
+  <img src="docs/images/drawio.webp" alt="A draw.io network diagram shown in the editor"><br>
+  <sub>A <code>.drawio</code> file. Left of the line: the colours of the program. Right: those of the file.</sub>
 </p>
 
 A `.drawio` file opens as its drawing, with all its pages, and with the shapes and pictures of draw.io itself: network devices, clouds, racks. Drag to move, also with the wheel held down, `Ctrl` and the wheel to zoom, a double click to see all of it. It has the dark colours of the program; the moon at the top gives the colours of the file, on white. `Ctrl+Shift+M` goes to its XML and back. The drawing is only read: to change it, use draw.io.
@@ -109,7 +131,7 @@ A `.drawio` file opens as its drawing, with all its pages, and with the shapes a
 ### Pictures and SVG
 
 <p align="center">
-  <img src="docs/images/svg.png" alt="An SVG text and its drawing side by side, on a light checkerboard"><br>
+  <img src="docs/images/svg.webp" alt="An SVG text and its drawing side by side, on a light checkerboard"><br>
   <sub>An SVG text, and what it draws.</sub>
 </p>
 
@@ -122,8 +144,8 @@ A picture is only read, and `Ctrl+Shift+M` shows its bytes.
 ### Word and PDF files
 
 <p align="center">
-  <img src="docs/images/docx.png" alt="A Word document in the dark theme, with its table of contents at the side"><br>
-  <sub>A <code>.docx</code> file, with its table of contents.</sub>
+  <img src="docs/images/docx.webp" alt="A Word document, half in the dark theme and half on white, with its table of contents at the side"><br>
+  <sub>A <code>.docx</code> file, with its table of contents. Left of the line: dark. Right: as on paper.</sub>
 </p>
 
 A `.docx` or a `.pdf` file opens with its pages one below the other, to be read. The headings are at the side: click one to go there. Links work too, also those of a table of contents on the page.
@@ -133,7 +155,7 @@ The pages have the dark colours of the program, and the moon at the top turns th
 ### A JSON file as a table
 
 <p align="center">
-  <img src="docs/images/json.png" alt="A JSON file with its table below, one colour for each column"><br>
+  <img src="docs/images/json.webp" alt="A JSON file with its table below, one colour for each column"><br>
   <sub>A JSON file, and its table with a colour for each column.</sub>
 </p>
 
@@ -142,8 +164,8 @@ The pages have the dark colours of the program, and the moon at the top turns th
 ### The typing effect
 
 <p align="center">
-  <img src="docs/images/typing.png" alt="Letters that appear while they are typed"><br>
-  <sub>The last letters are still appearing.</sub>
+  <img src="docs/images/typing.webp" width="592" alt="Letters that appear while they are typed"><br>
+  <sub>Recorded in the program.</sub>
 </p>
 
 What you type fades in, what you erase fades out, and the caret glides between them. It is only a drawing: a letter is in the text as soon as you press the key. The effect comes from the SSH terminal of [RUSTY-RDC](https://github.com/SimplementJohn/RUSTY-RDC). It stops when animations are off in your system, and the View menu turns it off.
@@ -151,7 +173,7 @@ What you type fades in, what you erase fades out, and the caret glides between t
 ### Tabs that come back, or not
 
 <p align="center">
-  <img src="docs/images/tabs.png" alt="The bar of the tabs with its button"><br>
+  <img src="docs/images/tabs.webp" alt="The bar of the tabs with its button"><br>
   <sub>The bar of the tabs. The button decides whether they are kept.</sub>
 </p>
 
@@ -166,7 +188,7 @@ Your texts **save themselves**, as long as the disk in the bar of the tabs is on
 ### Four menus, no more
 
 <p align="center">
-  <img src="docs/images/menu.png" alt="The File menu"><br>
+  <img src="docs/images/menu.webp" alt="The File menu"><br>
   <sub>The File menu.</sub>
 </p>
 
@@ -252,7 +274,7 @@ The reasons behind the main choices are in [docs/decisions](docs/decisions/READM
 
 LUCID-TEXT looks for a new version on GitHub, shortly after the start and then every few hours. The button with the arrow, at the right of the tabs, looks at once, or turns this on and off, as the Help menu does. It becomes an orange "i" when there is a new version, and then offers to restart. The version you have is at the right of the status bar. A strip under the tabs tells about it and shows the download. An update that is signed by this project is put in place, and runs from the next start on, or at once with **Restart**: your tabs come back. The program never restarts by itself: you may be writing.
 
-![The strip that tells about a new version](docs/images/update.png)
+![The strip that tells about a new version](docs/images/update.webp)
 
 A `.deb` belongs to the system: the program tells you about a new version, and you download it from the [releases](https://github.com/SimplementJohn/LUCID-TEXT/releases).
 
