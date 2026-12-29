@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 ICONS = Path(__file__).resolve().parent.parent / "crates/app/assets/icon"
 # The word under the letter cannot be read below this size.
-WITH_WORD_FROM = 128
+WITH_WORD_FROM = 40
 WORD = (440, 725, 925, 815)
 # The letter alone, larger, for the small sizes.
 LETTER = (165, 180, 860, 845)
