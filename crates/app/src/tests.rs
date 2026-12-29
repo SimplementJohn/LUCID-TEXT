@@ -10,6 +10,7 @@ use crate::{
     Arguments,
     command::{self, Command},
     document::View,
+    notice::{Notice, Refusal},
     workspace::Workspace,
 };
 
@@ -452,6 +453,110 @@ fn a_new_text_that_cannot_be_written_holds_the_window(cx: &mut TestAppContext) {
     assert!(bench.asks());
 }
 
+impl Bench<'_> {
+    fn notice(&mut self) -> Option<Notice> {
+        self.workspace.read_with(self.cx, |workspace, cx| workspace.notice(cx))
+    }
+
+    fn press(&mut self, selector: &'static str) {
+        let place = self.cx.debug_bounds(selector).expect(selector).center();
+        self.cx.simulate_click(place, Default::default());
+        self.cx.run_until_parked();
+    }
+
+    fn look_at_files(&mut self) {
+        let workspace = self.workspace.clone();
+        self.cx
+            .update(|window, cx| workspace.update(cx, |workspace, cx| workspace.look_at_files(window, cx)));
+        self.cx.run_until_parked();
+    }
+}
+
+#[gpui_kit::test]
+fn a_draft_says_that_it_has_no_place(cx: &mut TestAppContext) {
+    let mut bench = start_new(cx);
+    assert_eq!(bench.notice(), None, "nothing is written yet");
+    bench.write("one");
+    bench.settle();
+    assert_eq!(bench.notice(), Some(Notice::Draft));
+    // Save as, from the strip.
+    bench.press("notice-0");
+    let place = bench.path("mine.txt");
+    bench.cx.simulate_new_path_selection(move |_| Some(place));
+    bench.settle();
+    assert_eq!(bench.notice(), None);
+    bench.keys("ctrl-n");
+    bench.write("two");
+    bench.settle();
+    bench.press("notice-1");
+    assert_eq!(bench.notice(), None, "put away");
+    bench.write(" and more");
+    bench.settle();
+    assert_eq!(bench.notice(), None, "and it stays away");
+}
+
+#[gpui_kit::test]
+fn a_text_that_nothing_keeps_says_so(cx: &mut TestAppContext) {
+    let mut bench = start(tempfile::tempdir().unwrap(), &[], cx);
+    bench.write("one");
+    assert_eq!(bench.notice(), Some(Notice::Kept));
+    bench.forget(true);
+    assert_eq!(bench.notice(), Some(Notice::Lost));
+    bench.settle();
+    // The button of the strip turns automatic saving on.
+    bench.press("notice-1");
+    bench.settle();
+    assert_eq!(bench.notice(), Some(Notice::Draft));
+    assert_eq!(bench.drafts(), [draft("one.txt", "one")]);
+}
+
+#[gpui_kit::test]
+fn a_file_that_could_not_be_saved_says_why(cx: &mut TestAppContext) {
+    let mut bench = start_saving_itself("a.md", b"a", cx);
+    fs::write(bench.path("a.md"), "of somebody else").unwrap();
+    bench.write("X");
+    bench.settle();
+    assert_eq!(bench.notice(), Some(Notice::Refused(Refusal::Changed)));
+    // Keep mine.
+    bench.press("notice-0");
+    bench.keys("right enter");
+    bench.settle();
+    assert_eq!(fs::read(bench.path("a.md")).unwrap(), b"Xa");
+    assert_eq!(bench.notice(), None);
+}
+
+#[gpui_kit::test]
+fn a_file_that_goes_and_comes_back(cx: &mut TestAppContext) {
+    let mut bench = start_saving_itself("a.md", b"a", cx);
+    fs::rename(bench.path("a.md"), bench.path("away.md")).unwrap();
+    bench.look_at_files();
+    assert_eq!(bench.notice(), Some(Notice::Refused(Refusal::Gone)));
+    bench.write("X");
+    bench.settle();
+    assert_eq!(bench.notice(), Some(Notice::Refused(Refusal::Gone)));
+    assert!(!bench.path("a.md").exists(), "nobody asked for a new one");
+    // As a drive that was away.
+    fs::rename(bench.path("away.md"), bench.path("a.md")).unwrap();
+    bench.look_at_files();
+    bench.settle();
+    assert_eq!(bench.notice(), None);
+    assert_eq!(fs::read(bench.path("a.md")).unwrap(), b"Xa");
+}
+
+#[gpui_kit::test]
+fn a_draft_that_cannot_be_written_is_tried_again(cx: &mut TestAppContext) {
+    let mut bench = start_new(cx);
+    fs::write(bench.path("store/drafts"), "").unwrap();
+    bench.write("one");
+    bench.settle();
+    assert_eq!(bench.notice(), Some(Notice::Refused(Refusal::Disk)));
+    fs::remove_file(bench.path("store/drafts")).unwrap();
+    bench.cx.executor().advance_clock(std::time::Duration::from_secs(25));
+    bench.settle();
+    assert_eq!(bench.notice(), Some(Notice::Draft));
+    assert_eq!(bench.drafts(), [draft("one.txt", "one")]);
+}
+
 #[gpui_kit::test]
 fn a_shutdown_saves_nothing_when_the_button_is_off(cx: &mut TestAppContext) {
     let folder = tempfile::tempdir().unwrap();
@@ -892,4 +997,40 @@ fn beside_the_text_the_block_keeps_the_keyboard(cx: &mut TestAppContext) {
     assert!(!bench.is_written());
     bench.keys("ctrl-home ctrl-v");
     assert_eq!(bench.texts(), ["+one\n\ntwo+a+\n"]);
+}
+
+#[gpui_kit::test]
+fn a_picture_opens_as_a_picture_and_its_bytes_are_near(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    std::fs::write(folder.path().join("a.png"), crate::demo::PICTURE).unwrap();
+    let bench = start(folder, &["a.png"], cx);
+    let Bench { workspace, cx, .. } = bench;
+    let state = |cx: &mut VisualTestContext| {
+        workspace.read_with(cx, |workspace, _| {
+            let document = workspace.active().unwrap();
+            (document.view, document.pages.is_some())
+        })
+    };
+    assert_eq!(state(cx), (View::Preview, true));
+    cx.simulate_keystrokes("ctrl-shift-m");
+    assert_eq!(state(cx).0, View::Text);
+    cx.simulate_keystrokes("ctrl-shift-m");
+    assert_eq!(state(cx).0, View::Preview);
+}
+
+#[gpui_kit::test]
+fn an_svg_is_a_text_with_its_drawing_beside(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    std::fs::write(folder.path().join("a.svg"), crate::demo::SVG).unwrap();
+    let bench = start(folder, &["a.svg"], cx);
+    let Bench { workspace, cx, .. } = bench;
+    let state = |cx: &mut VisualTestContext| {
+        workspace.read_with(cx, |workspace, _| {
+            let document = workspace.active().unwrap();
+            (document.view, document.pages.is_some(), document.preview.is_some())
+        })
+    };
+    assert_eq!(state(cx), (View::Text, false, false));
+    cx.simulate_keystrokes("ctrl-shift-m");
+    assert_eq!(state(cx), (View::Side, true, false));
 }

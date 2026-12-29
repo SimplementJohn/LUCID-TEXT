@@ -1,5 +1,7 @@
 //! The bytes of a file that is no text.
 
+use std::sync::Arc;
+
 use gpui_kit::*;
 use ui_kit::{fonts, theme, tr};
 
@@ -13,7 +15,7 @@ const SIZE: f32 = 13.;
 /// the `f32` of a list can tell apart.
 pub struct HexView {
     focus: FocusHandle,
-    bytes: Vec<u8>,
+    bytes: Arc<Vec<u8>>,
     /// Pixels above the view.
     above: f64,
     height: f64,
@@ -26,13 +28,17 @@ impl Focusable for HexView {
 }
 
 impl HexView {
-    pub fn new(bytes: Vec<u8>, cx: &mut Context<Self>) -> Self {
+    pub fn new(bytes: Arc<Vec<u8>>, cx: &mut Context<Self>) -> Self {
         Self {
             focus: cx.focus_handle(),
             bytes,
             above: 0.,
             height: 0.,
         }
+    }
+
+    pub fn bytes(&self) -> Arc<Vec<u8>> {
+        self.bytes.clone()
     }
 
     fn hidden(&self) -> f64 {
@@ -240,7 +246,7 @@ mod tests {
     #[gpui_kit::test]
     fn scrolls_to_the_end_of_a_large_file(cx: &mut TestAppContext) {
         let bytes: Vec<u8> = vec![7; 100_000_001];
-        let (view, cx) = cx.add_window_view(|_, cx| HexView::new(bytes, cx));
+        let (view, cx) = cx.add_window_view(|_, cx| HexView::new(Arc::new(bytes), cx));
         cx.run_until_parked();
         view.update_in(cx, |view, window, cx| {
             assert!(view.height > 0.);

@@ -1,6 +1,6 @@
 # Roadmap
 
-What we are building, in order. No dates. LUCID TEXT stays small and fast: what does not help to read or write a text stays out.
+What we are building, in order. No dates. LUCID-TEXT stays small and fast: what does not help to read or write a text stays out.
 
 ## 0.1: an editor you can use every day
 
@@ -14,7 +14,8 @@ The boxes are ticked once the code is there and was tried in the program.
 - [x] A Markdown preview, beside the text or alone
 - [x] Writing in the preview, and the preview on any side of the text
 - [x] A JSON file as a table, with a colour for each column
-- [x] A draw.io file as its drawing
+- [x] A draw.io file as its drawing, with the shapes of draw.io
+- [x] Pictures, SVG and PDF files, to look at
 - [x] Bytes of a file that is not text
 - [x] Installs itself for the current user
 - [x] Updates from GitHub, signed

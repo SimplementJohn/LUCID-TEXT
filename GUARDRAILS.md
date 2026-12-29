@@ -42,7 +42,7 @@ People trust an editor with the only copy of what they wrote. Speed and looks co
 ## The computer of the user
 
 1. Everything is for the current user, without administrator rights.
-2. LUCID TEXT is offered for text files. What opens a file is never changed unless the user chooses it.
+2. LUCID-TEXT is offered for text files. What opens a file is never changed unless the user chooses it.
 3. Uninstalling asks first, removes what installing wrote, and nothing else. Texts and settings stay.
 
 ## Never

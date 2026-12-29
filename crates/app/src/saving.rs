@@ -6,7 +6,14 @@ use files::{Content, Encoding, SaveError};
 use gpui_kit::*;
 use ui_kit::tr;
 
-use crate::{dialog::Choice, document::Document, workspace::Workspace};
+use crate::{dialog::Choice, document::Document, notice::Refusal, workspace::Workspace};
+
+/// What became of an open file.
+enum Found {
+    Changed,
+    Gone,
+    Back,
+}
 
 impl Workspace {
     /// At once and without a question, unless something would be lost. `closes`: the tab goes when it worked.
@@ -101,6 +108,7 @@ impl Workspace {
                         let (old, known) = (document.path.replace(path.clone()), document.stamp.replace(stamp));
                         let left = old.zip(known).filter(|_| document.is_draft && is_new);
                         document.is_draft = is_draft;
+                        document.refused = None;
                         // The folder of the pictures may be another one.
                         document.previewed = None;
                         let is_other_format = (document.encoding, document.line_ending) != (encoding, line_ending);
@@ -148,7 +156,8 @@ impl Workspace {
     ) {
         // Closing the tab then asks, with a way out that loses the changes.
         if let Some(document) = self.document_mut(id) {
-            document.refused = document.editor().map(|editor| editor.read(cx).version());
+            let refusal = crate::autosave::refusal(&error, false);
+            document.refused = document.editor().map(|editor| (editor.read(cx).version(), refusal));
         }
         let this = cx.weak_entity();
         let other_name = {
@@ -253,6 +262,7 @@ impl Workspace {
                             );
                         };
                         document.stamp = Some(loaded.stamp);
+                        document.refused = None;
                         document.encoding = encoding;
                         document.line_ending = line_ending;
                         if let Some(editor) = document.editor().cloned() {
@@ -286,28 +296,50 @@ impl Workspace {
             .documents
             .iter()
             .filter(|document| !document.is_saving && document.editor().is_some())
-            .filter_map(|document| Some((document.id, document.path.clone()?, document.stamp.clone()?)))
+            .filter_map(|document| {
+                let place = (document.path.clone()?, document.stamp.clone()?);
+                Some((document.id, place.0, place.1, document.refused.is_some()))
+            })
             .collect();
         cx.spawn_in(window, async move |this, cx| {
             let work = cx.background_executor().spawn(async move {
-                let look = |(id, path, known): (u64, PathBuf, files::Stamp)| match files::stamp(&path) {
-                    Ok(now) if now != known => Some((id, known, true)),
-                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => Some((id, known, false)),
-                    _ => None,
-                };
+                let look =
+                    |(id, path, known, was_refused): (u64, PathBuf, files::Stamp, bool)| match files::stamp(&path) {
+                        Ok(now) if now != known => Some((id, known, Found::Changed)),
+                        // A drive that was away, or a program that put the file back.
+                        Ok(_) if was_refused => Some((id, known, Found::Back)),
+                        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Some((id, known, Found::Gone)),
+                        _ => None,
+                    };
                 open.into_iter().filter_map(look).collect::<Vec<_>>()
             });
             let changed = work.await;
             _ = this.update_in(cx, |this, window, cx| {
-                for (id, known, is_there) in changed {
-                    let Some(document) = this.document(id) else { continue };
-                    // Saved by us meanwhile, or changed on both sides: then the next save asks.
-                    if document.stamp.as_ref() != Some(&known) || document.is_saving || document.is_modified(cx) {
+                for (id, known, found) in changed {
+                    let Some(document) = this.document_mut(id) else {
+                        continue;
+                    };
+                    // Saved by us meanwhile.
+                    if document.stamp.as_ref() != Some(&known) || document.is_saving {
                         continue;
                     }
-                    if is_there {
-                        this.reload(id, None, window, cx);
-                    } else if let Some(editor) = document.editor().cloned() {
+                    let version = document.editor().map(|editor| editor.read(cx).version());
+                    let refusal = match found {
+                        Found::Back => {
+                            document.refused = document.refused.filter(|(_, refusal)| *refusal == Refusal::Character);
+                            this.saves_soon(cx);
+                            continue;
+                        }
+                        Found::Changed if !document.is_modified(cx) => {
+                            this.reload(id, None, window, cx);
+                            continue;
+                        }
+                        // On both sides: the next save asks, and the strip says so already.
+                        Found::Changed => Refusal::Changed,
+                        Found::Gone => Refusal::Gone,
+                    };
+                    document.refused = version.map(|version| (version, refusal));
+                    if let Some(editor) = document.editor().cloned() {
                         editor.update(cx, |editor, cx| editor.mark_modified(cx));
                         this.show_tabs(cx);
                     }

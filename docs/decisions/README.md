@@ -25,3 +25,5 @@ Write one when a future contributor would otherwise have to guess. Skip it for a
 | [0009](0009-writing-in-the-preview.md) | Writing in the preview |
 | [0010](0010-automatic-saving.md) | Automatic saving |
 | [0011](0011-drafts.md) | Drafts, and both buttons on at first |
+| [0012](0012-shapes-of-draw-io.md) | The shapes of draw.io, inside the program |
+| [0013](0013-pictures-and-pdf.md) | Pictures, SVG and PDF, only to look at |

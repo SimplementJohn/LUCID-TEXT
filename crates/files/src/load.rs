@@ -107,6 +107,10 @@ fn read(path: &Path) -> io::Result<(Vec<u8>, Stamp)> {
 
 /// `None` for a binary file.
 fn detect(bytes: &[u8]) -> Option<(Encoding, Cow<'_, str>)> {
+    // It may begin with letters only, and its numbers are places in the file: written as a text, it would be broken.
+    if bytes.starts_with(b"%PDF-") {
+        return None;
+    }
     let read_as = |encoding: Encoding| {
         let text = encoding.decode(bytes.strip_prefix(encoding.mark())?)?;
         is_text(&text.as_bytes()[..text.len().min(HEAD)]).then_some((encoding, text))

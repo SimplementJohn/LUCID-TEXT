@@ -1,4 +1,4 @@
-//! LUCID TEXT: starts the program, opens its window, and connects the views.
+//! LUCID-TEXT: starts the program, opens its window, and connects the views.
 
 mod arguments;
 mod autosave;
@@ -7,6 +7,7 @@ mod demo;
 mod dialog;
 mod document;
 mod menu;
+mod notice;
 mod part;
 mod saving;
 mod session;
@@ -34,7 +35,7 @@ use win::single_instance::{self, Receiver, Start};
 pub use arguments::{Arguments, Demo};
 use workspace::Workspace;
 
-pub const NAME: &str = "LUCID TEXT";
+pub const NAME: &str = "LUCID-TEXT";
 /// Of the messages between two starts.
 const PROGRAM: &str = "LucidText";
 
@@ -119,8 +120,8 @@ pub fn start(line: Vec<PathBuf>) {
     {
         log::error!("the other program does not start: {error}");
         let text = tr(
-            "LUCID TEXT est en place, mais ne démarre pas. Lancez-le depuis le menu de vos applications.",
-            "LUCID TEXT is in place, but does not start. Start it from the menu of your applications.",
+            "LUCID-TEXT est en place, mais ne démarre pas. Lancez-le depuis le menu de vos applications.",
+            "LUCID-TEXT is in place, but does not start. Start it from the menu of your applications.",
         );
         win::window::tell(NAME, text, false);
     }

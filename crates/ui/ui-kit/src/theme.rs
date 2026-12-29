@@ -68,6 +68,9 @@ colours! {
     paper = rgb(0xffffff);
     /// Behind a dark picture, on the dark ground.
     picture_paper = rgb(0xd8dee9);
+    /// The squares behind what is clear in a picture: light, in the hue of the ground.
+    clear_light = rgb(0xc3cbd6);
+    clear_dark = rgb(0xaab4c1);
 
     // The setup, light as the other ones of Windows.
     setup_page = rgb(0xffffff);

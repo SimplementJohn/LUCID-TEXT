@@ -138,8 +138,12 @@ impl End {
     }
 }
 
-fn edge(form: Form, place: Rect, other: P) -> P {
+pub fn edge(form: Form, place: Rect, other: P) -> P {
     let center = place.center();
+    if form == Form::Bus {
+        // Straight to the bar.
+        return P::new(other.x.clamp(place.x, place.right()), center.y);
+    }
     let (dx, dy) = (other.x - center.x, other.y - center.y);
     let (across, down) = (place.w / 2., place.h / 2.);
     if (dx == 0. && dy == 0.) || across <= 0. || down <= 0. {

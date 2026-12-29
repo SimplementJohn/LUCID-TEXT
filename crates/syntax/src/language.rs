@@ -53,6 +53,7 @@ const ALSO: &[(&str, &str)] = &[
     ("manifest", "XML"),
     ("plist", "XML"),
     ("drawio", "XML"),
+    ("svg", "XML"),
     ("dio", "XML"),
     ("wxs", "XML"),
     ("cshtml", "HTML"),

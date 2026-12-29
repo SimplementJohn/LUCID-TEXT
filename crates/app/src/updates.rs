@@ -131,11 +131,19 @@ impl Workspace {
         cx.spawn(async move |this, cx| {
             cx.background_executor()
                 .spawn(async {
-                    if let Ok(program) = program() {
-                        updater::clean_up(&Paths::beside(&program));
+                    let program = program();
+                    if let Ok(program) = &program {
+                        updater::clean_up(&Paths::beside(program));
                     }
-                    if let Ok(installation) = Installation::for_user()
-                        && installation.is_running()
+                    let Ok(installation) = Installation::for_user() else {
+                        return;
+                    };
+                    if let Ok(program) = &program
+                        && let Err(error) = installation.forget_old_name(program)
+                    {
+                        log::warn!("the old name is still known: {error}");
+                    }
+                    if installation.is_running()
                         && let Err(error) = installation.refresh(crate::version())
                     {
                         log::warn!("the installation is not refreshed: {error}");
@@ -227,20 +235,20 @@ impl Workspace {
         let (title, text, main) = if is_ready {
             let text = if self.preferences.forget_tabs && self.preferences.auto_save {
                 tr(
-                    "LUCID TEXT enregistre vos textes, se ferme et se rouvre aussitôt avec les mêmes.",
-                    "LUCID TEXT saves your texts, closes, and opens again at once with the same ones.",
+                    "LUCID-TEXT enregistre vos textes, se ferme et se rouvre aussitôt avec les mêmes.",
+                    "LUCID-TEXT saves your texts, closes, and opens again at once with the same ones.",
                 )
             } else if self.preferences.forget_tabs {
                 tr(
-                    "LUCID TEXT se ferme et se rouvre aussitôt, avec les fichiers ouverts. Vos onglets ne sont pas \
+                    "LUCID-TEXT se ferme et se rouvre aussitôt, avec les fichiers ouverts. Vos onglets ne sont pas \
                      gardés : si un texte n'est pas enregistré, il vous sera d'abord demandé quoi en faire.",
-                    "LUCID TEXT closes and opens again at once, with the open files. Your tabs are not kept: if a text is \
+                    "LUCID-TEXT closes and opens again at once, with the open files. Your tabs are not kept: if a text is \
                      not saved, you are first asked what to do with it.",
                 )
             } else {
                 tr(
-                    "LUCID TEXT se ferme et se rouvre aussitôt, avec tous vos onglets et vos textes non enregistrés.",
-                    "LUCID TEXT closes and opens again at once, with all your tabs and the texts you did not save.",
+                    "LUCID-TEXT se ferme et se rouvre aussitôt, avec tous vos onglets et vos textes non enregistrés.",
+                    "LUCID-TEXT closes and opens again at once, with all your tabs and the texts you did not save.",
                 )
             };
             let title = tr("La version {} est prête", "Version {} is ready");
@@ -300,22 +308,22 @@ impl Workspace {
         ];
         let text = if cfg!(windows) {
             tr(
-                "LUCID TEXT sera copié dans vos programmes et ajouté au menu Démarrer, pour votre compte seulement, sans \
+                "LUCID-TEXT sera copié dans vos programmes et ajouté au menu Démarrer, pour votre compte seulement, sans \
                  droits d'administrateur. Il sera proposé dans « Ouvrir avec » pour les textes et les fichiers Markdown. \
                  Vous pourrez le désinstaller depuis les Paramètres de Windows.",
-                "LUCID TEXT will be copied to your programs and added to the Start menu, for your account only, without \
+                "LUCID-TEXT will be copied to your programs and added to the Start menu, for your account only, without \
                  administrator rights. It will be offered in \"Open with\" for texts and Markdown files. You can uninstall \
                  it from the Windows settings.",
             )
         } else {
             tr(
-                "LUCID TEXT sera copié dans votre dossier personnel et ajouté au menu de vos applications, sans droits \
+                "LUCID-TEXT sera copié dans votre dossier personnel et ajouté au menu de vos applications, sans droits \
                  d'administrateur.",
-                "LUCID TEXT will be copied to your home folder and added to the menu of your applications, without \
+                "LUCID-TEXT will be copied to your home folder and added to the menu of your applications, without \
                  administrator rights.",
             )
         };
-        let title = tr("Installer LUCID TEXT ?", "Install LUCID TEXT?");
+        let title = tr("Installer LUCID-TEXT ?", "Install LUCID-TEXT?");
         self.ask(title, text, choices, window, cx);
     }
 
@@ -347,7 +355,7 @@ impl Workspace {
     }
 
     fn installed(&mut self, program: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
-        let title = tr("LUCID TEXT est installé", "LUCID TEXT is installed");
+        let title = tr("LUCID-TEXT est installé", "LUCID-TEXT is installed");
         // The installed one goes on, so that the updates go to it.
         let reopens = tr(
             "La fenêtre se rouvre ensuite avec le programme installé, et vos onglets.",
@@ -363,8 +371,8 @@ impl Workspace {
             _ = this.update_in(cx, |this, window, cx| {
                 if is_default {
                     let text = tr(
-                        "Vos fichiers .md et .txt s'ouvrent déjà avec LUCID TEXT",
-                        "Your .md and .txt files open with LUCID TEXT already",
+                        "Vos fichiers .md et .txt s'ouvrent déjà avec LUCID-TEXT",
+                        "Your .md and .txt files open with LUCID-TEXT already",
                     );
                     return this.say(text, true, cx);
                 }
@@ -389,18 +397,18 @@ impl Workspace {
         }
         let how = if cfg!(windows) {
             tr(
-                "Pour ouvrir vos fichiers .md et .txt d'un double-clic avec LUCID TEXT, Windows demande que vous le \
-                 choisissiez vous-même. Dans la page qui s'ouvre, cherchez LUCID TEXT si toutes les applications sont \
-                 affichées. Cliquez sur .md, choisissez LUCID TEXT, puis « Définir par défaut ». Faites de même pour .txt \
+                "Pour ouvrir vos fichiers .md et .txt d'un double-clic avec LUCID-TEXT, Windows demande que vous le \
+                 choisissiez vous-même. Dans la page qui s'ouvre, cherchez LUCID-TEXT si toutes les applications sont \
+                 affichées. Cliquez sur .md, choisissez LUCID-TEXT, puis « Définir par défaut ». Faites de même pour .txt \
                  et les autres.",
-                "To open your .md and .txt files with LUCID TEXT by a double-click, Windows wants you to choose it \
-                 yourself. In the page that opens, look for LUCID TEXT if it shows every app. Click .md, choose LUCID \
-                 TEXT, then \"Set default\". Do the same for .txt and the others.",
+                "To open your .md and .txt files with LUCID-TEXT by a double-click, Windows wants you to choose it \
+                 yourself. In the page that opens, look for LUCID-TEXT if it shows every app. Click .md, choose \
+                 LUCID-TEXT, then \"Set default\". Do the same for .txt and the others.",
             )
         } else {
             tr(
-                "Voulez-vous que vos fichiers Markdown et texte s'ouvrent avec LUCID TEXT ?",
-                "Do you want your Markdown and text files to open with LUCID TEXT?",
+                "Voulez-vous que vos fichiers Markdown et texte s'ouvrent avec LUCID-TEXT ?",
+                "Do you want your Markdown and text files to open with LUCID-TEXT?",
             )
         };
         let (program, text) = match then {

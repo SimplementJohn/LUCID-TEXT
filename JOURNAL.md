@@ -1,14 +1,15 @@
 # Journal de bord
 
-Où en est LUCID TEXT, jour par jour. Le plus récent en premier. Les règles de tenue sont dans `CLAUDE.md`.
+Où en est LUCID-TEXT, jour par jour. Le plus récent en premier. Les règles de tenue sont dans `CLAUDE.md`.
 
 ## Où on en est
 
-- **Version publiée** : 0.10.0.
+- **Version publiée** : 0.11.0.
 - **Ensuite, dans l'ordre** (détail dans `ROADMAP.md`) :
-  1. [ ] Essayer sur Windows 10, un PC ARM et un vrai bureau Linux
-  2. [ ] Mesurer les chiffres du README sur de vrais ordinateurs
-  3. [ ] Exporter l'aperçu en HTML
+  1. [ ] 0.12.0 : lire les `.docx`, sommaire et feuille claire pour les PDF, démarrage encore plus rapide
+  2. [ ] Essayer sur Windows 10, un PC ARM et un vrai bureau Linux
+  3. [ ] Mesurer les chiffres du README sur de vrais ordinateurs
+  4. [ ] Exporter l'aperçu en HTML
 - **À savoir** : même base que RUSTY-RDC pour le dépôt, les mises à jour et l'installation. La clé de RUSTY-RDC ne sert jamais ici.
 
 ## 2026-12-29
@@ -40,6 +41,11 @@ Où en est LUCID TEXT, jour par jour. Le plus récent en premier. Les règles de
 - Version 0.9.0 : enregistrement automatique, un bouton disquette à côté du fantôme, éteint au départ. Essayé dans une vraie fenêtre : après une pause, à la fermeture, et avec le message d'extinction de Windows envoyé à la main. Pas essayé : une vraie extinction, une coupure de courant.
 - Mise à jour réelle de la 0.8.0 à la 0.9.0 : bonne. Enregistrement automatique essayé avec le programme publié.
 - Version 0.10.0 : un texte jamais enregistré devient un brouillon, dans un dossier à nous et dans Fichier > Récents. Disquette et fantôme activés au départ. Essayé dans une vraie fenêtre, comme au premier lancement : pause, fermeture aussitôt, retour par le menu.
+- Mise à jour réelle de la 0.9.0 à la 0.10.0 : bonne.
+- Version 0.11.0, schémas : les vraies formes et images de draw.io sont dans le programme. Un schéma réseau de deux pages comparé à draw.io : pratiquement pareil. La molette enfoncée déplace.
+- Version 0.11.0, images : PNG, JPEG, GIF, BMP, WebP, ICO, SVG et PDF s'ouvrent, en lecture seule. `Ctrl+Maj+M` montre le dessin d'un SVG à côté du texte.
+- Version 0.11.0, bandeau : il dit quand un texte n'a pas de place sur le PC, n'est gardé nulle part, ou n'a pas pu être enregistré.
+- Version 0.11.0, nom : « LUCID-TEXT » partout, aussi dans « Ouvrir avec ». Pas essayé : ce que l'Explorateur montre après la mise à jour d'une vraie installation.
 - Pas encore essayé : Windows 10, un PC ARM, un vrai bureau Linux, l'application par défaut sous Linux.
 
 ## 2026-12-28

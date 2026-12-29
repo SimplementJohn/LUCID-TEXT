@@ -6,7 +6,7 @@ use buffer::Rope;
 use editor::{Editor, EditorEvent};
 use files::{Content, Encoding, LineEnding, Loaded, Preferences, SavedTab, Side, Store};
 use gpui_kit::{prelude::*, *};
-use preview::{Caret, DiagramEvent, DiagramView, HexView, Preview, PreviewEvent, TableEvent, TableView};
+use preview::{Caret, DiagramEvent, DiagramView, HexView, PagesView, Preview, PreviewEvent, TableEvent, TableView};
 use tabs::{Tab, TabBar, TabEvent};
 use ui_kit::{fonts, theme, tr};
 
@@ -227,10 +227,19 @@ impl Workspace {
             self.add_text(path, Rope::from_str(demo::DIAGRAM), window, cx);
             self.set_view(View::Preview, window, cx);
         }
+        if demo == Demo::Svg {
+            let path = Some(PathBuf::from("lamp.svg"));
+            self.add_text(path, Rope::from_str(demo::SVG), window, cx);
+        }
+        if demo == Demo::Picture {
+            let view = cx.new(|cx| HexView::new(demo::PICTURE.to_vec().into(), cx));
+            self.add(Body::Bytes(view), Some(PathBuf::from("logo.png")), window, cx);
+            self.set_view(View::Preview, window, cx);
+        }
         if demo == Demo::Write {
             self.preferences.preview_side = Side::Below;
         }
-        if matches!(demo, Demo::Side | Demo::Write | Demo::Json) {
+        if matches!(demo, Demo::Side | Demo::Write | Demo::Json | Demo::Svg) {
             self.set_view(View::Side, window, cx);
         }
         self.show_tabs(cx);
@@ -253,7 +262,14 @@ impl Workspace {
                 }
             }
             // The setup has a window of its own.
-            Demo::Text | Demo::Side | Demo::Json | Demo::Diagram | Demo::Setup | Demo::Uninstall => {}
+            Demo::Text
+            | Demo::Side
+            | Demo::Json
+            | Demo::Diagram
+            | Demo::Svg
+            | Demo::Picture
+            | Demo::Setup
+            | Demo::Uninstall => {}
         });
     }
 
@@ -325,9 +341,11 @@ impl Workspace {
             preview: None,
             table: None,
             diagram: None,
+            pages: None,
             previewed: None,
             is_saving: false,
             refused: None,
+            hidden: None,
             subscriptions: Vec::new(),
         };
         self.documents.insert(place, document);
@@ -374,8 +392,19 @@ impl Workspace {
                 id
             }
             Content::Binary(bytes) => {
-                let view = cx.new(|cx| HexView::new(bytes, cx));
-                self.add(Body::Bytes(view), Some(path), window, cx)
+                let view = cx.new(|cx| HexView::new(bytes.into(), cx));
+                let id = self.add(Body::Bytes(view), Some(path), window, cx);
+                if self.document(id).is_some_and(|document| document.is_picture(cx)) {
+                    if let Some(document) = self.document_mut(id) {
+                        document.view = View::Preview;
+                    }
+                    // Of many tabs that come at once, only the one that is seen is read.
+                    if !self.is_together {
+                        self.show_preview(window, cx);
+                        self.focus_text(window, cx);
+                    }
+                }
+                id
             }
         };
         if let Some(document) = self.document_mut(id) {
@@ -404,8 +433,8 @@ impl Workspace {
             _ => return,
         };
         let Some(document) = self.document_mut(id) else { return };
-        document.view = View::from_number(tab.preview);
         if let Some(editor) = document.editor().cloned() {
+            document.view = View::from_number(tab.preview);
             editor.update(cx, |editor, cx| {
                 if let Some(language) = tab.language.as_deref().and_then(syntax::Language::named) {
                     editor.set_language(language, cx);
@@ -438,7 +467,10 @@ impl Workspace {
         }
         let table = document.table.as_ref().filter(|_| document.is_json(cx));
         let diagram = document.diagram.as_ref().filter(|_| document.is_diagram(cx));
+        let is_drawn = document.editor().is_none() || document.is_svg(cx);
+        let pages = document.pages.as_ref().filter(|_| is_drawn);
         let handle = match (&document.body, &document.preview, document.view) {
+            (_, _, View::Preview) if let Some(pages) = pages => pages.focus_handle(cx),
             (Body::Bytes(view), ..) => view.focus_handle(cx),
             (Body::Text(_), _, View::Preview) if let Some(diagram) = diagram => diagram.focus_handle(cx),
             (Body::Text(_), _, View::Preview) if let Some(table) = table => table.focus_handle(cx),
@@ -723,10 +755,14 @@ impl Workspace {
     pub fn set_view(&mut self, view: View, window: &mut Window, cx: &mut Context<Self>) {
         self.end_part(cx);
         let id = self.active;
-        if let Some(document) = self.document_mut(id)
-            && document.editor().is_some()
-        {
-            document.view = view;
+        let is_picture = self.document(id).is_some_and(|document| document.is_picture(cx));
+        if let Some(document) = self.document_mut(id) {
+            if document.editor().is_some() {
+                document.view = view;
+            } else if is_picture {
+                // Its bytes beside it would tell nothing.
+                document.view = if view == View::Text { View::Text } else { View::Preview };
+            }
         }
         self.show_preview(window, cx);
         self.focus_text(window, cx);
@@ -738,11 +774,32 @@ impl Workspace {
     fn show_preview(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (id, text_size) = (self.active, self.preferences.text_size);
         let Some(document) = self.document(id) else { return };
+        if document.view == View::Text {
+            return;
+        }
+        if let Body::Bytes(view) = &document.body {
+            if document.pages.is_none() {
+                let bytes = view.read(cx).bytes();
+                let pages = cx.new(PagesView::new);
+                pages.update(cx, |pages, cx| pages.set_bytes(bytes, cx));
+                if let Some(document) = self.document_mut(id) {
+                    document.pages = Some(pages);
+                }
+            }
+            return;
+        }
         let Some(editor) = document.editor().cloned() else {
             return;
         };
-        if document.view == View::Text {
-            return;
+        if document.is_svg(cx) {
+            if document.pages.is_none() {
+                let pages = cx.new(PagesView::new);
+                if let Some(document) = self.document_mut(id) {
+                    document.pages = Some(pages);
+                    document.previewed = None;
+                }
+            }
+            return self.feed_preview(id, cx);
         }
         if document.is_diagram(cx) {
             if document.diagram.is_none() {
@@ -818,6 +875,16 @@ impl Workspace {
         let Some(editor) = document.editor().cloned() else {
             return;
         };
+        if document.is_svg(cx) {
+            let version = editor.read(cx).version();
+            if let Some(pages) = document.pages.clone().filter(|_| document.view != View::Text)
+                && document.previewed.replace(version) != Some(version)
+            {
+                let text = editor.read(cx).text();
+                pages.update(cx, |pages, cx| pages.set_svg(text, cx));
+            }
+            return;
+        }
         if document.is_diagram(cx) {
             let version = editor.read(cx).version();
             if let Some(diagram) = document.diagram.clone().filter(|_| document.view != View::Text)
@@ -1041,7 +1108,12 @@ impl Workspace {
             ],
             2 => vec![
                 Item::new(
-                    if self.active().is_some_and(|document| document.is_diagram(cx)) {
+                    if self
+                        .active()
+                        .is_some_and(|document| document.is_svg(cx) || document.is_picture(cx))
+                    {
+                        tr("Image", "Picture")
+                    } else if self.active().is_some_and(|document| document.is_diagram(cx)) {
                         tr("Schéma draw.io", "draw.io Diagram")
                     } else if self.active().is_some_and(|document| document.is_json(cx)) {
                         tr("Tableau JSON", "JSON Table")
@@ -1051,7 +1123,7 @@ impl Workspace {
                     "Ctrl+Shift+M",
                     Command::NextPreview,
                 )
-                .enabled(has_text)
+                .enabled(has_text || self.active().is_some_and(|document| document.is_picture(cx)))
                 .checked(view != View::Text),
                 Item::Line,
                 Item::new(tr("Retour à la ligne", "Word Wrap"), "Alt+Z", Command::Wrap).checked(self.preferences.wrap),
@@ -1130,6 +1202,11 @@ impl Workspace {
                 if let Some(store) = &self.store {
                     cx.open_with_system(&store.drafts());
                 }
+            }
+            Command::HideNotice => self.hide_notice(cx),
+            Command::SaveByItself => {
+                self.tabs.update(cx, |tabs, cx| tabs.set_auto_save(true, cx));
+                self.set_auto_save(true, cx);
             }
             Command::ClearRecent => {
                 self.recent.clear();
@@ -1476,10 +1553,20 @@ impl Workspace {
             return div().into_any_element();
         };
         let editor = match &document.body {
-            Body::Bytes(view) => return view.clone().into_any_element(),
+            Body::Bytes(view) => {
+                return match &document.pages {
+                    Some(pages) if document.view == View::Preview => {
+                        let pages = AnyView::from(pages.clone());
+                        pages.cached(StyleRefinement::default().size_full()).into_any_element()
+                    }
+                    _ => view.clone().into_any_element(),
+                };
+            }
             Body::Text(editor) => editor.clone(),
         };
-        let shown = if document.is_diagram(cx) {
+        let shown = if document.is_svg(cx) {
+            document.pages.clone().map(AnyView::from)
+        } else if document.is_diagram(cx) {
             document.diagram.clone().map(AnyView::from)
         } else if document.is_json(cx) {
             document.table.clone().map(AnyView::from)
@@ -1638,6 +1725,7 @@ impl Render for Workspace {
                     .cached(StyleRefinement::default().flex_none().w_full().h(px(tabs::HEIGHT))),
             )
             .children(self.strip(cx))
+            .children(self.notice_strip(cx))
             .child(div().flex_1().min_h_0().w_full().child(self.body(cx)))
             .child(self.status_bar(cx))
             .children(self.menu.as_ref().map(|(_, menu, _)| menu.clone()))

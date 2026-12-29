@@ -30,7 +30,9 @@ use crate::{
     shell,
 };
 
-const NAME: &str = "LUCID TEXT";
+const NAME: &str = "LUCID-TEXT";
+/// What it was called up to 0.10: its shortcuts and its entry would stay beside the new ones.
+const OLD_NAME: &str = "LUCID TEXT";
 const FOLDER: &str = "Lucid Text";
 const EXE: &str = "lucid-text.exe";
 /// Our keys under `Software` and in the list of installed programs.
@@ -40,7 +42,7 @@ const FILE_KIND: &str = "LucidText.Document";
 /// Those that say whether it is the default program.
 const MAIN_EXTENSIONS: [&str; 2] = [".md", ".txt"];
 /// Those it is offered for.
-const EXTENSIONS: [&str; 34] = [
+const EXTENSIONS: [&str; 44] = [
     ".md",
     ".markdown",
     ".txt",
@@ -75,6 +77,16 @@ const EXTENSIONS: [&str; 34] = [
     ".sql",
     ".diff",
     ".patch",
+    ".svg",
+    ".pdf",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".gif",
+    ".bmp",
+    ".ico",
+    ".webp",
+    ".dio",
 ];
 
 /// Where everything goes. The tests have their own.
@@ -134,7 +146,8 @@ impl Installation {
             return Err(error);
         }
         self.register(version)?;
-        shortcut(&self.shortcut(), &target)
+        shortcut(&self.shortcut(), &target)?;
+        self.leave_old_name()
     }
 
     /// Only when the user wants it. [`Self::uninstall`] removes it.
@@ -147,7 +160,39 @@ impl Installation {
         if string(&self.entry(), "DisplayVersion").as_deref() == Some(version) {
             return Ok(());
         }
-        self.register(version)
+        self.register(version)?;
+        self.leave_old_name()
+    }
+
+    /// The shortcuts keep their place on the Desktop: they get the new name.
+    fn leave_old_name(&self) -> io::Result<()> {
+        delete_value(&self.registered(), OLD_NAME)?;
+        for new in [self.shortcut(), self.desktop_shortcut()] {
+            let old = new.with_file_name(format!("{OLD_NAME}.lnk"));
+            if old.exists() {
+                if new.exists() {
+                    fs::remove_file(old)?;
+                } else {
+                    fs::rename(old, new)?;
+                }
+            }
+        }
+        self.forget_old_name(&self.program())?;
+        tell_explorer();
+        Ok(())
+    }
+
+    /// Explorer remembers the name of each program that it once offered, also of a copy that is not installed.
+    pub fn forget_old_name(&self, program: &Path) -> io::Result<()> {
+        let names = format!(
+            r"{}\Classes\Local Settings\Software\Microsoft\Windows\Shell\MuiCache",
+            self.software
+        );
+        let program = format!("{}.FriendlyAppName", program.display());
+        if string(&names, &program).as_deref() == Some(OLD_NAME) {
+            delete_value(&names, &program)?;
+        }
+        Ok(())
     }
 
     /// Removes what [`Self::install`] wrote. The texts and the settings of the user stay.
@@ -161,6 +206,7 @@ impl Installation {
             delete_if_empty(&offered);
             delete_if_empty(&format!(r"{}\Classes\{extension}", self.software));
         }
+        self.leave_old_name()?;
         delete_value(&self.registered(), NAME)?;
         tell_explorer();
         for shortcut in [self.shortcut(), self.desktop_shortcut()] {
@@ -222,6 +268,8 @@ impl Installation {
 
         set_string(&kind, "", tr("Document texte", "Text document"))?;
         set_string(&format!(r"{kind}\DefaultIcon"), "", &format!("{program},0"))?;
+        // What "Open with" shows.
+        set_string(&format!(r"{kind}\shell\open"), "FriendlyAppName", NAME)?;
         set_string(&format!(r"{kind}\shell\open\command"), "", &format!("{quoted} \"%1\""))?;
 
         set_string(&capabilities, "ApplicationName", NAME)?;
@@ -422,6 +470,33 @@ mod tests {
         }
         // From a second window of the settings.
         test.installation.uninstall().unwrap();
+    }
+
+    #[test]
+    fn the_name_of_older_versions_goes_away() {
+        let test = Test::new("name");
+        let source = test.folder.path().join("downloaded.exe");
+        fs::write(&source, "program").unwrap();
+        test.installation.install(&source, "0.10.0").unwrap();
+        let old = |new: PathBuf| new.with_file_name(format!("{OLD_NAME}.lnk"));
+        let (menu, desktop) = (test.installation.shortcut(), test.installation.desktop_shortcut());
+        fs::rename(&menu, old(menu.clone())).unwrap();
+        fs::write(old(desktop.clone()), "").unwrap();
+        set_string(&test.installation.registered(), OLD_NAME, "").unwrap();
+        test.installation.refresh("0.11.0").unwrap();
+        assert!(menu.exists() && desktop.exists());
+        assert!(!old(menu).exists() && !old(desktop).exists());
+        assert_eq!(test.read("RegisteredApplications", OLD_NAME), None);
+        assert!(test.read("RegisteredApplications", NAME).is_some());
+        // What Explorer remembers goes only when it is the old name.
+        let names = r"Classes\Local Settings\Software\Microsoft\Windows\Shell\MuiCache";
+        let copy = Path::new(r"D:\copy\lucid-text.exe");
+        let value = format!("{}.FriendlyAppName", copy.display());
+        for (name, left) in [(OLD_NAME, None), ("Mine", Some("Mine"))] {
+            set_string(&format!(r"{}\{names}", test.installation.software), &value, name).unwrap();
+            test.installation.forget_old_name(copy).unwrap();
+            assert_eq!(test.read(names, &value).as_deref(), left);
+        }
     }
 
     #[test]

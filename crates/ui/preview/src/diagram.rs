@@ -1,7 +1,10 @@
 //! A draw.io file as its drawing. It is only read: the text of the file stays as it is.
 
+use std::borrow::Cow;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::thread::available_parallelism;
 use std::time::Duration;
 
 use gpui_kit::{prelude::*, *};
@@ -13,14 +16,12 @@ use crate::dusk;
 use crate::outline::outline;
 use crate::pictures::{self, Loaded};
 use crate::route::{P, Rect};
+use crate::stage::{Fit, Stage, button};
 
 const DELAY: Duration = Duration::from_millis(300);
 const LARGEST: usize = 64 << 20;
 /// In memory, of all the pictures of a file.
 const MOST_PICTURES: usize = 256 << 20;
-const ZOOM: std::ops::RangeInclusive<f32> = 0.02..=8.;
-/// Around the drawing, in its own pixels.
-const MARGIN: f32 = 24.;
 /// Smaller letters are not drawn: nobody could read them.
 const SMALLEST_TEXT: f32 = 2.5;
 const LINE: f32 = 1.2;
@@ -47,12 +48,13 @@ struct Drawing {
     sheets: Vec<Sheet>,
     /// The same ones in the colours of the program.
     dusk: Vec<Sheet>,
-    /// Of each sheet.
-    pictures: Vec<Vec<Option<Shown>>>,
+    pictures: Vec<Option<Shown>>,
 }
 
 struct Shown {
     loaded: Loaded,
+    /// In the colours of the program, if it has any of its own.
+    dusk: Option<Loaded>,
     /// Dark lines on nothing, which a dark ground would hide.
     needs_paper: bool,
 }
@@ -65,13 +67,7 @@ pub struct DiagramView {
     sheet: usize,
     trouble: Option<Trouble>,
     is_light: bool,
-    zoom: f32,
-    /// The point of the drawing in the corner of the view.
-    corner: P,
-    /// All of it is in view, whatever the size of the window.
-    fits: bool,
-    view: Bounds<Pixels>,
-    dragged: Option<Point<Pixels>>,
+    stage: Stage,
     reading: Task<()>,
 }
 
@@ -95,11 +91,7 @@ impl DiagramView {
             sheet: 0,
             trouble: None,
             is_light: false,
-            zoom: 1.,
-            corner: P::default(),
-            fits: true,
-            view: Bounds::default(),
-            dragged: None,
+            stage: Stage::new(Fit::Whole),
             reading: Task::ready(()),
         }
     }
@@ -123,26 +115,14 @@ impl DiagramView {
                 if text.len() > LARGEST {
                     return Err(Trouble::TooLarge);
                 }
-                let sheets = drawio::read(&text.to_string()).filter(|sheets| !sheets.is_empty());
-                let mut sheets = sheets.ok_or(Trouble::NoDiagram)?;
-                let mut used = 0;
-                let mut load = |picture: drawio::Picture| {
-                    if used > MOST_PICTURES {
-                        return None;
-                    }
-                    let svg = svg.clone();
-                    let load = AssertUnwindSafe(|| pictures::read(picture.bytes, picture.is_svg, svg));
-                    let loaded = catch_unwind(load).ok().flatten()?;
-                    used += loaded.bytes;
-                    let needs_paper = is_dark_on_nothing(&loaded);
-                    Some(Shown { loaded, needs_paper })
-                };
-                let pictures = sheets
-                    .iter_mut()
-                    .map(|sheet| std::mem::take(&mut sheet.pictures).into_iter().map(&mut load).collect())
-                    .collect();
-                let dusk = sheets.iter().map(|sheet| dusk::sheet(sheet, paper)).collect();
-                Ok(Drawing { sheets, dusk, pictures })
+                let read = drawio::read(&text.to_string(), paper).filter(|read| !read.sheets.is_empty());
+                let read = read.ok_or(Trouble::NoDiagram)?;
+                let dusk = read.sheets.iter().map(|sheet| dusk::sheet(sheet, paper)).collect();
+                Ok(Drawing {
+                    sheets: read.sheets,
+                    dusk,
+                    pictures: load(read.pictures, &svg),
+                })
             });
             let read = read.await;
             view.update(cx, |view, cx| {
@@ -153,7 +133,7 @@ impl DiagramView {
                         if let Some(old) = view.drawing.replace(Arc::new(drawing)) {
                             forget(&old, cx);
                         }
-                        view.fit_again();
+                        view.place_again();
                     }
                     // The last drawing stays: a text is not whole while somebody writes it.
                     Err(trouble) => view.trouble = Some(trouble),
@@ -164,74 +144,31 @@ impl DiagramView {
         });
     }
 
-    fn sheet(&self) -> Option<&Sheet> {
-        self.drawing.as_ref()?.sheets.get(self.sheet)
+    fn place_again(&mut self) {
+        let sheets = self.drawing.as_ref().map(|drawing| &drawing.sheets);
+        if let Some(sheet) = sheets.and_then(|sheets| sheets.get(self.sheet)) {
+            self.stage.set_place(sheet.place);
+        }
     }
 
     fn show_sheet(&mut self, sheet: usize, cx: &mut Context<Self>) {
         let count = self.drawing.as_ref().map_or(0, |drawing| drawing.sheets.len());
         if sheet < count {
             self.sheet = sheet;
-            self.fit(cx);
+            self.place_again();
+            self.stage.fit();
+            cx.notify();
         }
+    }
+
+    fn zoom_by(&mut self, factor: f32, cx: &mut Context<Self>) {
+        self.stage.zoom_by(factor, self.stage.view.center());
+        cx.notify();
     }
 
     fn fit(&mut self, cx: &mut Context<Self>) {
-        self.fits = true;
-        self.fit_again();
+        self.stage.fit();
         cx.notify();
-    }
-
-    fn fit_again(&mut self) {
-        let Some(place) = self.sheet().map(|sheet| sheet.place).filter(|_| self.fits) else {
-            return;
-        };
-        let (width, height) = (f32::from(self.view.size.width), f32::from(self.view.size.height));
-        if width <= 0. || height <= 0. {
-            return;
-        }
-        let zoom = (width / (place.w + 2. * MARGIN)).min(height / (place.h + 2. * MARGIN));
-        self.zoom = zoom.clamp(*ZOOM.start(), 1.);
-        let center = place.center();
-        self.corner = P::new(center.x - width / self.zoom / 2., center.y - height / self.zoom / 2.);
-    }
-
-    /// The point of the drawing under `at` stays there.
-    fn zoom_by(&mut self, factor: f32, at: Point<Pixels>, cx: &mut Context<Self>) {
-        let zoom = (self.zoom * factor).clamp(*ZOOM.start(), *ZOOM.end());
-        let within = at - self.view.origin;
-        let moved = 1. / self.zoom - 1. / zoom;
-        self.fits = false;
-        self.zoom = zoom;
-        self.move_to(
-            self.corner + P::new(f32::from(within.x) * moved, f32::from(within.y) * moved),
-            cx,
-        );
-    }
-
-    /// Some of the drawing always stays in view.
-    fn move_to(&mut self, corner: P, cx: &mut Context<Self>) {
-        let Some(place) = self.sheet().map(|sheet| sheet.place) else {
-            return;
-        };
-        let size = self.view.size.map(|side| f32::from(side) / self.zoom);
-        let some = 60. / self.zoom;
-        self.corner = P::new(
-            corner.x.clamp(
-                place.x - (size.width - some).max(0.),
-                (place.right() - some).max(place.x),
-            ),
-            corner.y.clamp(
-                place.y - (size.height - some).max(0.),
-                (place.bottom() - some).max(place.y),
-            ),
-        );
-        self.fits = false;
-        cx.notify();
-    }
-
-    fn move_by(&mut self, across: f32, down: f32, cx: &mut Context<Self>) {
-        self.move_to(self.corner + P::new(across / self.zoom, down / self.zoom), cx);
     }
 
     fn key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
@@ -239,44 +176,15 @@ impl DiagramView {
         if key.modifiers.control || key.modifiers.alt || key.modifiers.platform {
             return;
         }
-        let center = self.view.center();
         match key.key.as_str() {
-            "left" => self.move_by(-60., 0., cx),
-            "right" => self.move_by(60., 0., cx),
-            "up" => self.move_by(0., -60., cx),
-            "down" => self.move_by(0., 60., cx),
-            "+" | "=" => self.zoom_by(1.25, center, cx),
-            "-" => self.zoom_by(0.8, center, cx),
-            "0" | "home" => self.fit(cx),
+            "home" => self.stage.fit(),
             "pagedown" => self.show_sheet(self.sheet + 1, cx),
             "pageup" => self.show_sheet(self.sheet.saturating_sub(1), cx),
+            key if self.stage.key(key) => {}
             _ => return,
         }
         cx.stop_propagation();
-    }
-
-    fn wheel(&mut self, event: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
-        cx.stop_propagation();
-        let moved = event.delta.pixel_delta(px(40.));
-        let (mut side, mut down) = (f32::from(moved.x), f32::from(moved.y));
-        if event.modifiers.control {
-            return self.zoom_by((down / 300.).clamp(-1., 1.).exp(), event.position, cx);
-        }
-        if event.modifiers.shift && side == 0. {
-            (side, down) = (down, 0.);
-        }
-        self.move_by(-side, -down, cx);
-    }
-
-    fn drag(&mut self, event: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
-        if event.pressed_button != Some(MouseButton::Left) {
-            self.dragged = None;
-        }
-        if let Some(last) = self.dragged {
-            let moved = last - event.position;
-            self.dragged = Some(event.position);
-            self.move_by(moved.x.into(), moved.y.into(), cx);
-        }
+        cx.notify();
     }
 
     fn moon(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -342,21 +250,6 @@ impl DiagramView {
                         .on_click(cx.listener(move |view, _, _, cx| view.show_sheet(index, cx)))
                 })
         });
-        let button = |id: &'static str, text: SharedString| {
-            div()
-                .id(id)
-                .flex_none()
-                .min_w(px(24.))
-                .h(px(22.))
-                .px(px(7.))
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(px(4.))
-                .cursor_pointer()
-                .hover(|button| button.bg(theme::button_hover()))
-                .child(text)
-        };
         let trouble = self.trouble.map(|trouble| match trouble {
             Trouble::NoDiagram => tr(
                 "Ce texte n’est pas un schéma draw.io",
@@ -364,7 +257,7 @@ impl DiagramView {
             ),
             Trouble::TooLarge => tr("Trop grand pour un schéma (64 Mo)", "Too large for a diagram (64 MB)"),
         });
-        let percent = format!("{} %", (self.zoom * 100.).round());
+        let percent = format!("{} %", (self.stage.zoom * 100.).round());
         div()
             .flex_none()
             .h(px(32.))
@@ -385,13 +278,9 @@ impl DiagramView {
             .children(trouble.map(|text| div().flex_none().text_color(theme::danger()).child(text)))
             .when(self.drawing.is_some(), |head| {
                 head.child(self.moon(cx))
-                    .child(button("smaller", "−".into()).on_click(cx.listener(|view, _, _, cx| {
-                        view.zoom_by(0.8, view.view.center(), cx);
-                    })))
-                    .child(button("all", percent.into()).on_click(cx.listener(|view, _, _, cx| view.fit(cx))))
-                    .child(button("larger", "+".into()).on_click(cx.listener(|view, _, _, cx| {
-                        view.zoom_by(1.25, view.view.center(), cx);
-                    })))
+                    .child(button("smaller", "−").on_click(cx.listener(|view, _, _, cx| view.zoom_by(0.8, cx))))
+                    .child(button("all", percent).on_click(cx.listener(|view, _, _, cx| view.fit(cx))))
+                    .child(button("larger", "+").on_click(cx.listener(|view, _, _, cx| view.zoom_by(1.25, cx))))
             })
     }
 }
@@ -424,6 +313,48 @@ fn crescent(colour: Rgba) -> impl IntoElement {
     .inset_0()
 }
 
+/// On several processors: a file may have hundreds of them.
+fn load(pictures: Vec<drawio::Picture>, svg: &SvgRenderer) -> Vec<Option<Shown>> {
+    let used = AtomicUsize::new(0);
+    let read = |bytes: Cow<'static, [u8]>, is_svg: bool| {
+        if used.load(Ordering::Relaxed) > MOST_PICTURES {
+            return None;
+        }
+        let read = AssertUnwindSafe(|| pictures::read(bytes.into_owned(), is_svg, svg.clone()));
+        let loaded = catch_unwind(read).ok().flatten()?;
+        used.fetch_add(loaded.bytes, Ordering::Relaxed);
+        Some(loaded)
+    };
+    let one = |picture: drawio::Picture| {
+        let loaded = read(picture.bytes, picture.is_svg)?;
+        let dusk = picture.dusk.and_then(|bytes| read(bytes.into(), true));
+        let needs_paper = dusk.is_none() && is_dark_on_nothing(&loaded);
+        Some(Shown {
+            loaded,
+            dusk,
+            needs_paper,
+        })
+    };
+    let threads = available_parallelism().map_or(1, usize::from).clamp(1, 8);
+    let share = pictures.len().div_ceil(threads).max(1);
+    let shares: Vec<Vec<_>> = pictures.chunks(share).map(<[_]>::to_vec).collect();
+    std::thread::scope(|scope| {
+        let work = shares.into_iter().map(|share| {
+            let one = &one;
+            (
+                share.len(),
+                scope.spawn(move || share.into_iter().map(one).collect::<Vec<_>>()),
+            )
+        });
+        let work: Vec<_> = work.collect();
+        let done = work.into_iter().flat_map(|(count, work)| {
+            // Without the pictures of one that failed.
+            work.join().unwrap_or_else(|_| (0..count).map(|_| None).collect())
+        });
+        done.collect()
+    })
+}
+
 /// By some of its pixels.
 fn is_dark_on_nothing(loaded: &Loaded) -> bool {
     let pixels = loaded.image.as_bytes(0).unwrap_or_default().as_chunks::<4>().0;
@@ -432,16 +363,18 @@ fn is_dark_on_nothing(loaded: &Loaded) -> bool {
         seen += 1;
         if *opaque < 40 {
             nothing += 1;
-        } else if (u32::from(*blue) + u32::from(*green) + u32::from(*red)) / 3 < 90 {
+        } else if *blue.max(green).max(red) < 100 {
             dark += 1;
         }
     }
-    nothing * 10 > seen && dark * 5 > seen - nothing
+    nothing * 10 > seen && dark * 2 > seen - nothing
 }
 
 fn forget(drawing: &Drawing, cx: &mut App) {
-    for shown in drawing.pictures.iter().flatten().flatten() {
-        cx.drop_image(shown.loaded.image.clone(), None);
+    for shown in drawing.pictures.iter().flatten() {
+        for image in [&shown.loaded].into_iter().chain(&shown.dusk).flat_map(Loaded::images) {
+            cx.drop_image(image.clone(), None);
+        }
     }
 }
 
@@ -452,33 +385,24 @@ impl Render for DiagramView {
         let page = canvas(
             move |bounds, _, cx| {
                 view.update(cx, |view, _| {
-                    if view.view != bounds {
-                        view.view = bounds;
-                        view.fit_again();
-                    }
-                    (view.corner, view.zoom)
+                    view.stage.set_view(bounds);
+                    (view.stage.corner, view.stage.zoom, view.stage.seen())
                 })
             },
-            move |bounds, (corner, zoom), window, cx| {
+            move |bounds, (corner, zoom, seen), window, cx| {
                 let Some(drawing) = drawing else { return };
                 let pen = Pen {
                     origin: bounds.origin,
                     corner,
                     zoom,
-                    pictures: &drawing.pictures[sheet],
+                    pictures: &drawing.pictures,
                     is_light,
-                };
-                let seen = Rect {
-                    x: corner.x,
-                    y: corner.y,
-                    w: f32::from(bounds.size.width) / zoom,
-                    h: f32::from(bounds.size.height) / zoom,
                 };
                 let sheets = if is_light { &drawing.sheets } else { &drawing.dusk };
                 let items = &sheets[sheet].items;
                 let label = |item: &Item, window: &mut Window, cx: &mut App| {
                     if let Some(label) = &item.label
-                        && touches(label.reach(), seen, 20.)
+                        && touches(label.reach, seen, 20.)
                     {
                         pen.label(label, window, cx);
                     }
@@ -518,13 +442,17 @@ impl Render for DiagramView {
                     .min_h_0()
                     .overflow_hidden()
                     .map(|page| {
-                        if self.dragged.is_some() {
+                        if self.stage.is_dragged() {
                             page.cursor_grabbing()
                         } else {
                             page.cursor_grab()
                         }
                     })
-                    .on_scroll(cx.listener(Self::wheel))
+                    .on_scroll(cx.listener(|view, event: &ScrollEvent, _, cx| {
+                        cx.stop_propagation();
+                        view.stage.wheel(event, false);
+                        cx.notify();
+                    }))
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(|view, event: &MouseDownEvent, window, cx| {
@@ -532,15 +460,35 @@ impl Render for DiagramView {
                             if event.click_count == 2 {
                                 return view.fit(cx);
                             }
-                            view.dragged = Some(event.position);
+                            view.stage.press(event.position);
                             cx.notify();
                         }),
                     )
-                    .on_mouse_move(cx.listener(Self::drag))
+                    // The wheel held down moves it too, as in draw.io.
+                    .on_mouse_down(
+                        MouseButton::Middle,
+                        cx.listener(|view, event: &MouseDownEvent, window, cx| {
+                            window.focus(&view.focus, cx);
+                            view.stage.press(event.position);
+                            cx.notify();
+                        }),
+                    )
+                    .on_mouse_up(
+                        MouseButton::Middle,
+                        cx.listener(|view, _, _, cx| {
+                            view.stage.release();
+                            cx.notify();
+                        }),
+                    )
+                    .on_mouse_move(cx.listener(|view, event: &MouseMoveEvent, _, cx| {
+                        if view.stage.drag(event) {
+                            cx.notify();
+                        }
+                    }))
                     .on_mouse_up(
                         MouseButton::Left,
                         cx.listener(|view, _, _, cx| {
-                            view.dragged = None;
+                            view.stage.release();
                             cx.notify();
                         }),
                     )
@@ -604,27 +552,47 @@ impl Pen<'_> {
 
     fn item(&self, item: &Item, window: &mut Window) {
         match &item.shape {
-            Shape::Picture(index) => {
-                let Some(Some(Shown { loaded, needs_paper })) = self.pictures.get(*index) else {
+            Shape::Picture {
+                index,
+                place,
+                stretches,
+            } => {
+                if item.fill.is_some() || item.stroke.is_some() {
+                    self.form(item, Form::Box, 0, 0., window);
+                }
+                let Some(Some(shown)) = self.pictures.get(*index) else {
                     return;
                 };
+                let loaded = shown.dusk.as_ref().filter(|_| !self.is_light).unwrap_or(&shown.loaded);
                 // Whole, in the middle of its place.
-                let place = item.place;
-                let share = (place.w / loaded.width).min(place.h / loaded.height);
-                let (w, h) = (loaded.width * share, loaded.height * share);
-                let center = place.center();
-                let place = Rect {
-                    x: center.x - w / 2.,
-                    y: center.y - h / 2.,
-                    w,
-                    h,
-                };
+                let mut place = *place;
+                if !stretches {
+                    let share = (place.w / loaded.width).min(place.h / loaded.height);
+                    let (w, h) = (loaded.width * share, loaded.height * share);
+                    let center = place.center();
+                    place = Rect {
+                        x: center.x - w / 2.,
+                        y: center.y - h / 2.,
+                        w,
+                        h,
+                    };
+                }
                 let bounds = self.bounds(place);
-                if *needs_paper && !self.is_light {
+                if shown.needs_paper && !self.is_light && item.fill.is_none() {
                     let around = bounds.dilate(px(3. * self.zoom));
                     window.paint_quad(fill(around, theme::picture_paper()).corner_radii(px(4. * self.zoom)));
                 }
-                _ = window.paint_image(bounds, bounds, Corners::default(), loaded.image.clone(), 0, false);
+                let image = loaded
+                    .fitting(f32::from(bounds.size.width) * window.scale_factor())
+                    .clone();
+                _ = window.paint_image(bounds, bounds, Corners::default(), image, 0, false);
+            }
+            Shape::Area(points) => {
+                if let Some(fill) = item.fill {
+                    self.fill(points, fill, window);
+                }
+                let around = [points.as_slice(), &points[..1]].concat();
+                self.stroke(&around, item, false, false, window);
             }
             Shape::Form { form, quarters, turned } => self.form(item, *form, *quarters, *turned, window),
             Shape::Line {
@@ -669,6 +637,9 @@ impl Pen<'_> {
             return;
         }
         let mut outline = outline(form, item.place, quarters, turned);
+        for (points, fill) in outline.area.iter().zip(item.fill) {
+            self.fill(points, fill, window);
+        }
         for points in &mut outline.closed {
             if let Some(fill) = item.fill {
                 self.fill(points, fill, window);
@@ -783,7 +754,7 @@ impl Pen<'_> {
             }
         };
         let line = Item {
-            shape: Shape::Picture(0),
+            shape: Shape::Area(Vec::new()),
             place: Rect::default(),
             fill: None,
             stroke: Some(colour),
@@ -803,47 +774,30 @@ impl Pen<'_> {
     }
 
     fn label(&self, label: &Label, window: &mut Window, cx: &mut App) {
-        let size = label.size * self.zoom;
-        if size < SMALLEST_TEXT {
+        let sizes = label.lines.iter().map(|line| line.size);
+        let largest = sizes.fold(0., f32::max) * self.zoom;
+        if largest < SMALLEST_TEXT {
             return;
         }
-        let colour: Hsla = rgba(label.colour).into();
-        let text: SharedString = label.text.clone().into();
-        let run = TextRun {
-            len: text.len(),
-            font: Font {
-                weight: if label.bold {
-                    FontWeight::BOLD
-                } else {
-                    FontWeight::NORMAL
-                },
-                style: if label.italic {
-                    FontStyle::Italic
-                } else {
-                    FontStyle::Normal
-                },
-                ..font(fonts::TEXT)
-            },
-            color: colour,
-            background_color: None,
-            underline: label.underline.then(|| UnderlineStyle {
-                thickness: px(1.),
-                color: Some(colour),
-                wavy: false,
-            }),
-            strikethrough: None,
-        };
         let inset = if label.place.w > 0. { INSET * self.zoom } else { 0. };
         let place = self.bounds(label.place);
-        let room = (place.size.width - px(2. * inset)).max(px(size));
+        let room = (place.size.width - px(2. * inset)).max(px(largest));
         let wrap = label.wraps.then_some(room);
-        let Ok(lines) = window.text_system().shape_text(text, px(size), &[run], wrap, None) else {
-            return;
-        };
-        let height = px(size * LINE);
-        let sizes: Vec<_> = lines.iter().map(|line| line.size(height)).collect();
-        let high = sizes.iter().map(|size| size.height).sum::<Pixels>();
-        let wide = sizes.iter().map(|size| size.width).max().unwrap_or_default();
+        let mut lines = Vec::with_capacity(label.lines.len());
+        for line in &label.lines {
+            let runs: Vec<TextRun> = line.runs.iter().map(run).collect();
+            let size = px(line.size * self.zoom);
+            let height = size * LINE;
+            let shaped = window
+                .text_system()
+                .shape_text(line.text.clone().into(), size, &runs, wrap, None);
+            for line in shaped.into_iter().flatten() {
+                let size = line.size(height);
+                lines.push((line, size, height));
+            }
+        }
+        let high = lines.iter().map(|(_, size, _)| size.height).sum::<Pixels>();
+        let wide = lines.iter().map(|(_, size, _)| size.width).max().unwrap_or_default();
         let mut top = match label.down {
             Down::Top => place.top() + px(inset),
             Down::Middle => place.center().y - high / 2.,
@@ -858,23 +812,48 @@ impl Pen<'_> {
             let behind = Bounds::new(gpui_kit::point(left(wide), top), gpui_kit::size(wide, high));
             // A little air around the letters.
             let air = Edges {
-                left: px(size * 0.25),
-                right: px(size * 0.25),
+                left: px(largest * 0.25),
+                right: px(largest * 0.25),
                 ..Default::default()
             };
-            window.paint_quad(fill(behind.extend(air), rgba(ground)).corner_radii(px(size * 0.25)));
+            window.paint_quad(fill(behind.extend(air), rgba(ground)).corner_radii(px(largest * 0.25)));
         }
         let align = match label.across {
             Across::Left => TextAlign::Left,
             Across::Middle => TextAlign::Center,
             Across::Right => TextAlign::Right,
         };
-        for (line, size) in lines.iter().zip(sizes) {
+        for (line, size, height) in lines {
             let width = wrap.unwrap_or(size.width);
             let bounds = Bounds::new(gpui_kit::point(left(width), top), gpui_kit::size(width, size.height));
+            _ = line.paint_background(bounds.origin, height, align, Some(bounds), window, cx);
             _ = line.paint(bounds.origin, height, align, Some(bounds), window, cx);
             top += size.height;
         }
+    }
+}
+
+fn run(run: &drawio::Run) -> TextRun {
+    let colour: Hsla = rgba(run.colour).into();
+    TextRun {
+        len: run.length,
+        font: Font {
+            weight: if run.bold { FontWeight::BOLD } else { FontWeight::NORMAL },
+            style: if run.italic {
+                FontStyle::Italic
+            } else {
+                FontStyle::Normal
+            },
+            ..font(fonts::TEXT)
+        },
+        color: colour,
+        background_color: run.ground.map(|ground| rgba(ground).into()),
+        underline: run.underline.then(|| UnderlineStyle {
+            thickness: px(1.),
+            color: Some(colour),
+            wavy: false,
+        }),
+        strikethrough: None,
     }
 }
 
@@ -897,7 +876,8 @@ mod tests {
         view.update(cx, |view, cx| view.set_text(Rope::from_str(TEXT), cx));
         settle(cx);
         cx.update(|window, cx| window.focus(&view.focus_handle(cx), cx));
-        let state = |cx: &mut VisualTestContext| view.read_with(cx, |view, _| (view.sheet, view.zoom, view.fits));
+        let state =
+            |cx: &mut VisualTestContext| view.read_with(cx, |view, _| (view.sheet, view.stage.zoom, view.stage.fits));
         assert!(state(cx).2 && state(cx).1 <= 1.);
         let fitted = state(cx).1;
         cx.simulate_keystrokes("+ right");
@@ -909,9 +889,22 @@ mod tests {
             cx.simulate_keystrokes("right down");
         }
         view.read_with(cx, |view, _| {
-            let place = view.sheet().unwrap().place;
-            assert!(view.corner.x < place.right() && view.corner.y < place.bottom());
+            let (sheets, corner) = (&view.drawing.as_ref().unwrap().sheets, view.stage.corner);
+            let place = sheets[view.sheet].place;
+            assert!(corner.x < place.right() && corner.y < place.bottom());
         });
+        // The wheel held down moves it, and only while it is held.
+        let from = view.read_with(cx, |view, _| view.stage.view.center());
+        let corner = |cx: &mut VisualTestContext| view.read_with(cx, |view, _| view.stage.corner);
+        let (middle, none) = (MouseButton::Middle, Modifiers::default());
+        let before = corner(cx);
+        cx.simulate_mouse_down(from, middle, none);
+        cx.simulate_mouse_move(from + point(px(30.), px(20.)), middle, none);
+        let moved = corner(cx);
+        assert!(moved.x < before.x && moved.y < before.y);
+        cx.simulate_mouse_up(from, middle, none);
+        cx.simulate_mouse_move(from, None, none);
+        assert_eq!(corner(cx), moved);
         // Broken while somebody writes: the last drawing stays.
         view.update(cx, |view, cx| view.set_text(Rope::from_str("<mxfile"), cx));
         settle(cx);

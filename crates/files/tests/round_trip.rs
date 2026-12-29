@@ -214,6 +214,8 @@ fn binary_files() {
     let mut late = b"%PDF-1.7\n".repeat(2000);
     late.extend(b"\xFF\0\xFE");
     assert!(is_binary(&late));
+    // Only letters, but its numbers are places in the file.
+    assert!(is_binary(b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\n"));
     assert!(!is_binary(b"\x1B[31mred\x1B[0m\tlog\x0C\n"));
 }
 

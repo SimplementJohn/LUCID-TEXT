@@ -8,7 +8,7 @@ superseded-by:
 
 ## Context
 
-Who forgets `Ctrl+S`, or whose computer shuts down, finds the old file. The kept tabs bring the text back, but only in LUCID TEXT, and not with "Do not keep tabs".
+Who forgets `Ctrl+S`, or whose computer shuts down, finds the old file. The kept tabs bring the text back, but only in LUCID-TEXT, and not with "Do not keep tabs".
 
 ## Decision
 

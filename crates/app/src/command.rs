@@ -10,6 +10,8 @@ pub enum Command {
     OpenRecent(usize),
     ClearRecent,
     ShowDrafts,
+    HideNotice,
+    SaveByItself,
     Save,
     SaveAs,
     CloseTab,

@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="crates/app/assets/icon/lucid-text-256.png" alt="Logo de LUCID TEXT" width="120">
+<img src="crates/app/assets/icon/lucid-text-256.png" alt="Logo de LUCID-TEXT" width="120">
 
-# LUCID TEXT
+# LUCID-TEXT
 
 **Un éditeur de texte très rapide, en Rust. Des onglets, tous les fichiers texte, et un aperçu Markdown à côté du texte quand vous le voulez.**
 
@@ -15,18 +15,18 @@
 
 [Installer](#installer) · [Fonctions](#fonctions) · [Raccourcis](#raccourcis) · [Mises à jour](#mises-à-jour) · [Limites](#limites) · [Compiler](#compiler) · [English](README.md)
 
-<a href="https://github.com/SimplementJohn/LUCID-TEXT/releases/latest"><img src="docs/images/hero.png" alt="LUCID TEXT avec un fichier Markdown et son aperçu côte à côte" width="900"></a><br>
+<a href="https://github.com/SimplementJohn/LUCID-TEXT/releases/latest"><img src="docs/images/hero.png" alt="LUCID-TEXT avec un fichier Markdown et son aperçu côte à côte" width="900"></a><br>
 <sub>Un fichier Markdown, avec son aperçu à côté.</sub>
 
 </div>
 
 > [!NOTE]
-> LUCID TEXT est un projet indépendant, sans lien avec Sublime HQ. Il ne contient aucun fichier, icône ou code du programme Sublime Text. Toutes les images montrent des textes inventés.
+> LUCID-TEXT est un projet indépendant, sans lien avec Sublime HQ. Il ne contient aucun fichier, icône ou code du programme Sublime Text. Toutes les images montrent des textes inventés.
 
 > [!WARNING]
 > **Le projet est jeune.** C'est une première version. Gardez une copie de ce qui compte, et [dites ce qui ne va pas](https://github.com/SimplementJohn/LUCID-TEXT/issues).
 
-Parfois il faut un bloc-notes tout de suite, parfois on lit un long `.md`. LUCID TEXT fait les deux dans une petite fenêtre, avec quatre menus : Fichier, Édition, Affichage, Aide.
+Parfois il faut un bloc-notes tout de suite, parfois on lit un long `.md`. LUCID-TEXT fait les deux dans une petite fenêtre, avec quatre menus : Fichier, Édition, Affichage, Aide.
 
 ## Installer
 
@@ -43,7 +43,7 @@ Tout est dans la [dernière version](https://github.com/SimplementJohn/LUCID-TEX
   <img src="docs/images/setup.png" alt="La fenêtre d'installation, prête à installer" width="600">
 </p>
 
-**Windows.** Lancez le `setup.exe` et suivez la fenêtre. Aucun droit d'administrateur n'est demandé. LUCID TEXT est alors dans le menu Démarrer, dans « Ouvrir avec » pour les fichiers Markdown, texte et autres fichiers texte courants, et dans les applications installées de Windows et le Panneau de configuration, où vous pouvez le désinstaller. Il se met à jour tout seul. Pour les scripts : `--quiet`.
+**Windows.** Lancez le `setup.exe` et suivez la fenêtre. Aucun droit d'administrateur n'est demandé. LUCID-TEXT est alors dans le menu Démarrer, dans « Ouvrir avec » pour les fichiers Markdown, texte et autres fichiers texte courants, et dans les applications installées de Windows et le Panneau de configuration, où vous pouvez le désinstaller. Il se met à jour tout seul. Pour les scripts : `--quiet`.
 
 Le `.exe` sans `setup` marche tel quel, sans rien installer. **Installer sur cet ordinateur...** dans son menu Aide fait la même chose que le setup, et garde vos onglets.
 
@@ -61,6 +61,7 @@ Le programme n'a pas de signature Authenticode : Windows peut afficher « Window
 |---|---|
 | **Rapide** | Une image coûte autant pour dix lignes que pour un million : seul ce que vous voyez est dessiné. Les fichiers sont lus en arrière-plan |
 | **Tout texte** | UTF-8, UTF-16 et Windows-1252, en LF ou CRLF. Chaque fichier garde les siens. Un fichier qui n'est pas du texte est montré en octets |
+| **Images** | Les fichiers [PNG, JPEG, ICO, SVG, PDF](#images-svg-et-pdf) et [draw.io](#un-fichier-drawio-en-schéma) sont montrés tels qu'ils sont |
 | **Markdown** | [Aperçu](#markdown-à-côté-du-texte) à côté du texte, seul, ou pas du tout |
 | **Onglets** | Ils [reviennent](#des-onglets-qui-reviennent-ou-pas), avec les textes jamais enregistrés. Ou chaque lancement est propre : un bouton |
 | **Enregistrer** | `Ctrl+S`, tout de suite et sans question, [et jamais une moitié de fichier](#enregistrer) |
@@ -102,7 +103,20 @@ Glissez la poignée en haut de l'aperçu pour le placer **à droite, dessous, à
   <sub>Un fichier <code>.drawio</code>, dessiné dès son ouverture.</sub>
 </p>
 
-Un fichier `.drawio` s'ouvre en schéma, avec toutes ses pages. Glissez pour vous déplacer, `Ctrl` et la molette pour zoomer, double-clic pour tout voir. Il prend les couleurs sombres du programme ; la lune en haut rend celles du fichier, sur blanc. `Ctrl+Maj+M` passe à son XML et revient. Le schéma se lit seulement : pour le changer, utilisez draw.io.
+Un fichier `.drawio` s'ouvre en schéma, avec toutes ses pages, et avec les formes et les images de draw.io lui-même : appareils réseau, nuages, baies. Glissez pour vous déplacer, aussi avec la molette enfoncée, `Ctrl` et la molette pour zoomer, double-clic pour tout voir. Il prend les couleurs sombres du programme ; la lune en haut rend celles du fichier, sur blanc. `Ctrl+Maj+M` passe à son XML et revient. Le schéma se lit seulement : pour le changer, utilisez draw.io.
+
+### Images, SVG et PDF
+
+<p align="center">
+  <img src="docs/images/svg.png" alt="Un texte SVG et son dessin côte à côte, sur un damier clair"><br>
+  <sub>Un texte SVG, et ce qu'il dessine.</sub>
+</p>
+
+Les fichiers PNG, JPEG, GIF, BMP, WebP et ICO s'ouvrent en image, une icône avec chacune de ses tailles. Ce qui est transparent laisse voir un damier clair. La molette zoome, un glissement déplace, un double-clic montre tout.
+
+`Ctrl+Maj+M` sur un fichier SVG montre son dessin à côté du texte, redessiné pendant que vous écrivez, et net même de très près.
+
+Un fichier PDF s'ouvre avec ses pages l'une sous l'autre : la molette fait défiler, `Ctrl` et la molette zoome, `Début` et `Fin` vont à la première et à la dernière page. Tout cela se lit seulement, et `Ctrl+Maj+M` montre les octets d'une image ou d'un PDF.
 
 ### Un fichier JSON en tableau
 
@@ -129,11 +143,11 @@ Ce que vous tapez apparaît en douceur, ce que vous effacez s'en va de même, et
   <sub>La barre des onglets. Le bouton décide s’ils sont gardés.</sub>
 </p>
 
-Deux boutons à droite de la barre, activés au départ. Avec le fantôme, **Ne pas garder les onglets**, chaque lancement est propre. Éteignez-le, et vos onglets reviennent comme vous les avez laissés. Avec la disquette, l'[**enregistrement automatique**](#enregistrer), aucun texte n'est perdu dans les deux cas. Sur un ordinateur partagé, éteignez la disquette et laissez le fantôme : rien n'est alors retenu, ni texte ni nom de fichier, et un texte qui n'a jamais eu de fichier disparaît à la fermeture. Deux limites : Windows tient sa propre liste de fichiers récents, que LUCID TEXT ne touche pas, et rien n'est demandé quand Windows s'arrête.
+Deux boutons à droite de la barre, activés au départ. Avec le fantôme, **Ne pas garder les onglets**, chaque lancement est propre. Éteignez-le, et vos onglets reviennent comme vous les avez laissés. Avec la disquette, l'[**enregistrement automatique**](#enregistrer), aucun texte n'est perdu dans les deux cas. Sur un ordinateur partagé, éteignez la disquette et laissez le fantôme : rien n'est alors retenu, ni texte ni nom de fichier, et un texte qui n'a jamais eu de fichier disparaît à la fermeture. Deux limites : Windows tient sa propre liste de fichiers récents, que LUCID-TEXT ne touche pas, et rien n'est demandé quand Windows s'arrête.
 
 ### Enregistrer
 
-Le nouveau texte est écrit à côté de l'ancien fichier et ne prend sa place qu'une fois complet. Si un autre programme a changé le fichier entre-temps, LUCID TEXT demande au lieu de l'écraser. Si l'encodage du fichier n'a pas l'un de vos caractères, il dit lequel et propose l'UTF-8.
+Le nouveau texte est écrit à côté de l'ancien fichier et ne prend sa place qu'une fois complet. Si un autre programme a changé le fichier entre-temps, LUCID-TEXT demande au lieu de l'écraser. Si l'encodage du fichier n'a pas l'un de vos caractères, il dit lequel et propose l'UTF-8.
 
 Vos textes **s'enregistrent seuls**, tant que la disquette de la barre des onglets est activée : une seconde après la frappe, quand vous passez à un autre programme, à la fermeture, et quand Windows s'arrête. Ce qu'un autre programme a changé n'est jamais écrasé : la barre d'état le dit, et `Ctrl+S` laisse choisir. Un texte sans emplacement est gardé en brouillon, nommé d'après sa première ligne : il est dans **Fichier > Récents**, et `Ctrl+S` le range où vous voulez.
 
@@ -154,7 +168,7 @@ Le reste est dans la barre d'état : cliquez l'encodage, les fins de ligne ou le
 | `Ctrl+S`, `Ctrl+Maj+S` | Enregistrer, enregistrer sous |
 | `Ctrl+W`, `Ctrl+Maj+T` | Fermer l'onglet, rouvrir l'onglet fermé |
 | `Ctrl+Tab`, `Ctrl+Maj+Tab` | Onglet suivant, précédent |
-| `Ctrl+Maj+M` | Texte, côte à côte, aperçu (un tableau pour du JSON, un schéma pour draw.io) |
+| `Ctrl+Maj+M` | Texte, côte à côte, aperçu (un tableau pour du JSON, un dessin pour draw.io et SVG) |
 | `Alt+Z` | Retour à la ligne |
 | `Ctrl++`, `Ctrl+-`, `Ctrl+0` | Agrandir, réduire, taille normale |
 | `Ctrl+F`, `F3`, `Maj+F3` | Rechercher, suivant, précédent |
@@ -166,7 +180,7 @@ Le reste est dans la barre d'état : cliquez l'encodage, les fins de ligne ou le
 
 ## Mises à jour
 
-LUCID TEXT cherche une nouvelle version sur GitHub peu après le lancement, puis toutes les quelques heures. Le bouton avec la flèche, à droite des onglets, cherche tout de suite, ou active et arrête tout cela, comme le menu Aide. Il devient un « i » orange quand il y a une nouvelle version, et propose alors de redémarrer. Votre version est à droite de la barre d'état. Un bandeau sous les onglets l'annonce et montre le téléchargement. Une mise à jour signée par ce projet est mise en place et sert au lancement suivant, ou tout de suite avec **Redémarrer** : vos onglets reviennent. Le programme ne redémarre jamais tout seul : vous êtes peut-être en train d'écrire.
+LUCID-TEXT cherche une nouvelle version sur GitHub peu après le lancement, puis toutes les quelques heures. Le bouton avec la flèche, à droite des onglets, cherche tout de suite, ou active et arrête tout cela, comme le menu Aide. Il devient un « i » orange quand il y a une nouvelle version, et propose alors de redémarrer. Votre version est à droite de la barre d'état. Un bandeau sous les onglets l'annonce et montre le téléchargement. Une mise à jour signée par ce projet est mise en place et sert au lancement suivant, ou tout de suite avec **Redémarrer** : vos onglets reviennent. Le programme ne redémarre jamais tout seul : vous êtes peut-être en train d'écrire.
 
 Un `.deb` appartient au système : le programme annonce une nouvelle version, et vous la téléchargez dans les [versions](https://github.com/SimplementJohn/LUCID-TEXT/releases).
 
@@ -194,7 +208,8 @@ La seule connexion est la recherche de mises à jour, vers GitHub. Aucune télé
 - Ni extensions, ni serveur de langage, ni arbre de dossiers : voir [ROADMAP.md](ROADMAP.md#out-of-scope).
 - Une ligne de plus de 4 096 octets n'a pas de couleurs. PowerShell n'en a pas encore non plus.
 - Le texte suit une grille de cases égales : l'arabe et les autres écritures liées s'affichent mal.
-- Un fichier draw.io est dessiné par LUCID TEXT lui-même : formes courantes, lignes, textes et images contenues dans le fichier. Les appareils réseau ont des symboles plus simples que dans draw.io, une forme rare devient un rectangle, et une image du web n'est pas chargée.
+- Un fichier draw.io est dessiné par LUCID-TEXT lui-même, avec les bibliothèques de draw.io. Une forme rare peut manquer et devient alors un rectangle, et une image du web n'est pas chargée.
+- Un GIF animé montre sa première image. Un PDF se regarde seulement : son texte ne se sélectionne pas et ne se cherche pas, et un PDF avec mot de passe ne s'ouvre pas.
 - Le tableau JSON s'arrête à 64 Mo et à 500 colonnes, et se lit seulement : le texte se change dans le texte.
 - L'aperçu s'arrête à 16 Mo de Markdown, et son texte se sélectionne un bloc à la fois, quand vous y écrivez.
 - Les couleurs suivent des motifs et ne comprennent pas le code : un code inhabituel peut être mal coloré.

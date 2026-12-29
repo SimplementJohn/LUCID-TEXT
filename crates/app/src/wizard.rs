@@ -52,9 +52,9 @@ pub fn run(page: Page, is_demo: bool) {
     application.run(move |cx| {
         crate::start_widgets(cx);
         let title = if page == Page::Remove {
-            tr("Désinstallation de LUCID TEXT", "Uninstall LUCID TEXT")
+            tr("Désinstallation de LUCID-TEXT", "Uninstall LUCID-TEXT")
         } else {
-            tr("Installation de LUCID TEXT", "LUCID TEXT Setup")
+            tr("Installation de LUCID-TEXT", "LUCID-TEXT Setup")
         };
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::centered(None, size(px(WIDTH), px(HEIGHT)), cx)),
@@ -253,13 +253,13 @@ impl Wizard {
 
     fn title(&self) -> String {
         match &self.page {
-            Page::Welcome => tr("Installer LUCID TEXT", "Install LUCID TEXT"),
+            Page::Welcome => tr("Installer LUCID-TEXT", "Install LUCID-TEXT"),
             Page::Options => tr("Prêt à installer", "Ready to install"),
             Page::Installing => tr("Installation en cours", "Installing"),
-            Page::Installed => tr("LUCID TEXT est installé", "LUCID TEXT is installed"),
-            Page::Remove => tr("Désinstaller LUCID TEXT", "Uninstall LUCID TEXT"),
+            Page::Installed => tr("LUCID-TEXT est installé", "LUCID-TEXT is installed"),
+            Page::Remove => tr("Désinstaller LUCID-TEXT", "Uninstall LUCID-TEXT"),
             Page::Removing => tr("Désinstallation en cours", "Uninstalling"),
-            Page::Removed => tr("LUCID TEXT est désinstallé", "LUCID TEXT is uninstalled"),
+            Page::Removed => tr("LUCID-TEXT est désinstallé", "LUCID-TEXT is uninstalled"),
             Page::Failed(_) => tr("Cela n'a pas pu se terminer", "This could not finish"),
         }
         .into()
@@ -271,8 +271,8 @@ impl Wizard {
                 format!(
                     "{} {}.",
                     tr(
-                        "Cet assistant installe LUCID TEXT",
-                        "This wizard installs LUCID TEXT",
+                        "Cet assistant installe LUCID-TEXT",
+                        "This wizard installs LUCID-TEXT",
                     ),
                     version()
                 ),
@@ -298,15 +298,15 @@ impl Wizard {
                             })
                     ),
                     tr(
-                        "Pour votre compte seulement, sans droits d'administrateur. LUCID TEXT sera dans le menu Démarrer \
+                        "Pour votre compte seulement, sans droits d'administrateur. LUCID-TEXT sera dans le menu Démarrer \
                          et dans le Panneau de configuration, d'où vous pourrez le désinstaller.",
-                        "For your account only, without administrator rights. LUCID TEXT will be in the Start menu and in \
+                        "For your account only, without administrator rights. LUCID-TEXT will be in the Start menu and in \
                          the Control Panel, where you can uninstall it.",
                     )
                     .into(),
                 ]
             }
-            Page::Installing => vec![tr("LUCID TEXT est copié sur votre ordinateur...", "LUCID TEXT is copied to your computer...").into()],
+            Page::Installing => vec![tr("LUCID-TEXT est copié sur votre ordinateur...", "LUCID-TEXT is copied to your computer...").into()],
             Page::Installed => {
                 let mut texts = vec![
                     tr(
@@ -317,9 +317,9 @@ impl Wizard {
                 ];
                 if self.is_open {
                     let open = tr(
-                        "Une fenêtre de LUCID TEXT est déjà ouverte. Fermez-la avant de cliquer sur Terminer, pour passer \
+                        "Une fenêtre de LUCID-TEXT est déjà ouverte. Fermez-la avant de cliquer sur Terminer, pour passer \
                          à cette version. Vos onglets reviendront.",
-                        "A window of LUCID TEXT is open already. Close it before you click Finish, to go on with this \
+                        "A window of LUCID-TEXT is open already. Close it before you click Finish, to go on with this \
                          version. Your tabs will come back.",
                     );
                     texts.push(open.into());
@@ -328,8 +328,8 @@ impl Wizard {
             }
             Page::Remove => vec![
                 tr(
-                    "LUCID TEXT sera retiré de votre ordinateur.",
-                    "LUCID TEXT will be removed from your computer.",
+                    "LUCID-TEXT sera retiré de votre ordinateur.",
+                    "LUCID-TEXT will be removed from your computer.",
                 )
                 .into(),
                 tr(
@@ -338,7 +338,7 @@ impl Wizard {
                 )
                 .into(),
             ],
-            Page::Removing => vec![tr("LUCID TEXT est retiré...", "LUCID TEXT is removed...").into()],
+            Page::Removing => vec![tr("LUCID-TEXT est retiré...", "LUCID-TEXT is removed...").into()],
             Page::Removed => vec![
                 tr(
                     "Vos fichiers et vos réglages sont toujours là.",
@@ -353,10 +353,10 @@ impl Wizard {
     fn check_box(&self, index: usize, check: Check, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let label = match check {
             Check::Desktop => tr("Créer un raccourci sur le Bureau", "Make a shortcut on the desktop"),
-            Check::Launch => tr("Lancer LUCID TEXT", "Start LUCID TEXT"),
+            Check::Launch => tr("Lancer LUCID-TEXT", "Start LUCID-TEXT"),
             Check::Default => tr(
-                "Ouvrir mes fichiers .md et .txt avec LUCID TEXT (Windows ouvrira la page où le choisir)",
-                "Open my .md and .txt files with LUCID TEXT (Windows will open the page to choose it)",
+                "Ouvrir mes fichiers .md et .txt avec LUCID-TEXT (Windows ouvrira la page où le choisir)",
+                "Open my .md and .txt files with LUCID-TEXT (Windows will open the page to choose it)",
             ),
         };
         let is_checked = self.is_checked(check);

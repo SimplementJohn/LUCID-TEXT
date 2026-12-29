@@ -13,6 +13,7 @@ use ui_kit::tr;
 
 use crate::{
     document::{Document, same_path},
+    notice::Refusal,
     workspace::{RECENT, Workspace},
 };
 
@@ -31,6 +32,7 @@ struct Done {
     format: Format,
     /// Where it is: a draft goes with its first line.
     saved: Result<(PathBuf, Stamp), SaveError>,
+    is_gone: bool,
 }
 
 type Format = (files::Encoding, files::LineEnding);
@@ -48,6 +50,7 @@ impl Document {
             return None;
         }
         Some(move || {
+            let place = path.clone();
             let saved = match (path, drafts) {
                 (path, Some(folder)) => {
                     let current = path.as_deref().zip(expected.as_ref());
@@ -56,7 +59,13 @@ impl Document {
                 (Some(path), None) => write(&path, &text, format, expected.as_ref()).map(|stamp| (path, stamp)),
                 (None, None) => Err(std::io::Error::from(std::io::ErrorKind::NotFound).into()),
             };
-            Done { version, format, saved }
+            let is_gone = saved.is_err() && place.is_some_and(|place| !place.exists());
+            Done {
+                version,
+                format,
+                saved,
+                is_gone,
+            }
         })
     }
 }
@@ -72,6 +81,15 @@ fn write(
         return Err(SaveError::Changed);
     }
     files::save(path, text, encoding, line_ending, expected)
+}
+
+pub fn refusal(error: &SaveError, is_gone: bool) -> Refusal {
+    match error {
+        SaveError::Changed if is_gone => Refusal::Gone,
+        SaveError::Changed => Refusal::Changed,
+        SaveError::Unencodable { .. } => Refusal::Character,
+        SaveError::Io(_) => Refusal::Disk,
+    }
 }
 
 impl Workspace {
@@ -138,7 +156,9 @@ impl Workspace {
         !self.is_demo
             && (document.path.is_some() || self.store.is_some())
             && document.has_unsaved(cx)
-            && document.refused != Some(editor.read(cx).version())
+            && document
+                .refused
+                .is_none_or(|(version, _)| version != editor.read(cx).version())
     }
 
     /// Whether the file is in our folder, and not where the user put it.
@@ -218,6 +238,7 @@ impl Workspace {
         match done.saved {
             Ok((path, stamp)) => {
                 document.stamp = Some(stamp);
+                document.refused = None;
                 let old = document.path.replace(path.clone());
                 let is_new = !old.as_deref().is_some_and(|old| same_path(old, &path));
                 // Without a place or with another name, it was a draft and still is.
@@ -240,28 +261,20 @@ impl Workspace {
                 self.show_tabs(cx);
                 self.session_changed(cx);
             }
+            // The strip under the tabs says it, with the ways out.
             Err(error) => {
-                document.refused = Some(done.version);
-                let name = document.title(cx);
-                let why = match error {
-                    SaveError::Changed => tr(
-                        "un autre programme a changé ce fichier. Ctrl+S pour choisir",
-                        "another program changed this file. Ctrl+S to choose",
-                    ),
-                    SaveError::Unencodable { .. } => tr(
-                        "un caractère n'existe pas dans son encodage. Ctrl+S pour choisir",
-                        "a character does not exist in its encoding. Ctrl+S to choose",
-                    ),
-                    SaveError::Io(_) => {
-                        self.try_again(id, done.version, cx);
-                        tr(
-                            "le fichier ne peut pas être écrit. Ctrl+S pour choisir",
-                            "the file cannot be written. Ctrl+S to choose",
-                        )
-                    }
-                };
-                let text = tr("Pas enregistré", "Not saved");
-                self.say(format!("{text}, {name} : {why}"), false, cx);
+                let refusal = refusal(&error, done.is_gone);
+                document.refused = Some((done.version, refusal));
+                if refusal == Refusal::Disk {
+                    self.try_again(id, done.version, cx);
+                }
+                if id != self.active
+                    && let Some(document) = self.document(id)
+                {
+                    let text = tr("Pas enregistré", "Not saved");
+                    self.say(format!("{text} : {}", document.title(cx)), false, cx);
+                }
+                cx.notify();
             }
         }
     }
@@ -271,9 +284,11 @@ impl Workspace {
             cx.background_executor().timer(AGAIN).await;
             _ = this.update(cx, |this, cx| {
                 if let Some(document) = this.document_mut(id)
-                    && document.refused == Some(version)
+                    && let Some((refused, refusal)) = document.refused
+                    && refused == version
                 {
-                    document.refused = None;
+                    // The strip stays until it worked.
+                    document.refused = Some((u64::MAX, refusal));
                     this.saves_soon(cx);
                 }
             });

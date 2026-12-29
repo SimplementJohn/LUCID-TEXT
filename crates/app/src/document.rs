@@ -6,8 +6,10 @@ use buffer::Rope;
 use editor::Editor;
 use files::{Encoding, LineEnding, Stamp};
 use gpui_kit::*;
-use preview::{DiagramView, HexView, Preview, TableView};
+use preview::{DiagramView, HexView, PagesView, Preview, TableView, is_picture};
 use ui_kit::tr;
+
+use crate::notice::{Notice, Refusal};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum View {
@@ -57,11 +59,15 @@ pub struct Document {
     pub table: Option<Entity<TableView>>,
     /// The preview of a draw.io file.
     pub diagram: Option<Entity<DiagramView>>,
+    /// A picture, the pages of a PDF file, or the preview of an SVG text.
+    pub pages: Option<Entity<PagesView>>,
     /// The version of the text the preview has.
     pub previewed: Option<u64>,
     pub is_saving: bool,
     /// The version that could not be saved. The next try is for another one, or for the user.
-    pub refused: Option<u64>,
+    pub refused: Option<(u64, Refusal)>,
+    /// The strip that the user has put away.
+    pub hidden: Option<Notice>,
     pub subscriptions: Vec<Subscription>,
 }
 
@@ -87,6 +93,29 @@ impl Document {
                     && begins_as_diagram(&editor.read(cx).text()));
         }
         begins_as_diagram(&editor.read(cx).text())
+    }
+
+    /// A file that is shown as what it is: a picture, or a PDF.
+    pub fn is_picture(&self, cx: &App) -> bool {
+        matches!(&self.body, Body::Bytes(view) if is_picture(&view.read(cx).bytes()))
+    }
+
+    /// By its name, or by how it begins.
+    pub fn is_svg(&self, cx: &App) -> bool {
+        let Some(editor) = self.editor() else { return false };
+        match self
+            .path
+            .as_deref()
+            .and_then(Path::extension)
+            .filter(|_| !self.is_draft)
+        {
+            Some(extension) => extension.eq_ignore_ascii_case("svg"),
+            None => {
+                let start: String = editor.read(cx).text().chars().take(200).collect();
+                let start = start.trim_start();
+                start.starts_with("<svg") || (start.starts_with("<?xml") && start.contains("<svg"))
+            }
+        }
     }
 
     pub fn is_modified(&self, cx: &App) -> bool {

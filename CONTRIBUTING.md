@@ -1,4 +1,4 @@
-# Contributing to LUCID TEXT
+# Contributing to LUCID-TEXT
 
 Contributions are welcome, in English or French, written by hand or with AI agents. You answer for what you send: read it, run it, and say what you did not test.
 
@@ -6,7 +6,7 @@ Contributions are welcome, in English or French, written by hand or with AI agen
 
 1. Read [GUARDRAILS.md](GUARDRAILS.md): what must never happen to a user's text.
 2. Check "Out of scope" in [ROADMAP.md](ROADMAP.md), and search the open issues and pull requests.
-3. For a large feature, open an issue first, so that nobody works for nothing: LUCID TEXT stays small, and most features do not fit. A fix needs none.
+3. For a large feature, open an issue first, so that nobody works for nothing: LUCID-TEXT stays small, and most features do not fit. A fix needs none.
 4. Look at the [decisions](docs/decisions/README.md) for the part you touch.
 
 The build is described in the [README](README.md#build-from-source). The everyday commands and the map of the code are in [AGENTS.md](AGENTS.md).
@@ -66,7 +66,7 @@ After the first stable release, a nightly pre-release is published for every day
 
 ### The key of the updates
 
-The program installs an update only when it is signed. LUCID TEXT has a key of its own since 0.1.0, never that of another project. This is how it was set up:
+The program installs an update only when it is signed. LUCID-TEXT has a key of its own since 0.1.0, never that of another project. This is how it was set up:
 
 1. Make the key on a computer you trust, outside of the repository: `openssl genpkey -algorithm ed25519 -out key.pem`. Keep a copy offline. Never commit it.
 2. Its public half: `openssl pkey -in key.pem -pubout -outform DER | tail -c 32 | base64`. Put it in `PUBLIC_KEY` in `crates/updater/src/lib.rs`, and in the repository variable `RELEASE_PUBLIC_KEY`.

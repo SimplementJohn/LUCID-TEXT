@@ -1,6 +1,6 @@
 # AGENTS.md
 
-LUCID TEXT: a very fast text editor in Rust with GPUI, with a Markdown preview beside the text when wanted. For Windows, and for Linux.
+LUCID-TEXT: a very fast text editor in Rust with GPUI, with a Markdown preview beside the text when wanted. For Windows, and for Linux.
 
 ## Read first
 
@@ -19,6 +19,7 @@ LUCID TEXT: a very fast text editor in Rust with GPUI, with a Markdown preview b
 | Dependencies | `cargo deny --locked check licenses sources advisories` |
 | Make the `.deb` and the AppImage, on Linux | `packaging/linux/package.sh target/release/lucid-text <version> <folder>` |
 | CI scripts | `cd .github/scripts && python -m unittest` |
+| Shapes of draw.io, from a checkout of its repository | `python scripts/pack-drawio.py <checkout>` |
 | Icons, after a change of the logo | `python scripts/make-icons.py` |
 | Picture of a window | `powershell -ExecutionPolicy Bypass -File scripts/window-shot.ps1 -Exe <lucid-text.exe> -Out <shot.png> -Arguments "--demo" -WaitSeconds 2` |
 
@@ -46,7 +47,8 @@ If the repository is on a network drive, set `CARGO_TARGET_DIR` to a local folde
 | Languages and their colours | `crates/syntax` |
 | Drawing a text, keys, mouse, search bar | `crates/ui/editor`; the typing effect in `ink.rs` |
 | The bar of the tabs | `crates/ui/tabs` |
-| Markdown preview, JSON table, draw.io diagram, hexadecimal view | `crates/ui/preview` |
+| Markdown preview, JSON table, draw.io diagram, pictures, SVG, PDF, hexadecimal view | `crates/ui/preview` |
+| Moving and zooming in a diagram or a picture | `stage.rs` in `crates/ui/preview` |
 | Colours, fonts | `crates/ui/ui-kit` |
 | Finding, checking and installing updates | `crates/updater` |
 | Installing the program, one instance, icons, registry | `crates/win` |

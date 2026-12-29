@@ -1,4 +1,4 @@
-# Welcome to LUCID TEXT
+# Welcome to LUCID-TEXT
 
 A **fast** notepad first, a *Markdown* editor when you want one.
 Press `Ctrl+Shift+M` to go from the text to both, then to the preview.

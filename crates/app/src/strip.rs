@@ -37,29 +37,6 @@ impl Workspace {
         };
         // The first one is what most want, once there is something to do.
         let has_main = !matches!(state, State::Downloading { .. });
-        let buttons = actions.into_iter().enumerate().map(|(index, (label, command))| {
-            let is_main = has_main && index == 0;
-            div()
-                .id(("strip", index))
-                .flex_none()
-                .px(px(10.))
-                .h(px(22.))
-                .flex()
-                .items_center()
-                .rounded(px(4.))
-                .map(|button| {
-                    if is_main {
-                        button
-                            .bg(theme::strip_button())
-                            .text_color(theme::strip_button_text())
-                            .hover(|button| button.bg(theme::strip_button_hover()))
-                    } else {
-                        button.hover(|button| button.bg(theme::button_hover()))
-                    }
-                })
-                .child(label)
-                .on_click(cx.listener(move |this, _, window, cx| this.run(command.clone(), window, cx)))
-        });
         let bar = share.map(|percent| {
             div()
                 .absolute()
@@ -69,22 +46,75 @@ impl Workspace {
                 .w(relative(f32::from(percent) / 100.))
                 .bg(theme::accent())
         });
-        Some(
-            div()
-                .relative()
-                .flex_none()
-                .w_full()
-                .h(px(32.))
-                .px(px(8.))
-                .flex()
-                .items_center()
-                .gap(px(4.))
-                .whitespace_nowrap()
-                .bg(theme::strip())
-                .text_color(theme::menu_text())
-                .child(div().flex_1().min_w_0().pl(px(6.)).truncate().child(text))
-                .children(buttons)
-                .children(bar),
-        )
+        Some(row("strip", text, theme::menu_text(), actions, has_main, cx).children(bar))
     }
+
+    /// Under the other one: a text that is not safe yet.
+    pub fn notice_strip(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+        let notice = self.notice(cx)?;
+        let colour = if notice.is_grave() {
+            theme::danger()
+        } else {
+            theme::menu_text()
+        };
+        let text = notice.text().to_owned();
+        Some(row("notice", text, colour, notice.actions(), true, cx))
+    }
+}
+
+/// `has_main`: the first button is what most want.
+fn row(
+    name: &'static str,
+    text: String,
+    colour: Rgba,
+    actions: Vec<(&'static str, Command)>,
+    has_main: bool,
+    cx: &mut Context<Workspace>,
+) -> Div {
+    let buttons = actions.into_iter().enumerate().map(|(index, (label, command))| {
+        let is_main = has_main && index == 0;
+        div()
+            .id((name, index))
+            .debug_selector(move || format!("{name}-{index}"))
+            .flex_none()
+            .px(px(10.))
+            .h(px(22.))
+            .flex()
+            .items_center()
+            .rounded(px(4.))
+            .map(|button| {
+                if is_main {
+                    button
+                        .bg(theme::strip_button())
+                        .text_color(theme::strip_button_text())
+                        .hover(|button| button.bg(theme::strip_button_hover()))
+                } else {
+                    button.hover(|button| button.bg(theme::button_hover()))
+                }
+            })
+            .child(label)
+            .on_click(cx.listener(move |this, _, window, cx| this.run(command.clone(), window, cx)))
+    });
+    div()
+        .relative()
+        .flex_none()
+        .w_full()
+        .h(px(32.))
+        .px(px(8.))
+        .flex()
+        .items_center()
+        .gap(px(4.))
+        .whitespace_nowrap()
+        .bg(theme::strip())
+        .text_color(theme::menu_text())
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .pl(px(6.))
+                .truncate()
+                .text_color(colour)
+                .child(text),
+        )
+        .children(buttons)
 }

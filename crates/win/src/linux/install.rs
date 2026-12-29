@@ -100,6 +100,11 @@ impl Installation {
         self.register(version)
     }
 
+    /// Only Windows remembers the names of programs.
+    pub fn forget_old_name(&self, _: &Path) -> io::Result<()> {
+        Ok(())
+    }
+
     fn entry(&self) -> PathBuf {
         self.data.join("applications/lucid-text.desktop")
     }

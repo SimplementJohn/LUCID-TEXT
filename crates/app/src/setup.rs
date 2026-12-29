@@ -25,8 +25,8 @@ pub fn install(is_quiet: bool) {
         return wizard::run(Page::Welcome, false);
     }
     let work = || Installation::for_user()?.install(&std::env::current_exe()?, version());
-    let question = tr("Installer LUCID TEXT ?", "Install LUCID TEXT?");
-    let done = tr("LUCID TEXT est installé.", "LUCID TEXT is installed.");
+    let question = tr("Installer LUCID-TEXT ?", "Install LUCID-TEXT?");
+    let done = tr("LUCID-TEXT est installé.", "LUCID-TEXT is installed.");
     in_terminal(is_quiet, question, done, work);
 }
 
@@ -35,10 +35,10 @@ pub fn uninstall(is_quiet: bool) {
         return wizard::run(Page::Remove, false);
     }
     let question = tr(
-        "Désinstaller LUCID TEXT ?\n\nVos fichiers, vos onglets gardés et vos réglages restent.",
-        "Uninstall LUCID TEXT?\n\nYour files, your kept tabs and your settings stay.",
+        "Désinstaller LUCID-TEXT ?\n\nVos fichiers, vos onglets gardés et vos réglages restent.",
+        "Uninstall LUCID-TEXT?\n\nYour files, your kept tabs and your settings stay.",
     );
-    let done = tr("LUCID TEXT est désinstallé.", "LUCID TEXT is uninstalled.");
+    let done = tr("LUCID-TEXT est désinstallé.", "LUCID-TEXT is uninstalled.");
     in_terminal(is_quiet, question, done, || Installation::for_user()?.uninstall());
 }
 

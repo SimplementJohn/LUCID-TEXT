@@ -3,6 +3,7 @@
 
 use crate::drawio::{Colour, Form, Shape, Sheet};
 use crate::route::{P, Rect};
+use crate::stencil::Colours;
 
 /// Hue, saturation, lightness, each from 0 to 1.
 type Hsl = (f32, f32, f32);
@@ -115,13 +116,27 @@ fn contains(place: Rect, point: P) -> bool {
     (place.x..=place.right()).contains(&point.x) && (place.y..=place.bottom()).contains(&point.y)
 }
 
+/// Of a shape of the library. One without lines is a drawing, not a ground.
+pub fn stencil(of: Colours, paper: Colour) -> Colours {
+    let Some(stroke) = of.stroke else {
+        return Colours {
+            fill: of.fill.map(|fill| line(fill, paper)),
+            stroke: None,
+        };
+    };
+    let fill = of.fill.map(|fill| ground(fill, paper));
+    Colours {
+        fill,
+        stroke: Some(line(stroke, fill.unwrap_or(paper))),
+    }
+}
+
 /// `paper`: the ground of the program.
 pub fn sheet(of: &Sheet, paper: Colour) -> Sheet {
     let mut sheet = Sheet {
         name: of.name.clone(),
         items: of.items.clone(),
         place: of.place,
-        pictures: Vec::new(),
     };
     // The grounds that a text without one of its own may be over: frames, and those that stayed bright.
     let mut below: Vec<(Rect, Colour)> = Vec::new();
@@ -130,7 +145,7 @@ pub fn sheet(of: &Sheet, paper: Colour) -> Sheet {
         let own = item.fill.filter(|fill| fill & 0xff > 0x7f);
         item.stroke = item.stroke.map(|stroke| line(stroke, own.unwrap_or(paper)));
         if let Some(label) = &mut item.label {
-            let center = label.reach().center();
+            let center = label.reach.center();
             let under = || {
                 let found = below.iter().rev().find(|(place, _)| contains(*place, center));
                 found.map_or(paper, |(_, colour)| *colour)
@@ -143,9 +158,14 @@ pub fn sheet(of: &Sheet, paper: Colour) -> Sheet {
                     ground(colour, paper)
                 }
             });
-            let is_inside = matches!(item.shape, Shape::Form { .. }) && contains(item.place, center);
+            let is_inside = matches!(item.shape, Shape::Form { .. } | Shape::Area(_)) && contains(item.place, center);
             let behind = label.ground.or(own.filter(|_| is_inside)).unwrap_or_else(under);
-            label.colour = letters(label.colour, behind);
+            for run in label.lines.iter_mut().flat_map(|line| &mut line.runs) {
+                run.ground = run
+                    .ground
+                    .map(|own| if hsl(own).2 > 0.97 { behind } else { ground(own, paper) });
+                run.colour = letters(run.colour, run.ground.unwrap_or(behind));
+            }
         }
         // Only the head of a lane has the colour.
         let is_lane = matches!(

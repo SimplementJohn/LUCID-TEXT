@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="crates/app/assets/icon/lucid-text-256.png" alt="LUCID TEXT logo" width="120">
+<img src="crates/app/assets/icon/lucid-text-256.png" alt="LUCID-TEXT logo" width="120">
 
-# LUCID TEXT
+# LUCID-TEXT
 
 **A very fast text editor in Rust. Tabs, any text file, and a Markdown preview beside the text when you want one.**
 
@@ -15,18 +15,18 @@
 
 [Install](#install) · [Features](#features) · [Shortcuts](#shortcuts) · [How it works](#how-it-works) · [Updates](#updates) · [Limitations](#limitations) · [Build](#build-from-source) · [Roadmap](ROADMAP.md) · [Français](README.fr.md)
 
-<a href="https://github.com/SimplementJohn/LUCID-TEXT/releases/latest"><img src="docs/images/hero.png" alt="LUCID TEXT with a Markdown file and its preview side by side" width="900"></a><br>
+<a href="https://github.com/SimplementJohn/LUCID-TEXT/releases/latest"><img src="docs/images/hero.png" alt="LUCID-TEXT with a Markdown file and its preview side by side" width="900"></a><br>
 <sub>A Markdown file, with its preview beside it.</sub>
 
 </div>
 
 > [!NOTE]
-> LUCID TEXT is an independent project, not affiliated with Sublime HQ. It contains no file, icon or code of the program Sublime Text. Every picture here shows made-up texts.
+> LUCID-TEXT is an independent project, not affiliated with Sublime HQ. It contains no file, icon or code of the program Sublime Text. Every picture here shows made-up texts.
 
 > [!WARNING]
 > **Status: early.** This is a first version. Keep a backup of what matters, and [say what goes wrong](https://github.com/SimplementJohn/LUCID-TEXT/issues).
 
-Sometimes you need a quick notepad, sometimes you read a long `.md`. LUCID TEXT does both in one small window, and has four menus: File, Edit, View, Help.
+Sometimes you need a quick notepad, sometimes you read a long `.md`. LUCID-TEXT does both in one small window, and has four menus: File, Edit, View, Help.
 
 ## Install
 
@@ -43,7 +43,7 @@ Everything is in the [latest release](https://github.com/SimplementJohn/LUCID-TE
   <img src="docs/images/setup.png" alt="The setup window, ready to install" width="600">
 </p>
 
-**Windows.** Start the `setup.exe` and follow the window. It needs no administrator rights. LUCID TEXT is then in the Start menu, in "Open with" for Markdown, text and other common text files, and in the installed apps of Windows and the Control Panel, where you can uninstall it. It keeps itself up to date. For scripts: `--quiet`.
+**Windows.** Start the `setup.exe` and follow the window. It needs no administrator rights. LUCID-TEXT is then in the Start menu, in "Open with" for Markdown, text and other common text files, and in the installed apps of Windows and the Control Panel, where you can uninstall it. It keeps itself up to date. For scripts: `--quiet`.
 
 The `.exe` without `setup` runs as it is, without installing anything. **Install on This Computer...** in its Help menu does the same as the setup, and keeps your tabs.
 
@@ -61,6 +61,7 @@ The program has no Authenticode signature: Windows may show "Windows protected y
 |---|---|
 | **Fast** | A frame costs the same for ten lines or a million: only what you see is drawn. Files are read in the background |
 | **Any text** | UTF-8, UTF-16 and Windows-1252, with LF or CRLF. Each file keeps what it has. A file that is not text is shown as bytes |
+| **Pictures** | [PNG, JPEG, ICO, SVG, PDF](#pictures-svg-and-pdf) and [draw.io](#a-drawio-file-as-its-drawing) files are shown as what they are |
 | **Markdown** | [Preview](#markdown-beside-the-text) beside the text, alone, or not at all |
 | **Tabs** | They [come back](#tabs-that-come-back-or-not), with the texts you never saved. Or each start is a clean one: one button |
 | **Saving** | `Ctrl+S`, at once and without a question, [and never half a file](#saving) |
@@ -102,7 +103,20 @@ Drag the handle at the top of the preview to put it **right, below, left or abov
   <sub>A <code>.drawio</code> file, drawn when it opens.</sub>
 </p>
 
-A `.drawio` file opens as its drawing, with all its pages. Drag to move, `Ctrl` and the wheel to zoom, a double click to see all of it. It has the dark colours of the program; the moon at the top gives the colours of the file, on white. `Ctrl+Shift+M` goes to its XML and back. The drawing is only read: to change it, use draw.io.
+A `.drawio` file opens as its drawing, with all its pages, and with the shapes and pictures of draw.io itself: network devices, clouds, racks. Drag to move, also with the wheel held down, `Ctrl` and the wheel to zoom, a double click to see all of it. It has the dark colours of the program; the moon at the top gives the colours of the file, on white. `Ctrl+Shift+M` goes to its XML and back. The drawing is only read: to change it, use draw.io.
+
+### Pictures, SVG and PDF
+
+<p align="center">
+  <img src="docs/images/svg.png" alt="An SVG text and its drawing side by side, on a light checkerboard"><br>
+  <sub>An SVG text, and what it draws.</sub>
+</p>
+
+PNG, JPEG, GIF, BMP, WebP and ICO files open as pictures, an icon with each of its sizes. What is clear in a picture shows a light checkerboard. The wheel zooms, a drag moves, a double click shows all of it.
+
+`Ctrl+Shift+M` on an SVG file shows its drawing beside the text, drawn again while you write, and sharp however near you look.
+
+A PDF file opens with its pages one below the other: the wheel scrolls, `Ctrl` and the wheel zooms, `Home` and `End` go to the first and the last page. All of them are only read, and `Ctrl+Shift+M` shows the bytes of a picture or a PDF.
 
 ### A JSON file as a table
 
@@ -129,11 +143,11 @@ What you type fades in, what you erase fades out, and the caret glides between t
   <sub>The bar of the tabs. The button decides whether they are kept.</sub>
 </p>
 
-Two buttons at the right of the bar, both on at first. With the ghost, **Do not keep tabs**, each start is a clean one. Turn it off, and your tabs come back as you left them. With the disk, [**Automatic saving**](#saving), no text is lost either way. For a shared computer, turn the disk off and leave the ghost on: then nothing is remembered, neither texts nor names of files, and a text that never had a file is gone when you close. Two limits: Windows has its own list of recent files, which LUCID TEXT does not touch, and it asks nothing when it shuts down.
+Two buttons at the right of the bar, both on at first. With the ghost, **Do not keep tabs**, each start is a clean one. Turn it off, and your tabs come back as you left them. With the disk, [**Automatic saving**](#saving), no text is lost either way. For a shared computer, turn the disk off and leave the ghost on: then nothing is remembered, neither texts nor names of files, and a text that never had a file is gone when you close. Two limits: Windows has its own list of recent files, which LUCID-TEXT does not touch, and it asks nothing when it shuts down.
 
 ### Saving
 
-The new text is written beside the old file and takes its place only once it is complete. If another program changed the file meanwhile, LUCID TEXT asks instead of overwriting it. If the encoding of the file lacks one of your characters, it says which one, and proposes UTF-8.
+The new text is written beside the old file and takes its place only once it is complete. If another program changed the file meanwhile, LUCID-TEXT asks instead of overwriting it. If the encoding of the file lacks one of your characters, it says which one, and proposes UTF-8.
 
 Your texts **save themselves**, as long as the disk in the bar of the tabs is on: a second after you stop typing, when you go to another program, when you close, and when Windows shuts down. It never overwrites what another program changed: the status bar tells you, and `Ctrl+S` lets you choose. A text that never had a place is kept as a draft, named after its first line: find it in **File > Open Recent**, and press `Ctrl+S` to put it where you want.
 
@@ -159,7 +173,7 @@ The rest is in the status bar: click the encoding, the line endings or the langu
 
 | View | |
 |---|---|
-| `Ctrl+Shift+M` | Text, side by side, preview (a table for JSON, a drawing for draw.io) |
+| `Ctrl+Shift+M` | Text, side by side, preview (a table for JSON, a drawing for draw.io and SVG) |
 | `Alt+Z` | Word wrap |
 | `Ctrl++`, `Ctrl+-`, `Ctrl+0` | Larger, smaller, normal size |
 
@@ -188,7 +202,7 @@ lucid-text [options] [file...]
 | `--uninstall --quiet` | The same, without a question |
 | `--version` | Prints the version |
 
-If LUCID TEXT runs already, its window takes the files.
+If LUCID-TEXT runs already, its window takes the files.
 
 ## How it works
 
@@ -224,7 +238,7 @@ The reasons behind the main choices are in [docs/decisions](docs/decisions/READM
 
 ## Updates
 
-LUCID TEXT looks for a new version on GitHub, shortly after the start and then every few hours. The button with the arrow, at the right of the tabs, looks at once, or turns this on and off, as the Help menu does. It becomes an orange "i" when there is a new version, and then offers to restart. The version you have is at the right of the status bar. A strip under the tabs tells about it and shows the download. An update that is signed by this project is put in place, and runs from the next start on, or at once with **Restart**: your tabs come back. The program never restarts by itself: you may be writing.
+LUCID-TEXT looks for a new version on GitHub, shortly after the start and then every few hours. The button with the arrow, at the right of the tabs, looks at once, or turns this on and off, as the Help menu does. It becomes an orange "i" when there is a new version, and then offers to restart. The version you have is at the right of the status bar. A strip under the tabs tells about it and shows the download. An update that is signed by this project is put in place, and runs from the next start on, or at once with **Restart**: your tabs come back. The program never restarts by itself: you may be writing.
 
 ![The strip that tells about a new version](docs/images/update.png)
 
@@ -255,7 +269,8 @@ The only connection is the check for updates, to GitHub. No telemetry.
 - A line of more than 4,096 bytes has no colours. PowerShell has none yet either.
 - Text sits on a grid of equal cells: Arabic and other joined scripts do not look right.
 - The preview stops at 16 MB of Markdown, and its text is selected one block at a time, while you write in it.
-- A draw.io file is drawn by LUCID TEXT itself: common shapes, lines, texts and pictures inside the file. Devices of a network have simpler symbols than in draw.io, a rare shape is a box, and a picture on the web is not loaded.
+- A draw.io file is drawn by LUCID-TEXT itself, with the libraries of draw.io. A rare shape can be missing and is then a box, and a picture on the web is not loaded.
+- A moving GIF shows its first picture. A PDF is only looked at: its text cannot be selected or searched, and one with a password does not open.
 - The JSON table stops at 64 MB and at 500 columns, and is only read: the text is changed in the text.
 - Colours follow patterns and do not understand the code: unusual code can be coloured wrongly.
 - The encoding of a file without a mark is a guess. If it is wrong, click it in the status bar and read the file again with another one.

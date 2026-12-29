@@ -36,7 +36,7 @@ fn main() {
         match content {
             Err(bytes) => gpui_kit::open_window(options, cx, move |window, cx| {
                 cx.new(|cx| {
-                    let view = HexView::new(bytes, cx);
+                    let view = HexView::new(bytes.into(), cx);
                     window.focus(&view.focus_handle(cx), cx);
                     view
                 })
