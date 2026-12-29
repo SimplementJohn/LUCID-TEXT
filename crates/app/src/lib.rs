@@ -1,6 +1,7 @@
 //! LUCID TEXT: starts the program, opens its window, and connects the views.
 
 mod arguments;
+mod autosave;
 mod command;
 mod demo;
 mod dialog;

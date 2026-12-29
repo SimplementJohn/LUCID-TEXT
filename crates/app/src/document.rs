@@ -58,6 +58,8 @@ pub struct Document {
     /// The version of the text the preview has.
     pub previewed: Option<u64>,
     pub is_saving: bool,
+    /// The version that could not be saved. The next try is for another one, or for the user.
+    pub refused: Option<u64>,
     pub subscriptions: Vec<Subscription>,
 }
 

@@ -132,6 +132,7 @@ fn preferences_come_back_field_by_field() {
     let (_folder, store) = store();
     let changed = Preferences {
         forget_tabs: true,
+        auto_save: true,
         wrap: true,
         text_size: 18.5,
         ink: false,

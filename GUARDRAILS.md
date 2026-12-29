@@ -14,6 +14,7 @@ People trust an editor with the only copy of what they wrote. Speed and looks co
 6. A tab counts as saved only for the version that was written. What was typed meanwhile is still unsaved.
 7. `Ctrl+S` saves at once, without a question, unless one of the rules above would be broken.
 8. An error is shown, in words, with a way out. It is never only in a log.
+9. Automatic saving is off until the user turns it on, and keeps every rule above. Where a save would have to ask, it writes nothing and says so.
 
 ## Closing, crashing, updating
 

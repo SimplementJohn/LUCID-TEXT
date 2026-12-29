@@ -23,3 +23,4 @@ Write one when a future contributor would otherwise have to guess. Skip it for a
 | [0007](0007-updates-from-github.md) | Updates from GitHub |
 | [0008](0008-installs-itself.md) | The program installs itself |
 | [0009](0009-writing-in-the-preview.md) | Writing in the preview |
+| [0010](0010-automatic-saving.md) | Automatic saving |

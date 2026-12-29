@@ -224,6 +224,104 @@ fn a_changed_file_holds_the_window_when_nothing_is_kept(cx: &mut TestAppContext)
     assert!(bench.asks());
 }
 
+fn start_saving_itself<'a>(name: &str, text: &[u8], cx: &'a mut TestAppContext) -> Bench<'a> {
+    let folder = tempfile::tempdir().unwrap();
+    fs::write(folder.path().join(name), text).unwrap();
+    let bench = start(folder, &[name], cx);
+    bench
+        .workspace
+        .update(bench.cx, |workspace, cx| workspace.set_auto_save(true, cx));
+    bench
+}
+
+#[gpui_kit::test]
+fn a_file_saves_itself_after_a_pause(cx: &mut TestAppContext) {
+    let mut bench = start_saving_itself("a.md", b"a", cx);
+    bench.write("X");
+    assert_eq!(fs::read(bench.path("a.md")).unwrap(), b"a", "not at each key");
+    bench.settle();
+    assert_eq!(fs::read(bench.path("a.md")).unwrap(), b"Xa");
+    assert!(!bench.is_modified());
+    // And again, after the task has ended.
+    bench.write("Y");
+    bench.settle();
+    assert_eq!(fs::read(bench.path("a.md")).unwrap(), b"XYa");
+    bench.keys("ctrl-z ctrl-z");
+    assert_eq!(bench.texts(), ["a"], "saving does not cut the undo");
+}
+
+#[gpui_kit::test]
+fn typing_without_a_pause_is_saved_too(cx: &mut TestAppContext) {
+    let mut bench = start_saving_itself("a.md", b"", cx);
+    for _ in 0..30 {
+        bench.write("x");
+        bench.cx.executor().advance_clock(std::time::Duration::from_millis(500));
+        bench.cx.run_until_parked();
+    }
+    assert!(fs::read(bench.path("a.md")).unwrap().len() >= 10);
+}
+
+#[gpui_kit::test]
+fn saving_itself_never_overwrites_another_program(cx: &mut TestAppContext) {
+    let mut bench = start_saving_itself("a.md", b"a", cx);
+    fs::write(bench.path("a.md"), "of somebody else").unwrap();
+    bench.write("X");
+    bench.settle();
+    assert_eq!(fs::read(bench.path("a.md")).unwrap(), b"of somebody else");
+    assert!(bench.is_modified() && !bench.asks(), "nobody is stopped while typing");
+    // The choice is there for who wants it.
+    bench.keys("ctrl-s");
+    assert!(bench.asks());
+}
+
+#[gpui_kit::test]
+fn a_character_that_cannot_be_saved_leaves_the_file_whole(cx: &mut TestAppContext) {
+    let mut bench = start_saving_itself("a.txt", b"caf\xe9", cx);
+    bench.write("\u{65e5}");
+    bench.settle();
+    assert_eq!(fs::read(bench.path("a.txt")).unwrap(), b"caf\xe9");
+    assert!(bench.is_modified());
+    // Then closing the tab asks, as without automatic saving.
+    bench.keys("ctrl-w");
+    assert!(bench.asks());
+}
+
+#[gpui_kit::test]
+fn closing_saves_the_file_even_when_no_tab_is_kept(cx: &mut TestAppContext) {
+    let mut bench = start_saving_itself("a.md", b"a", cx);
+    bench.forget(true);
+    bench.write("X");
+    assert!(!bench.closes(), "it waits for the disk");
+    bench.cx.run_until_parked();
+    assert_eq!(fs::read(bench.path("a.md")).unwrap(), b"Xa");
+    assert!(!bench.asks());
+    assert!(bench.closes());
+}
+
+#[gpui_kit::test]
+fn a_shutdown_saves_the_file_and_the_kept_tab_knows(cx: &mut TestAppContext) {
+    let mut bench = start_saving_itself("a.md", b"a", cx);
+    bench.write("X");
+    let workspace = bench.workspace.clone();
+    workspace.update(bench.cx, |workspace, cx| workspace.keep_all(cx));
+    assert_eq!(fs::read(bench.path("a.md")).unwrap(), b"Xa");
+    let Bench { folder, .. } = bench;
+    let mut bench = start(folder, &[], cx);
+    assert_eq!(bench.texts(), ["Xa"]);
+    assert!(!bench.is_modified());
+}
+
+#[gpui_kit::test]
+fn a_shutdown_saves_nothing_when_the_button_is_off(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    fs::write(folder.path().join("a.md"), "a").unwrap();
+    let mut bench = start(folder, &["a.md"], cx);
+    bench.write("X");
+    let workspace = bench.workspace.clone();
+    workspace.update(bench.cx, |workspace, cx| workspace.keep_all(cx));
+    assert_eq!(fs::read(bench.path("a.md")).unwrap(), b"a");
+}
+
 #[gpui_kit::test]
 fn closing_a_changed_tab_asks_and_escape_keeps_it(cx: &mut TestAppContext) {
     let folder = tempfile::tempdir().unwrap();

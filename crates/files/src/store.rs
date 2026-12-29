@@ -68,6 +68,8 @@ pub enum Side {
 pub struct Preferences {
     /// The tabs are not remembered.
     pub forget_tabs: bool,
+    /// Changed files are written without Ctrl+S.
+    pub auto_save: bool,
     pub wrap: bool,
     pub text_size: f32,
     /// The typing effect.
@@ -84,6 +86,7 @@ impl Default for Preferences {
     fn default() -> Self {
         Self {
             forget_tabs: false,
+            auto_save: false,
             wrap: false,
             text_size: 14.,
             ink: true,

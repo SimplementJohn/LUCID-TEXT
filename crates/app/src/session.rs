@@ -284,6 +284,7 @@ impl Workspace {
                 this.is_restoring = false;
                 this.first_tab(files, window, cx);
                 this.session_changed(cx);
+                this.saves_soon(cx);
                 if missing > 0 {
                     let text = tr("Fichiers introuvables", "Files that are gone");
                     this.say(format!("{text} : {missing}"), false, cx);

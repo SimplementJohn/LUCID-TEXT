@@ -43,6 +43,8 @@ pub enum TabEvent {
     New,
     /// Whether the tabs are forgotten when the program closes.
     Forget(bool),
+    /// Whether changed files are saved without Ctrl+S.
+    AutoSave(bool),
     /// Look for a new version, or show the one there is.
     Update,
 }
@@ -51,6 +53,7 @@ pub struct TabBar {
     tabs: Vec<Tab>,
     active: u64,
     forget: bool,
+    auto_save: bool,
     /// What is said about a new version, when there is one.
     update: Option<SharedString>,
     scroll: ScrollHandle,
@@ -91,6 +94,7 @@ impl TabBar {
             tabs: Vec::new(),
             active: 0,
             forget: false,
+            auto_save: false,
             update: None,
             scroll: ScrollHandle::new(),
             landing: None,
@@ -116,6 +120,13 @@ impl TabBar {
     pub fn set_forget(&mut self, forget: bool, cx: &mut Context<Self>) {
         if self.forget != forget {
             self.forget = forget;
+            cx.notify();
+        }
+    }
+
+    pub fn set_auto_save(&mut self, on: bool, cx: &mut Context<Self>) {
+        if self.auto_save != on {
+            self.auto_save = on;
             cx.notify();
         }
     }
@@ -325,6 +336,33 @@ impl TabBar {
             .on_click(cx.listener(|_, _, _, cx| cx.emit(TabEvent::Update)))
     }
 
+    fn save_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let on = self.auto_save;
+        let title = tr("Enregistrement automatique", "Automatic saving");
+        // With both buttons on, a text without a file is the one thing that is lost.
+        let explanation = match (on, self.forget) {
+            (true, false) => tr(
+                "Activé : un fichier ouvert s'enregistre seul, peu après la frappe. Un texte sans fichier revient au prochain démarrage. Cliquez pour arrêter.",
+                "On: an open file saves itself, shortly after you type. A text without a file comes back at the next start. Click to stop.",
+            ),
+            (true, true) => tr(
+                "Activé : un fichier ouvert s'enregistre seul, peu après la frappe. Mais le fantôme est activé : un texte sans fichier sera perdu, enregistrez-le une fois avec Ctrl+S.",
+                "On: an open file saves itself, shortly after you type. But the ghost is on: a text without a file will be lost, save it once with Ctrl+S.",
+            ),
+            (false, _) => tr(
+                "Désactivé : un fichier s'enregistre avec Ctrl+S. Cliquez pour qu'il s'enregistre seul, aussi quand le PC s'éteint.",
+                "Off: a file is saved with Ctrl+S. Click and it saves itself, also when the computer shuts down.",
+            ),
+        };
+        button("auto-save", title)
+            .map(|this| switch(this, Icon::Disk, on))
+            .tooltip(move |_, cx| hint_view(title.into(), Some(explanation.into()), cx))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.set_auto_save(!on, cx);
+                cx.emit(TabEvent::AutoSave(!on));
+            }))
+    }
+
     fn forget_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let on = self.forget;
         let title = tr("Ne pas garder les onglets", "Do not keep tabs");
@@ -340,21 +378,26 @@ impl TabBar {
             )
         };
         button("forget", title)
-            .w(px(30.))
-            .map(|this| {
-                if on {
-                    this.bg(theme::accent()).child(icon::draw(Icon::Ghost, theme::ground()))
-                } else {
-                    this.hover(|style| style.bg(theme::tab_hover()))
-                        .child(icon::draw(Icon::Ghost, theme::tab_text()))
-                }
-            })
-            .aria_toggled(if on { Toggled::True } else { Toggled::False })
+            .map(|this| switch(this, Icon::Ghost, on))
             .tooltip(move |_, cx| hint_view(title.into(), Some(explanation.into()), cx))
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.set_forget(!on, cx);
                 cx.emit(TabEvent::Forget(!on));
             }))
+    }
+}
+
+/// A button that stays on.
+fn switch(button: Stateful<Div>, icon: Icon, on: bool) -> Stateful<Div> {
+    let button = button
+        .w(px(30.))
+        .aria_toggled(if on { Toggled::True } else { Toggled::False });
+    if on {
+        button.bg(theme::accent()).child(icon::draw(icon, theme::ground()))
+    } else {
+        button
+            .hover(|style| style.bg(theme::tab_hover()))
+            .child(icon::draw(icon, theme::tab_text()))
     }
 }
 
@@ -449,6 +492,7 @@ impl Render for TabBar {
                     .children(self.list(window, cx)),
             )
             .child(self.update_button(cx))
+            .child(self.save_button(cx))
             .child(self.forget_button(cx))
     }
 }

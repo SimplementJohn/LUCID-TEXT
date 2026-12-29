@@ -14,6 +14,8 @@ pub enum Icon {
     Dot,
     /// What leaves no trace.
     Ghost,
+    /// Saving.
+    Disk,
     /// Something that comes from elsewhere.
     Download,
     /// Something to know: a round with an i.
@@ -42,6 +44,18 @@ pub fn draw(icon: Icon, color: impl Into<Hsla>) -> impl IntoElement {
                     &[at(0., -5.5), at(0., 1.5)],
                     &[at(-3., -1.5), at(0., 1.5), at(3., -1.5)],
                     &[at(-5., 2.), at(-5., 5.), at(5., 5.), at(5., 2.)],
+                ]),
+                Icon::Disk => lines(&[
+                    &[
+                        at(3., -5.5),
+                        at(-5.5, -5.5),
+                        at(-5.5, 5.5),
+                        at(5.5, 5.5),
+                        at(5.5, -3.),
+                        at(3., -5.5),
+                    ],
+                    &[at(-2.5, -5.5), at(-2.5, -2.), at(2., -2.), at(2., -5.5)],
+                    &[at(-3., 5.5), at(-3., 1.), at(3., 1.), at(3., 5.5)],
                 ]),
                 Icon::Info => {
                     let dot = Bounds::centered_at(at(0., -3.), size(px(2.), px(2.)));

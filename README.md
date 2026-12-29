@@ -135,6 +135,8 @@ Close the window without a thought: your tabs are there the next time, and so ar
 
 The new text is written beside the old file and takes its place only once it is complete. If another program changed the file meanwhile, LUCID TEXT asks instead of overwriting it. If the encoding of the file lacks one of your characters, it says which one, and proposes UTF-8.
 
+Press the disk in the bar of the tabs, and open files **save themselves**: a second after you stop typing, when you go to another program, when you close, and when Windows shuts down. It never overwrites what another program changed: the status bar tells you, and `Ctrl+S` lets you choose. A text that never had a file needs one `Ctrl+S` first.
+
 ### Four menus, no more
 
 <p align="center">

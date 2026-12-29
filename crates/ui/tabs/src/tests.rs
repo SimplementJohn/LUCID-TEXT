@@ -241,6 +241,15 @@ fn the_button_to_forget_turns_on_and_off(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_button_to_save_turns_on_and_off(cx: &mut TestAppContext) {
+    let (bar, events, cx) = open(3, cx);
+    click("auto-save", cx);
+    assert!(bar.read_with(cx, |bar, _| bar.auto_save && !bar.forget));
+    click("auto-save", cx);
+    assert_eq!(*events.borrow(), [TabEvent::AutoSave(true), TabEvent::AutoSave(false)]);
+}
+
+#[gpui_kit::test]
 fn the_button_asks_for_updates(cx: &mut TestAppContext) {
     let (bar, events, cx) = open(3, cx);
     click("update", cx);

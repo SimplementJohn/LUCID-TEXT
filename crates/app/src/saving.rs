@@ -137,6 +137,10 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // Closing the tab then asks, with a way out that loses the changes.
+        if let Some(document) = self.document_mut(id) {
+            document.refused = document.editor().map(|editor| editor.read(cx).version());
+        }
         let this = cx.weak_entity();
         let other_name = {
             let this = this.clone();

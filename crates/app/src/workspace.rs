@@ -81,6 +81,10 @@ pub struct Workspace {
     pub session_timer: Option<Task<()>>,
     pub session_is_old: bool,
     pub preferences_timer: Option<Task<()>>,
+    /// Runs while changed files are still to be saved by themselves.
+    pub auto_timer: Option<Task<()>>,
+    /// Counts them, to see a pause.
+    pub changes: u64,
     /// The window goes when this ends.
     closing: Option<Task<()>>,
     pub updates: Updates,
@@ -102,7 +106,10 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> Self {
         let tabs = cx.new(TabBar::new);
-        tabs.update(cx, |tabs, cx| tabs.set_forget(preferences.forget_tabs, cx));
+        tabs.update(cx, |tabs, cx| {
+            tabs.set_forget(preferences.forget_tabs, cx);
+            tabs.set_auto_save(preferences.auto_save, cx);
+        });
         cx.observe_self(|this, cx| {
             let told = this.updates.told();
             this.tabs.update(cx, |tabs, cx| tabs.set_update(told, cx));
@@ -113,6 +120,9 @@ impl Workspace {
             cx.observe_window_activation(window, |this, window, cx| {
                 if window.is_window_active() {
                     this.look_at_files(window, cx);
+                } else {
+                    // Whoever goes to another program expects the file to be ready there.
+                    this.save_quietly(cx);
                 }
             }),
             cx.observe_window_bounds(window, |this, window, cx| this.remember_window(window, cx)),
@@ -152,6 +162,8 @@ impl Workspace {
             session_timer: None,
             session_is_old: false,
             preferences_timer: None,
+            auto_timer: None,
+            changes: 0,
             closing: None,
             updates: Updates::new(),
             next: None,
@@ -307,6 +319,7 @@ impl Workspace {
             diagram: None,
             previewed: None,
             is_saving: false,
+            refused: None,
             subscriptions: Vec::new(),
         };
         self.documents.insert(place, document);
@@ -461,6 +474,7 @@ impl Workspace {
             }
             TabEvent::Update => self.ask_about_update(window, cx),
             TabEvent::Forget(forget) => self.set_forget(forget, cx),
+            TabEvent::AutoSave(on) => self.set_auto_save(on, cx),
         }
     }
 
@@ -471,6 +485,7 @@ impl Workspace {
                 self.feed_preview(id, cx);
                 self.show_tabs(cx);
                 self.session_changed(cx);
+                self.saves_soon(cx);
             }
             EditorEvent::Moved => {
                 self.session_changed(cx);
@@ -512,6 +527,9 @@ impl Workspace {
         }
         if !document.has_unsaved(cx) {
             return self.remove(id, window, cx);
+        }
+        if self.preferences.auto_save && !self.is_demo && document.can_save_itself(cx) {
+            return self.save(id, true, window, cx);
         }
         let title = document.title(cx);
         self.select(id, window, cx);
@@ -1183,6 +1201,7 @@ impl Workspace {
         let Some(document) = self.document_mut(id) else { return };
         let before = (document.encoding, document.line_ending);
         change(document);
+        document.refused = None;
         if before != (document.encoding, document.line_ending)
             && let Some(editor) = document.editor().cloned()
         {
@@ -1197,6 +1216,7 @@ impl Workspace {
             });
             self.show_tabs(cx);
             self.session_changed(cx);
+            self.saves_soon(cx);
         }
     }
 
@@ -1280,6 +1300,7 @@ impl Workspace {
         if self.dialog.is_some() {
             return false;
         }
+        self.save_quietly(cx);
         if self.documents.iter().any(|document| document.is_saving) || self.writers.is_saving() {
             // The end of the program would cut them off.
             self.close_after_saving(window, cx);
@@ -1338,7 +1359,7 @@ impl Workspace {
     }
 
     /// The program ends, whoever wants it.
-    fn keep_all(&mut self, cx: &mut Context<Self>) {
+    pub fn keep_all(&mut self, cx: &mut Context<Self>) {
         if self.is_demo {
             return;
         }
@@ -1349,8 +1370,15 @@ impl Workspace {
         {
             log::error!("the session is not saved: {error}");
         }
-        // Windows gives a program five seconds.
-        self.writers.wait_for_saves(Duration::from_secs(3));
+        // Windows gives a program five seconds. The kept tabs are safe by now, and learn what was saved.
+        if !self.can_close
+            && self.save_before_the_end(Duration::from_secs(2), cx)
+            && !self.preferences.forget_tabs
+            && let Err(error) = self.keep_session_now(cx)
+        {
+            log::error!("the session is not saved: {error}");
+        }
+        self.writers.wait_for_saves(Duration::from_secs(2));
     }
 
     fn ask_to_quit(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {

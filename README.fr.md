@@ -135,6 +135,8 @@ Fermez la fenêtre sans y penser : vos onglets sont là la fois suivante, avec l
 
 Le nouveau texte est écrit à côté de l'ancien fichier et ne prend sa place qu'une fois complet. Si un autre programme a changé le fichier entre-temps, LUCID TEXT demande au lieu de l'écraser. Si l'encodage du fichier n'a pas l'un de vos caractères, il dit lequel et propose l'UTF-8.
 
+Pressez la disquette dans la barre des onglets, et les fichiers ouverts **s'enregistrent seuls** : une seconde après la frappe, quand vous passez à un autre programme, à la fermeture, et quand Windows s'arrête. Ce qu'un autre programme a changé n'est jamais écrasé : la barre d'état le dit, et `Ctrl+S` laisse choisir. Un texte qui n'a jamais eu de fichier demande d'abord un `Ctrl+S`.
+
 ### Quatre menus, pas plus
 
 <p align="center">
