@@ -15,13 +15,15 @@ use windows::{
         UI::{
             HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi},
             WindowsAndMessaging::{
-                GetCaretBlinkTime, ICON_BIG, ICON_SMALL, IMAGE_ICON, IsIconic, LR_DEFAULTCOLOR, LoadImageW, SM_CXICON,
-                SM_CXSMICON, SPI_GETCLIENTAREAANIMATION, SW_RESTORE, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SendMessageW,
-                SetForegroundWindow, ShowWindow, SystemParametersInfoW, WM_SETICON,
+                GetCaretBlinkTime, ICON_BIG, ICON_SMALL, IDYES, IMAGE_ICON, IsIconic, LR_DEFAULTCOLOR, LoadImageW,
+                MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION, MB_SETFOREGROUND, MB_YESNO, MESSAGEBOX_RESULT,
+                MESSAGEBOX_STYLE, MessageBoxW, SM_CXICON, SM_CXSMICON, SPI_GETCLIENTAREAANIMATION, SW_RESTORE,
+                SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SendMessageW, SetForegroundWindow, ShowWindow,
+                SystemParametersInfoW, WM_SETICON,
             },
         },
     },
-    core::{BOOL, PCWSTR},
+    core::{BOOL, HSTRING, PCWSTR},
 };
 
 use crate::{address, shell};
@@ -130,6 +132,28 @@ pub fn bring_to_front(hwnd: isize) {
             _ = ShowWindow(hwnd, SW_RESTORE);
         }
         _ = SetForegroundWindow(hwnd);
+    }
+}
+
+/// A question of a program that has no window of its own. Waits for the answer.
+pub fn ask(title: &str, text: &str) -> bool {
+    message(title, text, MB_YESNO | MB_ICONQUESTION) == IDYES
+}
+
+/// The same, with nothing to answer.
+pub fn tell(title: &str, text: &str, is_good: bool) {
+    message(title, text, if is_good { MB_ICONINFORMATION } else { MB_ICONERROR });
+}
+
+fn message(title: &str, text: &str, style: MESSAGEBOX_STYLE) -> MESSAGEBOX_RESULT {
+    // SAFETY: both texts end with a NUL and outlive the call.
+    unsafe {
+        MessageBoxW(
+            None,
+            &HSTRING::from(text),
+            &HSTRING::from(title),
+            style | MB_SETFOREGROUND,
+        )
     }
 }
 

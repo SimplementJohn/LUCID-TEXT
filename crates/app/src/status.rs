@@ -41,10 +41,12 @@ impl Workspace {
                 .text_color(if *is_good { theme::success() } else { theme::danger() })
                 .child(text.clone())
         });
-        let update = self
-            .updates
-            .shown()
-            .map(|text| div().text_color(theme::accent()).child(text));
+        let update = self.updates.shown().map(|text| {
+            word("update")
+                .text_color(theme::accent())
+                .child(text)
+                .on_click(cx.listener(|this, _, window, cx| this.run(Command::PostponeUpdate(false), window, cx)))
+        });
         let document = self.active();
         let is_text = document.is_some_and(|document| matches!(document.body, Body::Text(_)));
         let language = editor.map(|editor| editor.read(cx).language());

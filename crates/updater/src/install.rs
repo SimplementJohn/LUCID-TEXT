@@ -3,7 +3,6 @@
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 const EXTENSION: &str = if cfg!(windows) { "exe" } else { "AppImage" };
 
@@ -49,11 +48,6 @@ pub fn install(paths: &Paths, program: &[u8]) -> io::Result<()> {
         return Err(error);
     }
     Ok(())
-}
-
-/// Starts the program now in place. The caller quits right after.
-pub fn restart(paths: &Paths) -> io::Result<()> {
-    Command::new(&paths.program).spawn().map(drop)
 }
 
 /// At start: removes what the last update left. The old program may still be closing, then the next start does it.

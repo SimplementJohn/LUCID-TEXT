@@ -98,6 +98,17 @@ impl Bench<'_> {
             .update(|window, cx| workspace.update(cx, |workspace, cx| workspace.may_close(window, cx)))
     }
 
+    /// As after an installation.
+    fn go_on_elsewhere(&mut self) {
+        let workspace = self.workspace.clone();
+        self.cx.update(|window, cx| {
+            workspace.update(cx, |workspace, cx| {
+                workspace.go_on_with("never-started".into(), window, cx);
+            });
+        });
+        self.cx.run_until_parked();
+    }
+
     fn forget(&mut self, on: bool) {
         self.workspace
             .update(self.cx, |workspace, cx| workspace.set_forget(on, cx));
@@ -365,4 +376,30 @@ fn a_new_name_and_utf_8_ask_once(cx: &mut TestAppContext) {
     bench.keys("enter");
     assert!(!bench.asks());
     assert_eq!(fs::read_to_string(&path).unwrap(), "→café");
+}
+
+#[gpui_kit::test]
+fn another_program_goes_on_with_the_kept_tabs(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let mut bench = start(folder, &[], cx);
+    bench.write("draft");
+    bench.go_on_elsewhere();
+    assert!(bench.cx.windows().is_empty());
+    let kept = fs::read_to_string(bench.path("store/session.json")).unwrap();
+    assert!(kept.contains("draft"), "{kept}");
+}
+
+#[gpui_kit::test]
+fn another_program_does_not_lose_a_text_that_nobody_keeps(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let mut bench = start(folder, &[], cx);
+    bench.forget(true);
+    bench.write("draft");
+    bench.go_on_elsewhere();
+    assert!(bench.asks());
+    // To stay is to stay: the next close is an ordinary one.
+    bench.keys("enter");
+    assert!(!bench.asks() && !bench.cx.windows().is_empty());
+    assert_eq!(bench.texts(), ["draft"]);
+    assert!(bench.closes());
 }

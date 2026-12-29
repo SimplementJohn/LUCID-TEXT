@@ -16,16 +16,17 @@ use windows::{
             CoUninitialize, IPersistFile,
         },
         UI::Shell::{
-            FOLDERID_Programs, FOLDERID_UserProgramFiles, IShellLinkW, KF_FLAG_CREATE, SHCNE_ASSOCCHANGED,
-            SHCNF_IDLIST, SHChangeNotify, SHGetKnownFolderPath, ShellLink,
+            ASSOCF_NONE, ASSOCSTR_PROGID, AssocQueryStringW, FOLDERID_Programs, FOLDERID_UserProgramFiles, IShellLinkW,
+            KF_FLAG_CREATE, SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify, SHGetKnownFolderPath, ShellLink,
         },
     },
-    core::{GUID, HSTRING, Interface},
+    core::{GUID, HSTRING, Interface, PWSTR},
 };
 
 use crate::{
     i18n::tr,
     registry::{delete_if_empty, delete_key, delete_value, set_number, set_string, string},
+    shell,
 };
 
 const NAME: &str = "LUCID TEXT";
@@ -35,6 +36,8 @@ const EXE: &str = "lucid-text.exe";
 const KEY: &str = "LucidText";
 /// What Windows calls the files that this program opens.
 const FILE_KIND: &str = "LucidText.Document";
+/// Those that say whether it is the default program.
+const MAIN_EXTENSIONS: [&str; 2] = [".md", ".txt"];
 /// Those it is offered for.
 const EXTENSIONS: [&str; 33] = [
     ".md",
@@ -220,12 +223,54 @@ impl Installation {
         set_string(&entry, "Publisher", NAME)?;
         set_string(&entry, "InstallLocation", &self.folder.display().to_string())?;
         set_string(&entry, "UninstallString", &format!("{quoted} --uninstall"))?;
+        set_string(&entry, "QuietUninstallString", &format!("{quoted} --uninstall --quiet"))?;
+        let page = env!("CARGO_PKG_REPOSITORY");
+        set_string(&entry, "URLInfoAbout", page)?;
+        set_string(&entry, "HelpLink", &format!("{page}/issues"))?;
+        set_string(&entry, "URLUpdateInfo", &format!("{page}/releases"))?;
+        // In kilobytes.
+        let size = fs::metadata(self.program())?.len().div_ceil(1024);
+        set_number(&entry, "EstimatedSize", u32::try_from(size).unwrap_or(u32::MAX))?;
         for value in ["NoModify", "NoRepair"] {
             set_number(&entry, value, 1)?;
         }
         tell_explorer();
         Ok(())
     }
+}
+
+/// Opens the page of the Windows settings where the user chooses what opens the files: only the user can. Returns once it
+/// is asked for, so that the program may end. Windows sometimes forgets the name and shows the list of every program.
+pub fn choose_default_program() {
+    let name = NAME.replace(' ', "%20");
+    shell::open_and_wait(format!("ms-settings:defaultapps?registeredAppUser={name}"));
+}
+
+/// Whether Markdown and text files open with this program already.
+pub fn is_default_program() -> bool {
+    MAIN_EXTENSIONS
+        .iter()
+        .all(|extension| opened_by(extension).as_deref() == Some(FILE_KIND))
+}
+
+/// The kind that Windows gives to the files of this extension.
+fn opened_by(extension: &str) -> Option<String> {
+    // Longer than any name a program may register.
+    let mut kind = [0u16; 512];
+    let mut length = kind.len() as u32;
+    // SAFETY: the extension ends with a NUL, and the buffer has the length given.
+    let found = unsafe {
+        AssocQueryStringW(
+            ASSOCF_NONE,
+            ASSOCSTR_PROGID,
+            &HSTRING::from(extension),
+            None,
+            Some(PWSTR(kind.as_mut_ptr())),
+            &mut length,
+        )
+    };
+    let end = kind.iter().position(|unit| *unit == 0).unwrap_or(kind.len());
+    found.is_ok().then(|| String::from_utf16_lossy(&kind[..end]))
 }
 
 fn known_folder(id: &GUID) -> io::Result<PathBuf> {
@@ -334,6 +379,12 @@ mod tests {
         }
         let entry = |name| string(&test.installation.entry(), name);
         assert_eq!(entry("UninstallString"), Some(format!("\"{program}\" --uninstall")));
+        assert_eq!(
+            entry("QuietUninstallString"),
+            Some(format!("\"{program}\" --uninstall --quiet"))
+        );
+        assert!(entry("URLInfoAbout").is_some_and(|page| page.starts_with("https://")));
+        assert_eq!(number(&test.installation.entry(), "EstimatedSize"), Some(1));
         assert_eq!(entry("DisplayVersion").as_deref(), Some("1.1.0"));
         test.installation.refresh("1.2.0").unwrap();
         assert_eq!(entry("DisplayVersion").as_deref(), Some("1.2.0"));
@@ -349,6 +400,31 @@ mod tests {
         }
         // From a second window of the settings.
         test.installation.uninstall().unwrap();
+    }
+
+    #[test]
+    fn an_extension_nobody_knows_is_not_ours() {
+        // Windows has a kind of its own for these.
+        assert_ne!(opened_by(".lucid-text-nobody").as_deref(), Some(FILE_KIND));
+    }
+
+    fn number(key: &str, name: &str) -> Option<u32> {
+        use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
+
+        let (mut number, mut length) = (0u32, 4);
+        // SAFETY: the output has the length given.
+        let status = unsafe {
+            RegGetValueW(
+                HKEY_CURRENT_USER,
+                &HSTRING::from(key),
+                &HSTRING::from(name),
+                RRF_RT_REG_DWORD,
+                None,
+                Some((&raw mut number).cast()),
+                Some(&mut length),
+            )
+        };
+        status.is_ok().then_some(number)
     }
 
     fn exists(key: &str) -> bool {

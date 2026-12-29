@@ -38,7 +38,9 @@ Everything is in the [latest release](https://github.com/SimplementJohn/LUCID-TE
 | Ubuntu 22.04, Debian 12 and newer | `linux-x64.deb` |
 | Other Linux systems | `linux-x64.AppImage` |
 
-**Windows.** Start the `.exe`: it runs as it is. To keep it, choose **Install on This Computer...** in the Help menu. It needs no administrator rights. LUCID TEXT is then in the Start menu, in "Open with" for Markdown, text and other common text files, and in the settings of Windows, where you can uninstall it. What opens your files stays your choice.
+**Windows.** Start the `.exe`: it runs as it is. To keep it, choose **Install on This Computer...** in the Help menu. It needs no administrator rights. LUCID TEXT is then in the Start menu, in "Open with" for Markdown, text and other common text files, and in the installed apps of Windows, where you can uninstall it. The window then opens again with the installed program and your tabs.
+
+To open your files with it by a double-click, choose **Default App...** in the Help menu. Windows lets only you decide that: the menu says what to choose, and opens the page.
 
 The program has no Authenticode signature: Windows may show "Windows protected your PC" at the first start. [Verify the download](#verify-a-download) first.
 
@@ -146,7 +148,8 @@ lucid-text [options] [file...]
 |---|---|
 | `--demo` | Made-up texts. Nothing of yours is read or kept |
 | `--lang=en`, `--lang=fr` | The language of the interface, instead of the one of the system |
-| `--uninstall` | Removes the program of this user. Texts and settings stay |
+| `--uninstall` | Asks, then removes the program of this user. Texts and settings stay |
+| `--uninstall --quiet` | The same, without a question |
 | `--version` | Prints the version |
 
 If LUCID TEXT runs already, its window takes the files.
@@ -185,7 +188,9 @@ The reasons behind the main choices are in [docs/decisions](docs/decisions/READM
 
 ## Updates
 
-LUCID TEXT looks for a new version on GitHub, shortly after the start and then every few hours. The Help menu turns that off. An update that is signed by this project is put in place, and runs from the next start on. The program never restarts by itself: you may be writing.
+LUCID TEXT looks for a new version on GitHub, shortly after the start and then every few hours. The Help menu turns that off. A strip under the tabs tells about it and shows the download. An update that is signed by this project is put in place, and runs from the next start on, or at once with **Restart**: your tabs come back. The program never restarts by itself: you may be writing.
+
+![The strip that tells about a new version](docs/images/update.png)
 
 > [!IMPORTANT]
 > The project has **no signing key yet**. Until then the program tells you about a new version and installs none: download it from the [releases](https://github.com/SimplementJohn/LUCID-TEXT/releases). A `.deb` is always updated that way.

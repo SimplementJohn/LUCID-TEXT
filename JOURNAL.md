@@ -17,7 +17,10 @@ Où en est LUCID TEXT, jour par jour. Le plus récent en premier. Les règles de
 - Essai réel du programme sous Windows 11 : un second lancement ne donnait pas ses fichiers au premier. Corrigé, puis réessayé : 42 ms.
 - Démarrage : de 0,62 s à 0,4 s. L'objectif de 0,3 s n'est pas atteint, le reste est l'ouverture du pilote graphique.
 - Dépôt GitHub créé, privé pour l'instant. Première CI verte sous Windows et Linux.
-- Pas encore essayé : une mise à jour de bout en bout, Windows 10, un PC ARM, un vrai bureau Linux.
+- Installation complète, comme RUSTY-RDC : liste des applications de Windows avec taille et liens, choix de l'application par défaut, désinstallation qui demande et répond. Le programme installé reprend la main avec les onglets.
+- Bandeau de mise à jour sous les onglets : téléchargement, redémarrer, nouveautés, plus tard.
+- Essayé pour de vrai sous Windows 11 : installer avec un texte jamais enregistré, le retrouver dans le programme installé, désinstaller pendant qu'il tourne. Rien ne reste. La page « Applications par défaut » de Windows s'ouvre parfois sur la liste complète : la question le dit.
+- Pas encore essayé : une mise à jour de bout en bout, Windows 10, un PC ARM, un vrai bureau Linux, l'application par défaut sous Linux.
 
 ## 2026-12-28
 

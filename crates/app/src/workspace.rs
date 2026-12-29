@@ -67,6 +67,8 @@ pub struct Workspace {
     /// The window goes when this ends.
     closing: Option<Task<()>>,
     pub updates: Updates,
+    /// The program that goes on when this window closes.
+    next: Option<PathBuf>,
     pub is_demo: bool,
     can_close: bool,
     focus: FocusHandle,
@@ -125,6 +127,7 @@ impl Workspace {
             preferences_timer: None,
             closing: None,
             updates: Updates::new(),
+            next: None,
             is_demo: arguments.demo.is_some(),
             can_close: false,
             focus: cx.focus_handle(),
@@ -175,6 +178,7 @@ impl Workspace {
                 this.tabs.update(cx, |tabs, cx| tabs.set_forget(true, cx));
                 this.set_forget(true, cx);
             }
+            Demo::Update => this.updates.show_demo(cx),
             Demo::Text | Demo::Side => {}
         });
     }
@@ -817,6 +821,13 @@ impl Workspace {
                         Command::Install,
                     ));
                 }
+                if self.can_be_default() {
+                    items.push(Item::new(
+                        tr("Application par défaut...", "Default App..."),
+                        "",
+                        Command::ChooseDefault,
+                    ));
+                }
                 items.push(Item::new(tr("À propos", "About"), "", Command::About));
                 items
             }
@@ -870,7 +881,7 @@ impl Workspace {
             }
             Command::Quit => {
                 if self.may_close(window, cx) {
-                    window.remove_window();
+                    self.leave(window, cx);
                 }
             }
             Command::Undo => edit!(undo),
@@ -917,6 +928,10 @@ impl Workspace {
                 }
             }
             Command::Install => self.install(window, cx),
+            Command::ChooseDefault => self.ask_to_choose_default(window, cx),
+            Command::Restart => self.restart(window, cx),
+            Command::OpenRelease => self.open_release(),
+            Command::PostponeUpdate(later) => self.updates.postpone(later),
             Command::About => self.about(window, cx),
             Command::ReadAs(encoding) => self.read_as(encoding, window, cx),
             Command::SaveIn(encoding) => self.change_format(cx, |document| document.encoding = encoding),
@@ -1000,6 +1015,29 @@ impl Workspace {
 
     // The end.
 
+    /// The same tabs in another program: the installed one, or the new version.
+    pub fn go_on_with(&mut self, program: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        if self.is_demo {
+            return;
+        }
+        self.next = Some(program);
+        if self.may_close(window, cx) {
+            self.leave(window, cx);
+        }
+    }
+
+    /// The window goes, once nothing is left to ask.
+    fn leave(&mut self, window: &mut Window, _: &mut Context<Self>) {
+        if let Some(program) = self.next.take() {
+            // The kept tabs come back by themselves.
+            let is_forgotten = self.preferences.forget_tabs || self.store.is_none();
+            let paths = self.documents.iter().filter_map(|document| document.path.clone());
+            let files = if is_forgotten { paths.collect() } else { Vec::new() };
+            crate::go_on_with(crate::Next { program, files });
+        }
+        window.remove_window();
+    }
+
     pub fn may_close(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         if self.can_close || self.is_demo {
             return true;
@@ -1015,8 +1053,8 @@ impl Workspace {
         self.remember_window(window, cx);
         self.save_preferences_now();
         if self.preferences.forget_tabs || self.store.is_none() {
-            // Texts without a file were never meant to stay: the button says so.
-            let is_meant = self.preferences.forget_tabs;
+            // Texts without a file were never meant to stay: the button says so. But who only changes program is not done.
+            let is_meant = self.preferences.forget_tabs && self.next.is_none();
             let unsaved = |document: &&Document| document.has_unsaved(cx) && (document.path.is_some() || !is_meant);
             let names: Vec<String> = self
                 .documents
@@ -1058,7 +1096,7 @@ impl Workspace {
                 this.closing = None;
                 // Asks as always if a save failed.
                 if this.may_close(window, cx) {
-                    window.remove_window();
+                    this.leave(window, cx);
                 }
             });
         }));
@@ -1082,16 +1120,20 @@ impl Workspace {
 
     fn ask_to_quit(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
         let this = cx.weak_entity();
+        let leaves = this.clone();
+        let stay = move |_: &mut Window, cx: &mut App| _ = this.update(cx, |this, _| this.next = None);
         let choices = vec![
-            Choice::nothing(tr("Rester", "Stay")),
+            Choice::new(tr("Rester", "Stay"), stay.clone()),
             Choice::new(
                 tr("Quitter sans enregistrer", "Exit without saving"),
                 move |window, cx| {
-                    _ = this.update(cx, |this, _| this.can_close = true);
-                    window.remove_window();
+                    _ = leaves.update(cx, |this, cx| {
+                        this.can_close = true;
+                        this.leave(window, cx);
+                    });
                 },
             ),
-            Choice::nothing(tr("Annuler", "Cancel")),
+            Choice::new(tr("Annuler", "Cancel"), stay),
         ];
         self.ask(
             tr("Changements non enregistrés", "Unsaved changes"),
@@ -1221,6 +1263,7 @@ impl Render for Workspace {
             .bg(theme::ground())
             .child(bar)
             .child(self.tabs.clone())
+            .children(self.strip(cx))
             .child(div().flex_1().min_h_0().w_full().child(self.body(cx)))
             .child(self.status_bar(cx))
             .children(self.menu.as_ref().map(|(_, menu, _)| menu.clone()))

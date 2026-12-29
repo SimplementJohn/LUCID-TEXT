@@ -54,6 +54,11 @@ colours! {
     button_hover = rgb(0x5d6b79);
     danger = rgb(0xec5f66);
     success = rgb(0x99c794);
+    /// The strip that tells about a new version.
+    strip = rgb(0x3b444e);
+    strip_button = rgb(0xf9ae58);
+    strip_button_hover = rgb(0xfbc078);
+    strip_button_text = rgb(0x22282e);
     /// Over the window, behind a dialog.
     veil = rgba(0x00000080);
 

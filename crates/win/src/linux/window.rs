@@ -48,5 +48,19 @@ pub fn reveal(path: &Path) {
     }
 }
 
+/// The program was started with a command, in a terminal: that is the answer.
+pub fn ask(_: &str, _: &str) -> bool {
+    true
+}
+
+/// In the terminal.
+pub fn tell(_: &str, text: &str, is_good: bool) {
+    if is_good {
+        println!("{text}");
+    } else {
+        eprintln!("{text}");
+    }
+}
+
 /// Does nothing here: `Window::activate_window` of GPUI asks the desktop, under X11 and Wayland.
 pub fn bring_to_front(_: isize) {}

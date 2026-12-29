@@ -11,6 +11,8 @@ pub struct Arguments {
     /// In place of the one of the system.
     pub language: Option<Language>,
     pub uninstall: bool,
+    /// Uninstalls without a question.
+    pub quiet: bool,
     pub version: bool,
     /// Writes how long the first frame took, then ends.
     pub measure: bool,
@@ -25,6 +27,7 @@ pub enum Demo {
     Menu,
     Dialog,
     Tabs,
+    Update,
 }
 
 impl Arguments {
@@ -41,9 +44,11 @@ impl Arguments {
                 Some("--demo=menu") => arguments.demo = Some(Demo::Menu),
                 Some("--demo=dialog") => arguments.demo = Some(Demo::Dialog),
                 Some("--demo=tabs") => arguments.demo = Some(Demo::Tabs),
+                Some("--demo=update") => arguments.demo = Some(Demo::Update),
                 Some("--lang=en") => arguments.language = Some(Language::English),
                 Some("--lang=fr") => arguments.language = Some(Language::French),
                 Some("--uninstall") => arguments.uninstall = true,
+                Some("--quiet") => arguments.quiet = true,
                 Some("--version") => arguments.version = true,
                 Some("--measure") => arguments.measure = true,
                 _ => arguments.files.push(folder.join(argument)),

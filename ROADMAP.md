@@ -13,7 +13,7 @@ The boxes are ticked once the code is there and was tried in the program.
 - [ ] Several carets, search and replace, colours for code
 - [x] A Markdown preview, beside the text or alone
 - [x] Bytes of a file that is not text
-- [ ] Installs itself for the current user
+- [x] Installs itself for the current user
 - [ ] Updates from GitHub, once the project has its key
 
 ## Next

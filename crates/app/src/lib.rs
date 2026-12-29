@@ -9,15 +9,21 @@ mod menu;
 mod saving;
 mod session;
 mod status;
+mod strip;
 #[cfg(test)]
 mod tests;
 mod updates;
 mod workspace;
 
-use std::{path::PathBuf, sync::Arc, time::Instant};
+use std::{
+    path::PathBuf,
+    sync::{Arc, Mutex, PoisonError},
+    time::Instant,
+};
 
 use files::{Preferences, Store};
 use gpui_kit::*;
+use ui_kit::tr;
 use win::single_instance::{self, Receiver, Start};
 
 pub use arguments::{Arguments, Demo};
@@ -57,9 +63,7 @@ pub fn start(line: Vec<PathBuf>) {
         return;
     }
     if arguments.uninstall {
-        if let Err(error) = win::install::Installation::for_user().and_then(|it| it.uninstall()) {
-            log::error!("not uninstalled: {error}");
-        }
+        uninstall(arguments.quiet);
         return;
     }
     files::set_replace(win::files::replace_file, win::files::is_shared);
@@ -94,6 +98,61 @@ pub fn start(line: Vec<PathBuf>) {
     let store = store.filter(|_| owner.is_some());
     run(arguments, preferences, store, starts, started);
     drop(owner);
+    // Only now: it reads the tabs this one has written, and it must not give its files to it.
+    if let Some(Next { program, files }) = NEXT.lock().unwrap_or_else(PoisonError::into_inner).take()
+        && let Err(error) = std::process::Command::new(program).arg("--").args(files).spawn()
+    {
+        log::error!("the other program does not start: {error}");
+        let text = tr(
+            "LUCID TEXT est en place, mais ne démarre pas. Lancez-le depuis le menu de vos applications.",
+            "LUCID TEXT is in place, but does not start. Start it from the menu of your applications.",
+        );
+        win::window::tell(NAME, text, false);
+    }
+}
+
+/// The program that goes on after this one, with these files.
+pub struct Next {
+    pub program: PathBuf,
+    pub files: Vec<PathBuf>,
+}
+
+static NEXT: Mutex<Option<Next>> = Mutex::new(None);
+
+pub fn go_on_with(next: Next) {
+    *NEXT.lock().unwrap_or_else(PoisonError::into_inner) = Some(next);
+}
+
+/// From the settings of Windows, or a command.
+fn uninstall(is_quiet: bool) {
+    let question = tr(
+        "Désinstaller LUCID TEXT ?\n\nVos fichiers, vos onglets gardés et vos réglages restent.",
+        "Uninstall LUCID TEXT?\n\nYour files, your kept tabs and your settings stay.",
+    );
+    if !is_quiet && !win::window::ask(NAME, question) {
+        return;
+    }
+    let removed = win::install::Installation::for_user().and_then(|installation| installation.uninstall());
+    if let Err(error) = &removed {
+        log::error!("not uninstalled: {error}");
+    }
+    let failed = removed.is_err();
+    if !is_quiet {
+        let text = match removed {
+            Ok(()) => tr("LUCID TEXT est désinstallé.", "LUCID TEXT is uninstalled.").to_owned(),
+            Err(error) => {
+                let text = tr(
+                    "La désinstallation n'a pas pu se terminer",
+                    "The uninstallation could not finish",
+                );
+                format!("{text} : {error}")
+            }
+        };
+        win::window::tell(NAME, &text, !failed);
+    }
+    if failed {
+        std::process::exit(1);
+    }
 }
 
 fn run(arguments: Arguments, preferences: Preferences, store: Option<Store>, starts: Option<Starts>, started: Instant) {

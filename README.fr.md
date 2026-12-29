@@ -38,7 +38,9 @@ Tout est dans la [dernière version](https://github.com/SimplementJohn/LUCID-TEX
 | Ubuntu 22.04, Debian 12 et plus récents | `linux-x64.deb` |
 | Autres systèmes Linux | `linux-x64.AppImage` |
 
-**Windows.** Lancez le `.exe` : il marche tel quel. Pour le garder, choisissez **Installer sur cet ordinateur...** dans le menu Aide. Aucun droit d'administrateur n'est demandé. LUCID TEXT est alors dans le menu Démarrer, dans « Ouvrir avec » pour les fichiers Markdown, texte et autres fichiers texte courants, et dans les paramètres de Windows, où vous pouvez le désinstaller. Ce qui ouvre vos fichiers reste votre choix.
+**Windows.** Lancez le `.exe` : il marche tel quel. Pour le garder, choisissez **Installer sur cet ordinateur...** dans le menu Aide. Aucun droit d'administrateur n'est demandé. LUCID TEXT est alors dans le menu Démarrer, dans « Ouvrir avec » pour les fichiers Markdown, texte et autres fichiers texte courants, et dans les applications installées de Windows, où vous pouvez le désinstaller. La fenêtre se rouvre ensuite avec le programme installé et vos onglets.
+
+Pour ouvrir vos fichiers avec lui d'un double-clic, choisissez **Application par défaut...** dans le menu Aide. Windows ne laisse que vous en décider : le menu dit quoi choisir et ouvre la page.
 
 Le programme n'a pas de signature Authenticode : Windows peut afficher « Windows a protégé votre ordinateur » au premier lancement. [Vérifiez d'abord le téléchargement](#vérifier-un-téléchargement).
 
@@ -128,7 +130,7 @@ Le reste est dans la barre d'état : cliquez l'encodage, les fins de ligne ou le
 
 ## Mises à jour
 
-LUCID TEXT cherche une nouvelle version sur GitHub peu après le lancement, puis toutes les quelques heures. Le menu Aide l'arrête. Une mise à jour signée par ce projet est mise en place et sert au lancement suivant. Le programme ne redémarre jamais tout seul : vous êtes peut-être en train d'écrire.
+LUCID TEXT cherche une nouvelle version sur GitHub peu après le lancement, puis toutes les quelques heures. Le menu Aide l'arrête. Un bandeau sous les onglets l'annonce et montre le téléchargement. Une mise à jour signée par ce projet est mise en place et sert au lancement suivant, ou tout de suite avec **Redémarrer** : vos onglets reviennent. Le programme ne redémarre jamais tout seul : vous êtes peut-être en train d'écrire.
 
 > [!IMPORTANT]
 > Le projet n'a **pas encore de clé de signature**. D'ici là, le programme annonce une nouvelle version et n'en installe aucune : téléchargez-la dans les [versions](https://github.com/SimplementJohn/LUCID-TEXT/releases). Un `.deb` se met toujours à jour ainsi.

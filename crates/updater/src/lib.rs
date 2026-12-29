@@ -7,10 +7,15 @@ mod install;
 mod release;
 mod signature;
 
-pub use install::{Paths, clean_up, install, restart};
+pub use install::{Paths, clean_up, install};
 pub use release::{Progress, Release, check, download};
 
 pub const REPOSITORY_URL: &str = "https://github.com/SimplementJohn/LUCID-TEXT";
+
+/// The page of a release, with what is new.
+pub fn page_of(version: &str) -> String {
+    format!("{REPOSITORY_URL}/releases/tag/v{version}")
+}
 
 /// What the release workflow signs with has this public half: base64 of the raw 32-byte Ed25519 key. It is not a
 /// secret, and the workflow checks that it is the one it uses. Empty until the project has a key: new versions are then

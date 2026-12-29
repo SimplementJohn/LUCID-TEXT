@@ -35,6 +35,14 @@ pub enum Command {
     CheckUpdates,
     AutomaticUpdates,
     Install,
+    /// What opens the files of the user.
+    ChooseDefault,
+    /// Goes on with the version that was put in place.
+    Restart,
+    /// The page of the new version.
+    OpenRelease,
+    /// The strip goes away, or comes back.
+    PostponeUpdate(bool),
     About,
     /// Reads the file again with another encoding.
     ReadAs(Encoding),
