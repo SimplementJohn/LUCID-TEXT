@@ -4,7 +4,7 @@ Où en est LUCID TEXT, jour par jour. Le plus récent en premier. Les règles de
 
 ## Où on en est
 
-- **Version publiée** : 0.4.1.
+- **Version publiée** : 0.5.0.
 - **Ensuite, dans l'ordre** (détail dans `ROADMAP.md`) :
   1. [ ] Essayer sur Windows 10, un PC ARM et un vrai bureau Linux
   2. [ ] Mesurer les chiffres du README sur de vrais ordinateurs
@@ -27,6 +27,7 @@ Où en est LUCID TEXT, jour par jour. Le plus récent en premier. Les règles de
 - Version 0.3.0 : `Ctrl+Maj+M` sur un fichier JSON montre un tableau, une couleur par colonne. Corrigé : Coller et Annuler du menu allaient au texte principal pendant l'écriture dans l'aperçu.
 - Version 0.4.0 : un vrai fichier d'installation, `...-setup.exe`. C'est le même programme, qui s'installe quand il porte ce nom. Essayé sous Windows 11 avec une copie construite ici : question, installation, présence dans le Panneau de configuration et le menu Démarrer, lancement.
 - Version 0.4.1 : les petites boîtes de l'installation faisaient peur. À la place, une fenêtre d'assistant classique : bienvenue, options, progression, fin, et la même pour désinstaller. Raccourci sur le Bureau en option. Essayé en vrai sous Windows 11, avec une copie construite ici : installer, lancer, désinstaller, rien ne reste.
+- Version 0.5.0 : un bouton de mise à jour à côté du fantôme, vert quand une version est là, et la version du programme à droite de la barre d'état.
 - Pas encore essayé : Windows 10, un PC ARM, un vrai bureau Linux, l'application par défaut sous Linux.
 
 ## 2026-12-28

@@ -80,7 +80,12 @@ impl Updates {
 
     /// For the status bar, once the strip was sent away.
     pub fn shown(&self) -> Option<SharedString> {
-        let version = self.state.version().filter(|_| self.is_postponed())?;
+        self.told().filter(|_| self.is_postponed())
+    }
+
+    /// For the button beside the tabs.
+    pub fn told(&self) -> Option<SharedString> {
+        let version = self.state.version()?;
         let text = match self.state {
             State::Ready(_) => tr("prête", "is ready"),
             _ => tr("disponible", "is available"),
@@ -425,6 +430,7 @@ mod tests {
         assert!(updates.strip().is_none() && updates.shown().is_none());
         updates.state = State::Available("1.2.3".into());
         assert!(updates.strip().is_some() && updates.shown().is_none());
+        assert!(updates.told().is_some_and(|text| text.contains("1.2.3")));
         updates.postpone(true);
         assert!(updates.strip().is_none() && updates.shown().is_some());
         // The same version, once it is in place.

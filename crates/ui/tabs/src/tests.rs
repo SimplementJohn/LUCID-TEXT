@@ -239,3 +239,13 @@ fn the_button_to_forget_turns_on_and_off(cx: &mut TestAppContext) {
     click("forget", cx);
     assert_eq!(events.borrow().last(), Some(&TabEvent::Forget(false)));
 }
+
+#[gpui_kit::test]
+fn the_button_asks_for_updates(cx: &mut TestAppContext) {
+    let (bar, events, cx) = open(3, cx);
+    click("update", cx);
+    bar.update(cx, |bar, cx| bar.set_update(Some("Version 9".into()), cx));
+    cx.run_until_parked();
+    click("update", cx);
+    assert_eq!(*events.borrow(), [TabEvent::Update, TabEvent::Update]);
+}

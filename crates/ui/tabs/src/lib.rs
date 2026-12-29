@@ -43,12 +43,16 @@ pub enum TabEvent {
     New,
     /// Whether the tabs are forgotten when the program closes.
     Forget(bool),
+    /// Look for a new version, or show the one there is.
+    Update,
 }
 
 pub struct TabBar {
     tabs: Vec<Tab>,
     active: u64,
     forget: bool,
+    /// What is said about a new version, when there is one.
+    update: Option<SharedString>,
     scroll: ScrollHandle,
     /// The gap where the carried tab would land, from 0 to the number of tabs.
     landing: Option<usize>,
@@ -87,6 +91,7 @@ impl TabBar {
             tabs: Vec::new(),
             active: 0,
             forget: false,
+            update: None,
             scroll: ScrollHandle::new(),
             landing: None,
             list: None,
@@ -111,6 +116,13 @@ impl TabBar {
     pub fn set_forget(&mut self, forget: bool, cx: &mut Context<Self>) {
         if self.forget != forget {
             self.forget = forget;
+            cx.notify();
+        }
+    }
+
+    pub fn set_update(&mut self, update: Option<SharedString>, cx: &mut Context<Self>) {
+        if self.update != update {
+            self.update = update;
             cx.notify();
         }
     }
@@ -295,6 +307,24 @@ impl TabBar {
             .on_click(cx.listener(move |_, _, _, cx| cx.emit(TabEvent::Close(id))))
     }
 
+    fn update_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let title = tr("Rechercher une mise à jour", "Check for updates");
+        let update = self.update.clone();
+        button("update", title)
+            .w(px(30.))
+            .map(|this| {
+                if update.is_some() {
+                    this.bg(theme::success())
+                        .child(icon::draw(Icon::Download, theme::ground()))
+                } else {
+                    this.hover(|style| style.bg(theme::tab_hover()))
+                        .child(icon::draw(Icon::Download, theme::tab_text()))
+                }
+            })
+            .tooltip(move |_, cx| hint_view(update.clone().unwrap_or(title.into()), None, cx))
+            .on_click(cx.listener(|_, _, _, cx| cx.emit(TabEvent::Update)))
+    }
+
     fn forget_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let on = self.forget;
         let title = tr("Ne pas garder les onglets", "Do not keep tabs");
@@ -450,6 +480,7 @@ impl Render for TabBar {
                     .on_click(cx.listener(|this, _, _, cx| this.open_list(cx)))
                     .children(self.list(window, cx)),
             )
+            .child(self.update_button(cx))
             .child(self.forget_button(cx))
     }
 }

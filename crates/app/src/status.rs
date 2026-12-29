@@ -47,6 +47,10 @@ impl Workspace {
                 .child(text)
                 .on_click(cx.listener(|this, _, window, cx| this.run(Command::PostponeUpdate(false), window, cx)))
         });
+        let version = word("version")
+            .text_color(theme::faint_text())
+            .child(format!("v{}", crate::version()))
+            .on_click(cx.listener(|this, _, window, cx| this.run(Command::About, window, cx)));
         let document = self.active();
         let is_text = document.is_some_and(|document| matches!(document.body, Body::Text(_)));
         let language = editor.map(|editor| editor.read(cx).language());
@@ -124,7 +128,8 @@ impl Workspace {
                     .items_center()
                     .children(update)
                     .children(preview)
-                    .children(lists),
+                    .children(lists)
+                    .child(version),
             )
     }
 

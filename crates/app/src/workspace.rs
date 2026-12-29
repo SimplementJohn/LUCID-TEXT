@@ -93,6 +93,11 @@ impl Workspace {
     ) -> Self {
         let tabs = cx.new(TabBar::new);
         tabs.update(cx, |tabs, cx| tabs.set_forget(preferences.forget_tabs, cx));
+        cx.observe_self(|this, cx| {
+            let told = this.updates.told();
+            this.tabs.update(cx, |tabs, cx| tabs.set_update(told, cx));
+        })
+        .detach();
         let subscriptions = vec![
             cx.subscribe_in(&tabs, window, Self::on_tabs),
             cx.observe_window_activation(window, |this, window, cx| {
@@ -423,6 +428,7 @@ impl Workspace {
                     self.session_changed(cx);
                 }
             }
+            TabEvent::Update => self.run(Command::CheckUpdates, window, cx),
             TabEvent::Forget(forget) => self.set_forget(forget, cx),
         }
     }

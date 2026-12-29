@@ -14,6 +14,8 @@ pub enum Icon {
     Dot,
     /// What leaves no trace.
     Ghost,
+    /// Something that comes from elsewhere.
+    Download,
 }
 
 /// In the middle of its parent, which has a position.
@@ -34,6 +36,11 @@ pub fn draw(icon: Icon, color: impl Into<Hsla>) -> impl IntoElement {
                     let dot = Bounds::centered_at(center, size(px(8.), px(8.)));
                     return window.paint_quad(fill(dot, color).corner_radii(px(4.)));
                 }
+                Icon::Download => lines(&[
+                    &[at(0., -5.5), at(0., 1.5)],
+                    &[at(-3., -1.5), at(0., 1.5), at(3., -1.5)],
+                    &[at(-5., 2.), at(-5., 5.), at(5., 5.), at(5., 2.)],
+                ]),
                 Icon::Ghost => {
                     for x in [-2.2, 2.2] {
                         let eye = Bounds::centered_at(at(x, -1.), size(px(2.), px(2.6)));
