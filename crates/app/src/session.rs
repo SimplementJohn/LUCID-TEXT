@@ -324,10 +324,9 @@ impl Workspace {
     }
 
     pub fn remember_window(&mut self, window: &Window, cx: &mut Context<Self>) {
-        let (bounds, maximized) = match window.window_bounds() {
-            WindowBounds::Windowed(bounds) => (bounds, false),
-            WindowBounds::Maximized(bounds) | WindowBounds::Fullscreen(bounds) => (bounds, true),
-        };
+        // Of a window over the whole screen, this is the place it would go back to.
+        let (WindowBounds::Windowed(bounds) | WindowBounds::Maximized(bounds) | WindowBounds::Fullscreen(bounds)) =
+            window.window_bounds();
         let whole = |length: Pixels| length.as_f32().round() as i32;
         let place = [
             whole(bounds.origin.x),
@@ -335,11 +334,10 @@ impl Workspace {
             whole(bounds.size.width),
             whole(bounds.size.height),
         ];
-        let before = (self.preferences.window, self.preferences.maximized);
-        if before == (Some(place), maximized) {
+        if self.preferences.window == Some(place) {
             return;
         }
-        (self.preferences.window, self.preferences.maximized) = (Some(place), maximized);
+        self.preferences.window = Some(place);
         self.save_preferences(cx);
     }
 }

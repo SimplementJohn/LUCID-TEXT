@@ -138,7 +138,6 @@ fn preferences_come_back_field_by_field() {
         automatic_updates: false,
         preview_side: files::Side::Below,
         window: Some([-10, 20, 800, 600]),
-        maximized: true,
     };
     store.save_preferences(&changed).unwrap();
     assert_eq!(store.preferences(), changed);

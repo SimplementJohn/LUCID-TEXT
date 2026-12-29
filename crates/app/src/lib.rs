@@ -211,25 +211,59 @@ fn open(
     .detach();
 }
 
-/// Where the window was, unless that monitor is gone.
+/// Of a window that has no place yet.
+const FIRST_SIZE: Size<Pixels> = size(px(1080.), px(700.));
+
+/// Where the window was, unless that monitor is gone. Never over the whole screen: an editor opens beside the rest.
 fn bounds(preferences: &Preferences, cx: &App) -> WindowBounds {
     let saved = preferences.window.map(|[x, y, width, height]| {
         let length = |value: i32| px(value as f32);
         Bounds::new(point(length(x), length(y)), size(length(width), length(height)))
     });
-    let seen = saved.filter(|saved| {
-        let displays = cx.displays();
-        let title = Bounds::new(saved.origin, size(saved.size.width, px(40.)));
-        saved.size.width >= px(300.)
-            && saved.size.height >= px(200.)
-            && displays.iter().any(|display| {
-                let common = display.bounds().intersect(&title);
-                common.size.width >= px(100.) && common.size.height >= px(20.)
-            })
-    });
-    match seen {
-        Some(bounds) if preferences.maximized => WindowBounds::Maximized(bounds),
-        Some(bounds) => WindowBounds::Windowed(bounds),
-        None => WindowBounds::centered(None, size(px(1080.), px(700.)), cx),
+    let displays: Vec<_> = cx.displays().iter().map(|display| display.bounds()).collect();
+    if let Some(saved) = saved.filter(|saved| is_usable(*saved, &displays)) {
+        return WindowBounds::Windowed(saved);
+    }
+    let most = cx
+        .primary_display()
+        .map(|display| display.bounds().size.map(|side| side * 0.8));
+    let most = most.unwrap_or(FIRST_SIZE);
+    let first = size(FIRST_SIZE.width.min(most.width), FIRST_SIZE.height.min(most.height));
+    WindowBounds::centered(None, first, cx)
+}
+
+/// Its title can be reached, and it leaves something of the screen.
+fn is_usable(window: Bounds<Pixels>, displays: &[Bounds<Pixels>]) -> bool {
+    let title = Bounds::new(window.origin, size(window.size.width, px(40.)));
+    window.size.width >= px(300.)
+        && window.size.height >= px(200.)
+        && displays.iter().any(|display| {
+            let common = display.intersect(&title);
+            let fills =
+                window.size.width >= display.size.width * 0.9 && window.size.height >= display.size.height * 0.85;
+            common.size.width >= px(100.) && common.size.height >= px(20.) && !fills
+        })
+}
+
+#[cfg(test)]
+mod window_tests {
+    // Not the one of GPUI.
+    use core::prelude::v1::test;
+
+    use super::*;
+
+    #[test]
+    fn a_window_as_large_as_the_screen_is_not_opened_again() {
+        let place =
+            |x: f32, y: f32, width: f32, height: f32| Bounds::new(point(px(x), px(y)), size(px(width), px(height)));
+        let displays = [place(0., 0., 1920., 1080.), place(1920., 0., 1280., 1024.)];
+        assert!(is_usable(place(100., 80., 1200., 800.), &displays));
+        // One half of the screen was chosen by hand.
+        assert!(is_usable(place(960., 0., 960., 1040.), &displays));
+        assert!(is_usable(place(2000., 50., 900., 700.), &displays));
+        assert!(!is_usable(place(-8., -8., 1936., 1056.), &displays));
+        assert!(!is_usable(place(0., 0., 1920., 1000.), &displays));
+        assert!(!is_usable(place(4000., 50., 900., 700.), &displays));
+        assert!(!is_usable(place(100., 100., 90., 20.), &displays));
     }
 }

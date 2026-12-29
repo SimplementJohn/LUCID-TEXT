@@ -76,7 +76,6 @@ pub struct Preferences {
     pub preview_side: Side,
     /// Left, top, width, height.
     pub window: Option<[i32; 4]>,
-    pub maximized: bool,
 }
 
 impl Default for Preferences {
@@ -89,7 +88,6 @@ impl Default for Preferences {
             automatic_updates: true,
             preview_side: Side::Right,
             window: None,
-            maximized: false,
         }
     }
 }

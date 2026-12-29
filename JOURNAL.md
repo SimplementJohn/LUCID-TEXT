@@ -4,7 +4,7 @@ Où en est LUCID TEXT, jour par jour. Le plus récent en premier. Les règles de
 
 ## Où on en est
 
-- **Version publiée** : 0.6.0.
+- **Version publiée** : 0.6.1.
 - **Ensuite, dans l'ordre** (détail dans `ROADMAP.md`) :
   1. [ ] Essayer sur Windows 10, un PC ARM et un vrai bureau Linux
   2. [ ] Mesurer les chiffres du README sur de vrais ordinateurs
@@ -30,6 +30,8 @@ Où en est LUCID TEXT, jour par jour. Le plus récent en premier. Les règles de
 - Version 0.5.0 : un bouton de mise à jour à côté du fantôme, vert quand une version est là, et la version du programme à droite de la barre d'état.
 - Mise à jour réelle de la 0.4.1 à la 0.5.0 sous Windows 11 : trouvée seule, en place en 9 s, « Redémarrer » a rendu le brouillon.
 - Version 0.6.0 : un fichier `.drawio` s'ouvre en schéma (pages, zoom, déplacement), en lecture seule. Essayé avec deux vrais schémas réseau, dont un compressé. Le bouton de mise à jour devient un « i » orange et pose une vraie question pour redémarrer : vue en démonstration, pas encore essayée avec une vraie version.
+- Mise à jour réelle de la 0.5.0 à la 0.6.0 : bonne. Au premier essai, le renommage a échoué, sans doute parce que le script d'essai lisait le programme au même moment. À faire : réessayer quelques fois avant d'abandonner.
+- Version 0.6.1 : la fenêtre s'ouvre toujours à une taille normale, jamais agrandie. Essayé en vrai : agrandir, fermer, rouvrir.
 - Pas encore essayé : Windows 10, un PC ARM, un vrai bureau Linux, l'application par défaut sous Linux.
 
 ## 2026-12-28
