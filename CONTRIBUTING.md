@@ -66,7 +66,7 @@ After the first stable release, a nightly pre-release is published for every day
 
 ### The key of the updates
 
-The program installs an update only when it is signed. LUCID TEXT has a key of its own, never that of another project. Until it exists, releases have no signature and the program only reports them. To set it up, once:
+The program installs an update only when it is signed. LUCID TEXT has a key of its own since 0.1.0, never that of another project. This is how it was set up:
 
 1. Make the key on a computer you trust, outside of the repository: `openssl genpkey -algorithm ed25519 -out key.pem`. Keep a copy offline. Never commit it.
 2. Its public half: `openssl pkey -in key.pem -pubout -outform DER | tail -c 32 | base64`. Put it in `PUBLIC_KEY` in `crates/updater/src/lib.rs`, and in the repository variable `RELEASE_PUBLIC_KEY`.

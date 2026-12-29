@@ -30,8 +30,6 @@ Only the latest release gets security fixes.
 
 LUCID TEXT installs a new version only when its Ed25519 signature is valid for that version, that architecture and those exact bytes. The key is its own, in a GitHub environment that only version tags can use, and the public key is in the source.
 
-**There is no key yet.** Until there is one, the program reports new versions and installs none.
-
 The `.deb` belongs to the system: LUCID TEXT reports new versions there and installs none. A build made from source updates itself only once you installed it from the Help menu, and on Linux only as an AppImage.
 
 ## Verify a download

@@ -192,8 +192,7 @@ LUCID TEXT looks for a new version on GitHub, shortly after the start and then e
 
 ![The strip that tells about a new version](docs/images/update.png)
 
-> [!IMPORTANT]
-> The project has **no signing key yet**. Until then the program tells you about a new version and installs none: download it from the [releases](https://github.com/SimplementJohn/LUCID-TEXT/releases). A `.deb` is always updated that way.
+A `.deb` belongs to the system: the program tells you about a new version, and you download it from the [releases](https://github.com/SimplementJohn/LUCID-TEXT/releases).
 
 ### Verify a download
 

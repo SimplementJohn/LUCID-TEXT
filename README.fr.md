@@ -132,8 +132,7 @@ Le reste est dans la barre d'état : cliquez l'encodage, les fins de ligne ou le
 
 LUCID TEXT cherche une nouvelle version sur GitHub peu après le lancement, puis toutes les quelques heures. Le menu Aide l'arrête. Un bandeau sous les onglets l'annonce et montre le téléchargement. Une mise à jour signée par ce projet est mise en place et sert au lancement suivant, ou tout de suite avec **Redémarrer** : vos onglets reviennent. Le programme ne redémarre jamais tout seul : vous êtes peut-être en train d'écrire.
 
-> [!IMPORTANT]
-> Le projet n'a **pas encore de clé de signature**. D'ici là, le programme annonce une nouvelle version et n'en installe aucune : téléchargez-la dans les [versions](https://github.com/SimplementJohn/LUCID-TEXT/releases). Un `.deb` se met toujours à jour ainsi.
+Un `.deb` appartient au système : le programme annonce une nouvelle version, et vous la téléchargez dans les [versions](https://github.com/SimplementJohn/LUCID-TEXT/releases).
 
 ### Vérifier un téléchargement
 

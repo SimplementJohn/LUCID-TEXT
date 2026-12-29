@@ -12,7 +12,7 @@ An editor that stays open for days gets old. Windows has no package manager that
 ## Decision
 
 - The same updater. It asks GitHub for the newest release a few seconds after the start and then every few hours. The Help menu turns that off.
-- A new version is installed only with a valid Ed25519 signature that names the version, the architecture and the hash of the program. LUCID TEXT has a key of its own. There is none yet: `PUBLIC_KEY` is empty, and the program then reports new versions and installs none.
+- A new version is installed only with a valid Ed25519 signature that names the version, the architecture and the hash of the program. LUCID TEXT has a key of its own, never that of another project.
 - The new program takes the place of the old one while that still runs. A strip under the tabs shows the download, then offers to restart: the tabs come back. **Later** sends it away until the next version, and the status bar keeps a word. The program never restarts by itself: somebody may be writing.
 - A `.deb` is left to the system.
 

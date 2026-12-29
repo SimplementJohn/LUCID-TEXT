@@ -18,9 +18,8 @@ pub fn page_of(version: &str) -> String {
 }
 
 /// What the release workflow signs with has this public half: base64 of the raw 32-byte Ed25519 key. It is not a
-/// secret, and the workflow checks that it is the one it uses. Empty until the project has a key: new versions are then
-/// reported, and none is installed.
-const PUBLIC_KEY: &str = "";
+/// secret, and the workflow checks that it is the one it uses. Without one, new versions are reported and none is installed.
+const PUBLIC_KEY: &str = "pH1RKDCRyFZMg89XexsIKkx8Y5IJ1qPVNvhYcvQM1y8=";
 
 /// Whether this build can install what it finds.
 pub fn has_key() -> bool {

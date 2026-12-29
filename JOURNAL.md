@@ -4,11 +4,12 @@ Où en est LUCID TEXT, jour par jour. Le plus récent en premier. Les règles de
 
 ## Où on en est
 
-- **Version publiée** : aucune.
+- **Version publiée** : 0.1.0.
 - **Ensuite, dans l'ordre** (détail dans `ROADMAP.md`) :
-  1. [ ] Créer la clé de signature des mises à jour, propre à LUCID TEXT : sans elle, le programme annonce les nouvelles versions et n'en installe aucune
-  2. [ ] Publier la version 0.1.0
-  3. [ ] Essayer sur Windows 10, un PC ARM et un vrai bureau Linux
+  1. [ ] Version 0.2.0 : écrire directement dans l'aperçu Markdown, placer l'aperçu à droite, dessous, à gauche ou dessus
+  2. [ ] Vérifier que la version 0.1.0 installée se met à jour seule
+  3. [ ] Version 0.3.0 : un fichier JSON en tableau, avec `Ctrl+Maj+M`
+  4. [ ] Essayer sur Windows 10, un PC ARM et un vrai bureau Linux
 - **À savoir** : même base que RUSTY-RDC pour le dépôt, les mises à jour et l'installation. La clé de RUSTY-RDC ne sert jamais ici.
 
 ## 2026-12-29
@@ -20,6 +21,7 @@ Où en est LUCID TEXT, jour par jour. Le plus récent en premier. Les règles de
 - Installation complète, comme RUSTY-RDC : liste des applications de Windows avec taille et liens, choix de l'application par défaut, désinstallation qui demande et répond. Le programme installé reprend la main avec les onglets.
 - Bandeau de mise à jour sous les onglets : téléchargement, redémarrer, nouveautés, plus tard.
 - Essayé pour de vrai sous Windows 11 : installer avec un texte jamais enregistré, le retrouver dans le programme installé, désinstaller pendant qu'il tourne. Rien ne reste. La page « Applications par défaut » de Windows s'ouvre parfois sur la liste complète : la question le dit.
+- Dépôt public. Clé de signature créée : partie privée dans l'environnement `release` de GitHub, avec une copie chez le mainteneur, à garder hors ligne aussi.
 - Pas encore essayé : une mise à jour de bout en bout, Windows 10, un PC ARM, un vrai bureau Linux, l'application par défaut sous Linux.
 
 ## 2026-12-28
