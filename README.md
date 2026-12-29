@@ -34,11 +34,14 @@ Everything is in the [latest release](https://github.com/SimplementJohn/LUCID-TE
 
 | System | File |
 |---|---|
-| Windows 10 and 11 | `windows-x64.exe`, or `windows-arm64.exe` |
+| Windows 10 and 11 | **`windows-x64-setup.exe`** (`windows-arm64-setup.exe` for an ARM PC) |
+| Windows, without installing | `windows-x64.exe`, or `windows-arm64.exe` |
 | Ubuntu 22.04, Debian 12 and newer | `linux-x64.deb` |
 | Other Linux systems | `linux-x64.AppImage` |
 
-**Windows.** Start the `.exe`: it runs as it is. To keep it, choose **Install on This Computer...** in the Help menu. It needs no administrator rights. LUCID TEXT is then in the Start menu, in "Open with" for Markdown, text and other common text files, and in the installed apps of Windows, where you can uninstall it. The window then opens again with the installed program and your tabs.
+**Windows.** Start the `setup.exe` and answer Yes. It needs no administrator rights. LUCID TEXT is then in the Start menu, in "Open with" for Markdown, text and other common text files, and in the installed apps of Windows and the Control Panel, where you can uninstall it. It keeps itself up to date. For scripts: `--quiet`.
+
+The `.exe` without `setup` runs as it is, without installing anything. **Install on This Computer...** in its Help menu does the same as the setup, and keeps your tabs.
 
 To open your files with it by a double-click, choose **Default App...** in the Help menu. Windows lets only you decide that: the menu says what to choose, and opens the page.
 

@@ -10,6 +10,7 @@ pub struct Arguments {
     pub demo: Option<Demo>,
     /// In place of the one of the system.
     pub language: Option<Language>,
+    pub install: bool,
     pub uninstall: bool,
     /// Uninstalls without a question.
     pub quiet: bool,
@@ -51,6 +52,7 @@ impl Arguments {
                 Some("--demo=json") => arguments.demo = Some(Demo::Json),
                 Some("--lang=en") => arguments.language = Some(Language::English),
                 Some("--lang=fr") => arguments.language = Some(Language::French),
+                Some("--install") => arguments.install = true,
                 Some("--uninstall") => arguments.uninstall = true,
                 Some("--quiet") => arguments.quiet = true,
                 Some("--version") => arguments.version = true,

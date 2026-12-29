@@ -9,6 +9,7 @@ mod menu;
 mod part;
 mod saving;
 mod session;
+mod setup;
 mod side;
 mod status;
 mod strip;
@@ -66,6 +67,11 @@ pub fn start(line: Vec<PathBuf>) {
     }
     if arguments.uninstall {
         uninstall(arguments.quiet);
+        return;
+    }
+    let is_setup = std::env::current_exe().is_ok_and(|program| setup::is_setup(&program));
+    if arguments.install || (is_setup && arguments.demo.is_none() && !arguments.measure) {
+        setup::install(arguments.quiet);
         return;
     }
     files::set_replace(win::files::replace_file, win::files::is_shared);

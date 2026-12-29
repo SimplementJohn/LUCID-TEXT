@@ -157,6 +157,8 @@ jobs:
           mkdir release
           for arch in x64 arm64; do
             cp "dist/lucid-text-windows-$arch/lucid-text.exe" "release/lucid-text-$version-windows-$arch.exe"
+            # The same program: with this name it installs itself.
+            cp "dist/lucid-text-windows-$arch/lucid-text.exe" "release/lucid-text-$version-windows-$arch-setup.exe"
           done
           cp dist/lucid-text-linux-x64/* release/
           # Installs the toolchain of rust-toolchain.toml: the script reads the crates with cargo metadata.

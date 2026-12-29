@@ -34,11 +34,14 @@ Tout est dans la [dernière version](https://github.com/SimplementJohn/LUCID-TEX
 
 | Système | Fichier |
 |---|---|
-| Windows 10 et 11 | `windows-x64.exe`, ou `windows-arm64.exe` |
+| Windows 10 et 11 | **`windows-x64-setup.exe`** (`windows-arm64-setup.exe` pour un PC ARM) |
+| Windows, sans installer | `windows-x64.exe`, ou `windows-arm64.exe` |
 | Ubuntu 22.04, Debian 12 et plus récents | `linux-x64.deb` |
 | Autres systèmes Linux | `linux-x64.AppImage` |
 
-**Windows.** Lancez le `.exe` : il marche tel quel. Pour le garder, choisissez **Installer sur cet ordinateur...** dans le menu Aide. Aucun droit d'administrateur n'est demandé. LUCID TEXT est alors dans le menu Démarrer, dans « Ouvrir avec » pour les fichiers Markdown, texte et autres fichiers texte courants, et dans les applications installées de Windows, où vous pouvez le désinstaller. La fenêtre se rouvre ensuite avec le programme installé et vos onglets.
+**Windows.** Lancez le `setup.exe` et répondez Oui. Aucun droit d'administrateur n'est demandé. LUCID TEXT est alors dans le menu Démarrer, dans « Ouvrir avec » pour les fichiers Markdown, texte et autres fichiers texte courants, et dans les applications installées de Windows et le Panneau de configuration, où vous pouvez le désinstaller. Il se met à jour tout seul. Pour les scripts : `--quiet`.
+
+Le `.exe` sans `setup` marche tel quel, sans rien installer. **Installer sur cet ordinateur...** dans son menu Aide fait la même chose que le setup, et garde vos onglets.
 
 Pour ouvrir vos fichiers avec lui d'un double-clic, choisissez **Application par défaut...** dans le menu Aide. Windows ne laisse que vous en décider : le menu dit quoi choisir et ouvre la page.
 
