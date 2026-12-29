@@ -39,7 +39,11 @@ Tout est dans la [dernière version](https://github.com/SimplementJohn/LUCID-TEX
 | Ubuntu 22.04, Debian 12 et plus récents | `linux-x64.deb` |
 | Autres systèmes Linux | `linux-x64.AppImage` |
 
-**Windows.** Lancez le `setup.exe` et répondez Oui. Aucun droit d'administrateur n'est demandé. LUCID TEXT est alors dans le menu Démarrer, dans « Ouvrir avec » pour les fichiers Markdown, texte et autres fichiers texte courants, et dans les applications installées de Windows et le Panneau de configuration, où vous pouvez le désinstaller. Il se met à jour tout seul. Pour les scripts : `--quiet`.
+<p align="center">
+  <img src="docs/images/setup.png" alt="La fenêtre d'installation, prête à installer" width="600">
+</p>
+
+**Windows.** Lancez le `setup.exe` et suivez la fenêtre. Aucun droit d'administrateur n'est demandé. LUCID TEXT est alors dans le menu Démarrer, dans « Ouvrir avec » pour les fichiers Markdown, texte et autres fichiers texte courants, et dans les applications installées de Windows et le Panneau de configuration, où vous pouvez le désinstaller. Il se met à jour tout seul. Pour les scripts : `--quiet`.
 
 Le `.exe` sans `setup` marche tel quel, sans rien installer. **Installer sur cet ordinateur...** dans son menu Aide fait la même chose que le setup, et garde vos onglets.
 

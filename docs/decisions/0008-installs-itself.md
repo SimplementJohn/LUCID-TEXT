@@ -16,7 +16,7 @@ The program is one `.exe` that works where it was downloaded. People still want 
 - The window then closes, and the installed program goes on with the same tabs: the updates go to it.
 - It is offered in "Open with" for Markdown, text and other common text files. It never becomes the default by itself: after the installation, and later in the Help menu, it says what to choose and opens the page of Windows. That page sometimes shows every program instead of this one, which the text says too.
 - The list of installed apps has its version, publisher, size and addresses.
-- "Uninstall" in the Windows settings runs `lucid-text.exe --uninstall`, which asks first and says how it went. `--quiet` does neither, for scripts. On Linux the same option does it.
+- "Uninstall" in the Windows settings runs `lucid-text.exe --uninstall`, which asks first and says how it went, in the same window as the setup. `--quiet` does neither, for scripts. On Linux the same option does it.
 
 ## Consequences
 

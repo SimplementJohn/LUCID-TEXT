@@ -39,7 +39,11 @@ Everything is in the [latest release](https://github.com/SimplementJohn/LUCID-TE
 | Ubuntu 22.04, Debian 12 and newer | `linux-x64.deb` |
 | Other Linux systems | `linux-x64.AppImage` |
 
-**Windows.** Start the `setup.exe` and answer Yes. It needs no administrator rights. LUCID TEXT is then in the Start menu, in "Open with" for Markdown, text and other common text files, and in the installed apps of Windows and the Control Panel, where you can uninstall it. It keeps itself up to date. For scripts: `--quiet`.
+<p align="center">
+  <img src="docs/images/setup.png" alt="The setup window, ready to install" width="600">
+</p>
+
+**Windows.** Start the `setup.exe` and follow the window. It needs no administrator rights. LUCID TEXT is then in the Start menu, in "Open with" for Markdown, text and other common text files, and in the installed apps of Windows and the Control Panel, where you can uninstall it. It keeps itself up to date. For scripts: `--quiet`.
 
 The `.exe` without `setup` runs as it is, without installing anything. **Install on This Computer...** in its Help menu does the same as the setup, and keeps your tabs.
 

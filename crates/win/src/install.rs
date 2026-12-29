@@ -16,8 +16,9 @@ use windows::{
             CoUninitialize, IPersistFile,
         },
         UI::Shell::{
-            ASSOCF_NONE, ASSOCSTR_PROGID, AssocQueryStringW, FOLDERID_Programs, FOLDERID_UserProgramFiles, IShellLinkW,
-            KF_FLAG_CREATE, SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify, SHGetKnownFolderPath, ShellLink,
+            ASSOCF_NONE, ASSOCSTR_PROGID, AssocQueryStringW, FOLDERID_Desktop, FOLDERID_Programs,
+            FOLDERID_UserProgramFiles, IShellLinkW, KF_FLAG_CREATE, SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify,
+            SHGetKnownFolderPath, ShellLink,
         },
     },
     core::{GUID, HSTRING, Interface, PWSTR},
@@ -79,6 +80,7 @@ const EXTENSIONS: [&str; 33] = [
 pub struct Installation {
     folder: PathBuf,
     start_menu: PathBuf,
+    desktop: PathBuf,
     /// Under HKEY_CURRENT_USER.
     software: String,
 }
@@ -94,6 +96,7 @@ impl Installation {
         Ok(Self {
             folder: known_folder(&FOLDERID_UserProgramFiles)?.join(FOLDER),
             start_menu: known_folder(&FOLDERID_Programs)?,
+            desktop: known_folder(&FOLDERID_Desktop)?,
             software: "Software".into(),
         })
     }
@@ -133,6 +136,11 @@ impl Installation {
         shortcut(&self.shortcut(), &target)
     }
 
+    /// Only when the user wants it. [`Self::uninstall`] removes it.
+    pub fn add_to_desktop(&self) -> io::Result<()> {
+        shortcut(&self.desktop_shortcut(), &self.program())
+    }
+
     /// The updates change the version. Writes only when needed.
     pub fn refresh(&self, version: &str) -> io::Result<()> {
         if string(&self.entry(), "DisplayVersion").as_deref() == Some(version) {
@@ -154,9 +162,11 @@ impl Installation {
         }
         delete_value(&self.registered(), NAME)?;
         tell_explorer();
-        match fs::remove_file(self.shortcut()) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
-            _ => {}
+        for shortcut in [self.shortcut(), self.desktop_shortcut()] {
+            match fs::remove_file(shortcut) {
+                Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+                _ => {}
+            }
         }
         self.remove_program()?;
         // Last, so that a failure can be tried again from the settings of Windows.
@@ -180,6 +190,10 @@ impl Installation {
 
     fn shortcut(&self) -> PathBuf {
         self.start_menu.join(format!("{NAME}.lnk"))
+    }
+
+    fn desktop_shortcut(&self) -> PathBuf {
+        self.desktop.join(format!("{NAME}.lnk"))
     }
 
     fn entry(&self) -> String {
@@ -324,10 +338,13 @@ mod tests {
             let folder = tempfile::tempdir().unwrap();
             let start_menu = folder.path().join("menu");
             fs::create_dir(&start_menu).unwrap();
+            let desktop = folder.path().join("desktop");
+            fs::create_dir(&desktop).unwrap();
             Self {
                 installation: Installation {
                     folder: folder.path().join("programs").join(FOLDER),
                     start_menu,
+                    desktop,
                     software: format!(r"Software\LucidText-test-{}-{name}", std::process::id()),
                 },
                 folder,
@@ -357,6 +374,9 @@ mod tests {
         assert_eq!(fs::read_to_string(&program).unwrap(), "second");
         assert!(test.installation.shortcut().exists());
         assert!(!test.installation.is_running());
+        assert!(!test.installation.desktop_shortcut().exists());
+        test.installation.add_to_desktop().unwrap();
+        assert!(test.installation.desktop_shortcut().exists());
 
         let program = program.display().to_string();
         assert_eq!(
@@ -391,6 +411,7 @@ mod tests {
 
         test.installation.uninstall().unwrap();
         assert!(!test.installation.folder.exists() && !test.installation.shortcut().exists());
+        assert!(!test.installation.desktop_shortcut().exists());
         assert_eq!(test.read("RegisteredApplications", NAME), None);
         assert_eq!(entry("DisplayVersion"), None);
         // Not even an empty key.

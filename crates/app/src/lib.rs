@@ -16,6 +16,7 @@ mod strip;
 #[cfg(test)]
 mod tests;
 mod updates;
+mod wizard;
 mod workspace;
 
 use std::{
@@ -66,8 +67,13 @@ pub fn start(line: Vec<PathBuf>) {
         return;
     }
     if arguments.uninstall {
-        uninstall(arguments.quiet);
+        setup::uninstall(arguments.quiet);
         return;
+    }
+    match arguments.demo {
+        Some(Demo::Setup) => return wizard::run(wizard::Page::Welcome, true),
+        Some(Demo::Uninstall) => return wizard::run(wizard::Page::Remove, true),
+        _ => {}
     }
     let is_setup = std::env::current_exe().is_ok_and(|program| setup::is_setup(&program));
     if arguments.install || (is_setup && arguments.demo.is_none() && !arguments.measure) {
@@ -129,38 +135,6 @@ static NEXT: Mutex<Option<Next>> = Mutex::new(None);
 
 pub fn go_on_with(next: Next) {
     *NEXT.lock().unwrap_or_else(PoisonError::into_inner) = Some(next);
-}
-
-/// From the settings of Windows, or a command.
-fn uninstall(is_quiet: bool) {
-    let question = tr(
-        "Désinstaller LUCID TEXT ?\n\nVos fichiers, vos onglets gardés et vos réglages restent.",
-        "Uninstall LUCID TEXT?\n\nYour files, your kept tabs and your settings stay.",
-    );
-    if !is_quiet && !win::window::ask(NAME, question) {
-        return;
-    }
-    let removed = win::install::Installation::for_user().and_then(|installation| installation.uninstall());
-    if let Err(error) = &removed {
-        log::error!("not uninstalled: {error}");
-    }
-    let failed = removed.is_err();
-    if !is_quiet {
-        let text = match removed {
-            Ok(()) => tr("LUCID TEXT est désinstallé.", "LUCID TEXT is uninstalled.").to_owned(),
-            Err(error) => {
-                let text = tr(
-                    "La désinstallation n'a pas pu se terminer",
-                    "The uninstallation could not finish",
-                );
-                format!("{text} : {error}")
-            }
-        };
-        win::window::tell(NAME, &text, !failed);
-    }
-    if failed {
-        std::process::exit(1);
-    }
 }
 
 fn run(arguments: Arguments, preferences: Preferences, store: Option<Store>, starts: Option<Starts>, started: Instant) {

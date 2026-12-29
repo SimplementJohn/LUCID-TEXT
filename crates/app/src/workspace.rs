@@ -206,7 +206,8 @@ impl Workspace {
                     preview.update(cx, |preview, cx| preview.write_at(2, Caret::End, cx));
                 }
             }
-            Demo::Text | Demo::Side | Demo::Json => {}
+            // The setup has a window of its own.
+            Demo::Text | Demo::Side | Demo::Json | Demo::Setup | Demo::Uninstall => {}
         });
     }
 

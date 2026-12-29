@@ -86,6 +86,11 @@ impl Installation {
         self.register(version)
     }
 
+    /// Desktops of Linux have the menu for that: nothing to add.
+    pub fn add_to_desktop(&self) -> io::Result<()> {
+        Ok(())
+    }
+
     /// What a new version brings to the menu.
     pub fn refresh(&self, version: &str) -> io::Result<()> {
         let marked = fs::read_to_string(self.entry()).unwrap_or_default();

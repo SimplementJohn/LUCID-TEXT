@@ -64,6 +64,15 @@ colours! {
     /// Over the window, behind a dialog.
     veil = rgba(0x00000080);
 
+    // The setup, light as the other ones of Windows.
+    setup_page = rgb(0xffffff);
+    setup_text = rgb(0x22282e);
+    setup_faint = rgb(0x7a838d);
+    setup_foot = rgb(0xf3f4f6);
+    setup_line = rgb(0xdce0e5);
+    setup_accent = rgb(0xb85c00);
+    setup_accent_hover = rgb(0xa04f00);
+
     // The colours of code.
     code_comment = rgb(0xa6acb9);
     code_string = rgb(0x99c794);
