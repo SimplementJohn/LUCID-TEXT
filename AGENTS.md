@@ -44,7 +44,7 @@ If the repository is on a network drive, set `CARGO_TARGET_DIR` to a local folde
 | Change | Place |
 |---|---|
 | Command line, start, window, menus, shortcuts, dialogs, status bar, `--demo` | `crates/app` |
-| The page of the settings, how each kind of file and each extension opens | `crates/app/src/settings.rs`; the kinds in `document.rs`; what is kept in `crates/files/src/store.rs` |
+| The page of the settings, how each kind of file and each extension opens | `crates/app/src/settings.rs`, how it is drawn and searched in `settings/`; the kinds in `document.rs`; what is kept in `crates/files/src/store.rs` |
 | Text, selections, undo, search | `crates/buffer` |
 | Encodings, reading, saving, the session, preferences, recent files | `crates/files` |
 | Languages and their colours | `crates/syntax` |

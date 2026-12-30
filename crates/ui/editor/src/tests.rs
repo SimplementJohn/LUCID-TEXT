@@ -114,7 +114,9 @@ fn several_carets_type_together(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn lines_are_moved_copied_and_deleted(cx: &mut TestAppContext) {
     let (editor, cx) = opened("a\nb\nc", cx);
-    cx.simulate_keystrokes("ctrl-shift-down");
+    cx.simulate_keystrokes("alt-down");
+    assert_eq!(shown(&editor, cx), "b\n|a\nc");
+    cx.simulate_keystrokes("alt-up alt-down");
     assert_eq!(shown(&editor, cx), "b\n|a\nc");
     cx.simulate_keystrokes("ctrl-shift-d ctrl-shift-k");
     assert_eq!(shown(&editor, cx), "b\na\n|c");
@@ -126,6 +128,31 @@ fn lines_are_moved_copied_and_deleted(cx: &mut TestAppContext) {
     cx.write_to_clipboard(ClipboardItem::new_string("1\r\n2".into()));
     cx.simulate_keystrokes("ctrl-a ctrl-v");
     assert_eq!(shown(&editor, cx), "1\n2|");
+}
+
+#[gpui_kit::test]
+fn ctrl_shift_and_an_arrow_select_and_move_nothing(cx: &mut TestAppContext) {
+    let text = "one two\nthree\n\nfour";
+    let (editor, cx) = opened(text, cx);
+    let selected = |cx: &mut VisualTestContext| {
+        editor.read_with(cx, |editor, _| {
+            let main = editor.buffer.selections().main();
+            (main.anchor, main.head)
+        })
+    };
+    cx.simulate_keystrokes("ctrl-right");
+    let (_, word) = selected(cx);
+    let mut seen = Vec::new();
+    for keys in ["down", "down", "down", "down", "down", "up", "up", "up", "up", "up"] {
+        cx.simulate_keystrokes(&format!("ctrl-shift-{keys}"));
+        let (anchor, head) = selected(cx);
+        assert_eq!(anchor, word);
+        seen.push(head);
+    }
+    assert_eq!(seen, [8, 14, 15, 19, 19, 15, 14, 8, 0, 0]);
+    cx.simulate_keystrokes("ctrl-shift-right");
+    assert_eq!(selected(cx), (word, word));
+    assert_eq!(editor.read_with(cx, |editor, _| editor.text().to_string()), text);
 }
 
 #[gpui_kit::test]

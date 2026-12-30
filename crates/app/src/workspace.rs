@@ -1727,9 +1727,14 @@ impl Workspace {
     /// `None`: our own colours.
     pub fn look(&self) -> Option<Look> {
         match self.theme() {
-            Theme::Rustyfiles => self.told.as_ref().map(|told| told.look.clone()),
+            Theme::Rustyfiles => self.told_look(),
             theme => theme.look(),
         }
+    }
+
+    /// The one of rustyfiles, chosen or not.
+    pub fn told_look(&self) -> Option<Look> {
+        self.told.as_ref().map(|told| told.look.clone())
     }
 
     pub fn behind(&self) -> Behind {
