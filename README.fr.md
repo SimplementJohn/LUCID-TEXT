@@ -240,7 +240,7 @@ Les PDF toujours sur blanc ? Le Markdown toujours côte à côte ? Choisissez un
 <details>
 <summary>Tous les détails</summary>
 
-`Ctrl+,` ou la roue dentée de la barre d'état les ouvre, avec une recherche en haut. Un choix compte tout de suite.
+`Ctrl+,` ou la roue dentée de la barre d'état les ouvre. Un choix compte tout de suite. La recherche en haut, ou `Ctrl+F`, trouve un réglage par son nom, son explication ou l'un de ses choix, avec ou sans accents, sur toutes les pages à la fois. `Échap` efface la recherche, puis ferme.
 
 **Types de fichiers** dit comment s'ouvre chacun : Markdown, JSON, SVG et draw.io en texte, côte à côte ou en aperçu seul, et de quel côté va l'aperçu. Les pages des fichiers PDF, Word et draw.io suivent le programme, ou restent toujours claires ou toujours sombres. Pour toute autre extension, comme `.log`, choisissez le retour à la ligne et le langage des couleurs. Dans un fichier ouvert, la lune et `Ctrl+Maj+M` ne changent que lui, et un onglet qui revient est comme vous l'avez laissé.
 
@@ -357,6 +357,7 @@ LUCID-TEXT peut aussi être un module du gestionnaire de fichiers [rustyfiles](h
 | Raccourci | Effet |
 |---|---|
 | `Ctrl+N`, `Ctrl+O` | Nouvel onglet, ouvrir |
+| Clic molette | Fermer l'onglet ; à côté des onglets, en ouvrir un |
 | `Ctrl+S`, `Ctrl+Maj+S` | Enregistrer, enregistrer sous |
 | `Ctrl+P` | Imprimer |
 | `Ctrl+W`, `Ctrl+Maj+T` | Fermer l'onglet, rouvrir l'onglet fermé |
@@ -370,7 +371,9 @@ LUCID-TEXT peut aussi être un module du gestionnaire de fichiers [rustyfiles](h
 | `Ctrl+H`, `Ctrl+G` | Remplacer, aller à une ligne |
 | `Ctrl+D` | Sélectionner le mot, puis le même plus loin, avec un curseur sur chacun |
 | `Ctrl`+clic | Un curseur de plus |
+| `Ctrl+Maj+↑`, `Ctrl+Maj+↓` | Sélectionner jusqu'au début de la ligne, de la ligne suivante |
 | `Ctrl+L` | Sélectionner la ligne |
+| `Alt+↑`, `Alt+↓` | Déplacer la ligne |
 | `Ctrl+Maj+D`, `Ctrl+Maj+K` | Dupliquer, supprimer la ligne |
 
 ## Mises à jour

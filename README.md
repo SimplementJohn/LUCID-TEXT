@@ -240,7 +240,7 @@ PDF always on white? Markdown always side by side? Choose once. `Ctrl+,`, and it
 <details>
 <summary>All the details</summary>
 
-`Ctrl+,` or the gear in the status bar opens them, with a search at the top. A choice counts at once.
+`Ctrl+,` or the gear in the status bar opens them. A choice counts at once. The search at the top, or `Ctrl+F`, finds a setting by its name, its explanation or one of its choices, with or without accents, on all pages at once. `Esc` empties the search, then closes.
 
 **File types** says how each kind opens: Markdown, JSON, SVG and draw.io as text, side by side or as the preview only, and on which side the preview stands. The pages of PDF, Word and draw.io files follow the program, or are always light or always dark. For any other extension, such as `.log`, choose the word wrap and the language of the colours. In an open file, the moon and `Ctrl+Shift+M` change only that one, and a tab that comes back is as you left it.
 
@@ -359,6 +359,7 @@ LUCID-TEXT can also be an add-on of the file manager [rustyfiles](https://github
 | File and tabs | |
 |---|---|
 | `Ctrl+N` | New tab |
+| Middle click | Close the tab; beside the tabs, open a new one |
 | `Ctrl+O` | Open |
 | `Ctrl+S`, `Ctrl+Shift+S` | Save, save as |
 | `Ctrl+P` | Print |
@@ -379,7 +380,9 @@ LUCID-TEXT can also be an add-on of the file manager [rustyfiles](https://github
 | `Ctrl+G` | Go to a line |
 | `Ctrl+D` | Select the word, then the next same one, with a caret in each |
 | `Ctrl`+click | One more caret |
+| `Ctrl+Shift+↑`, `Ctrl+Shift+↓` | Select to the start of the line, of the next line |
 | `Ctrl+L` | Select the line |
+| `Alt+↑`, `Alt+↓` | Move the line |
 | `Ctrl+Shift+D` | Duplicate the line |
 | `Ctrl+Shift+K` | Delete the line |
 

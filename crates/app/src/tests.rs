@@ -1297,6 +1297,33 @@ fn the_page_of_the_settings_changes_them_at_once(cx: &mut TestAppContext) {
     assert_eq!(bench.texts(), ["text"]);
 }
 
+#[gpui_kit::test]
+fn a_setting_is_found_by_any_of_its_words(cx: &mut TestAppContext) {
+    let mut bench = start(tempfile::tempdir().unwrap(), &[], cx);
+    bench.keys("ctrl-,");
+    let has = |bench: &mut Bench, name: &'static str| bench.cx.debug_bounds(name).is_some();
+    // By what can be chosen, whatever the case, on a page that is not shown.
+    bench.write("LUCID");
+    assert!(has(&mut bench, "theme-0") && !has(&mut bench, "ink"));
+    // The keyboard goes back to the search, and what is typed takes the place of the words.
+    bench.keys("tab ctrl-f");
+    bench.write("docx");
+    assert!(has(&mut bench, "docx-light-0") && !has(&mut bench, "pdf-light-0") && !has(&mut bench, "theme-0"));
+    // All the words count.
+    bench.write(" zzzz");
+    assert!(has(&mut bench, "no-setting") && !has(&mut bench, "docx-light-0"));
+    bench.click("empty-search");
+    assert!(has(&mut bench, "theme-0") && has(&mut bench, "ink"));
+    bench.write("docx");
+    // Escape lets go of the words, then of the page.
+    bench.keys("escape");
+    assert!(bench.has_settings() && has(&mut bench, "theme-0"));
+    bench.keys("escape");
+    assert!(!bench.has_settings());
+    bench.write("text");
+    assert_eq!(bench.texts(), ["text"]);
+}
+
 impl Bench<'_> {
     /// What the card says, of whichever view shows it.
     fn outcome(&mut self) -> Option<(String, bool)> {

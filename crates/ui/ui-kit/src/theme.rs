@@ -19,15 +19,22 @@ macro_rules! colours {
     ($($(#[$doc:meta])* $name:ident = $value:expr;)*) => {
         $($(#[$doc])* pub fn $name() -> Rgba { gpui_kit::rgba(now::$name.load(Relaxed)) })*
 
+        /// Those of our own look, whatever is shown.
+        #[allow(non_upper_case_globals, dead_code)]
+        mod ours {
+            use super::*;
+            $(pub const $name: u32 = $value;)*
+        }
+
         /// What they are now: ours, or those of the look that is followed.
         #[allow(non_upper_case_globals)]
         mod now {
             use super::*;
-            $(pub static $name: AtomicU32 = AtomicU32::new($value);)*
+            $(pub static $name: AtomicU32 = AtomicU32::new(ours::$name);)*
         }
 
         fn take_ours() {
-            $(now::$name.store($value, Relaxed);)*
+            $(now::$name.store(ours::$name, Relaxed);)*
         }
     };
 }
@@ -74,7 +81,11 @@ colours! {
 
     /// Of a dialog or the search bar.
     panel = rgb(0x3b444e);
+    /// What explains a setting, on a panel.
+    panel_faint = rgb(0xabb2bc);
     field = rgb(0x262d34);
+    /// Behind the one of a few that is chosen, on a field.
+    chosen = rgba(0xf9ae5838);
     button = rgb(0x4f5b67);
     button_hover = rgb(0x5d6b79);
     danger = rgb(0xec5f66);
@@ -214,6 +225,42 @@ impl Theme {
     }
 }
 
+/// Some colours of a look, to show it before it is chosen.
+#[derive(Clone, Copy, Debug)]
+pub struct Sample {
+    pub bar: Rgba,
+    pub page: Rgba,
+    pub text: Rgba,
+    pub accent: Rgba,
+}
+
+impl Sample {
+    /// `None`: our own colours.
+    pub fn of(look: Option<&Look>) -> Self {
+        let Some(look) = look else {
+            return Self {
+                bar: gpui_kit::rgba(ours::tab_bar),
+                page: gpui_kit::rgba(ours::ground),
+                text: gpui_kit::rgba(ours::text),
+                accent: gpui_kit::rgba(ours::accent),
+            };
+        };
+        let bar = over(look.window, solid(look));
+        let page = over(look.content, bar);
+        Self {
+            bar,
+            page,
+            text: over(look.text, page),
+            accent: over(look.accent, page),
+        }
+    }
+}
+
+/// Behind a window that lets something through.
+fn solid(look: &Look) -> Rgba {
+    gpui_kit::rgb(if look.is_dark { 0x202020 } else { 0xf3f3f3 })
+}
+
 /// Grey, with the accent of the program.
 pub fn plain_look(is_dark: bool) -> Look {
     let pick = |dark: u32, light: u32| gpui_kit::rgba(if is_dark { dark } else { light });
@@ -268,8 +315,7 @@ pub(crate) fn follow(look: Option<&Look>, wash: Option<f32>) {
         }
         return;
     };
-    let solid = gpui_kit::rgb(if look.is_dark { 0x202020 } else { 0xf3f3f3 });
-    let bar = over(look.window, solid);
+    let bar = over(look.window, solid(look));
     let page = over(look.content, bar);
     let card = over(look.card, bar);
     let text_on = |ground| over(look.text, ground);
@@ -307,7 +353,9 @@ pub(crate) fn follow(look: Option<&Look>, wash: Option<f32>) {
     set(&now::status_text, faint_on(bar));
 
     set(&now::panel, card);
+    set(&now::panel_faint, faint_on(card));
     set(&now::field, page);
+    set(&now::chosen, veiled(accent, 0.2));
     set(&now::button, over(veiled(look.text, 0.1), card));
     set(&now::button_hover, over(veiled(look.text, 0.18), card));
     set(&now::danger, readable(over(look.danger, page), text_on(page), page));
@@ -402,6 +450,8 @@ mod tests {
                     (danger(), ground(), 4.),
                     (menu_text(), menu(), 7.),
                     (menu_faint(), menu(), 4.),
+                    (panel_faint(), panel(), 4.),
+                    (menu_text(), over(chosen(), field()), 4.5),
                     (code_comment(), ground(), 4.),
                     (code_string(), ground(), 4.),
                     (code_number(), ground(), 4.),
@@ -423,6 +473,15 @@ mod tests {
             assert_eq!(Theme::of(theme.code()), Some(theme));
             follow(theme.look().as_ref(), None);
             assert!(contrast(text(), ground()) >= 7., "{theme:?}");
+            assert!(contrast(panel_faint(), panel()) >= 4., "{theme:?}");
+            assert!(contrast(menu_text(), over(chosen(), field())) >= 4.5, "{theme:?}");
+            let sample = Sample::of(theme.look().as_ref());
+            let whole = |colours: [Rgba; 2]| colours.map(u32::from);
+            assert_eq!(
+                whole([sample.page, sample.text]),
+                whole([ground(), text()]),
+                "{theme:?}"
+            );
             assert_eq!(tab_bar().a, 1.);
             follow(theme.look().as_ref(), Some(0.5));
             assert!(tab_bar().a < 1. && menu_bar().a < 1. && status().a < 1., "{theme:?}");

@@ -448,9 +448,16 @@ impl Render for TabBar {
             .id("empty")
             .debug_selector(|| "empty".into())
             .flex_1()
+            // Also there at the end of a bar that scrolls.
+            .min_w(px(BUTTON))
             .h_full()
             .on_click(cx.listener(|_, event: &ClickEvent, _, cx| {
                 if event.click_count() == 2 {
+                    cx.emit(TabEvent::New);
+                }
+            }))
+            .on_aux_click(cx.listener(|_, event: &ClickEvent, _, cx| {
+                if event.is_middle_click() {
                     cx.emit(TabEvent::New);
                 }
             }));
