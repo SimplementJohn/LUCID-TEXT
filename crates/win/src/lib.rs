@@ -4,7 +4,10 @@ mod address;
 
 pub mod files;
 pub mod i18n;
+pub mod print;
 
+#[cfg(windows)]
+pub mod glass;
 #[cfg(windows)]
 pub mod install;
 #[cfg(windows)]
@@ -19,4 +22,4 @@ pub mod window;
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "linux")]
-pub use linux::{install, single_instance, window};
+pub use linux::{glass, install, single_instance, window};

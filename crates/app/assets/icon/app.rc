@@ -13,8 +13,8 @@ BEGIN
     BEGIN
         BLOCK "040904b0"
         BEGIN
-            VALUE "FileDescription", "LUCID TEXT"
-            VALUE "ProductName", "LUCID TEXT"
+            VALUE "FileDescription", "LUCID-TEXT"
+            VALUE "ProductName", "LUCID-TEXT"
             VALUE "OriginalFilename", "lucid-text.exe"
             VALUE "FileVersion", APP_VERSION
             VALUE "ProductVersion", APP_VERSION

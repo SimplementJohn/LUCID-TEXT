@@ -1,4 +1,4 @@
-//! The bar at the bottom: find, replace, go to a line. Searches run in the background, the newest one wins.
+//! The card over the corner of the text: find, replace, go to a line. Searches run in the background, the newest one wins.
 
 use std::{
     ops::Range,
@@ -13,14 +13,13 @@ use buffer::{
     search::{Found, Query, Search},
 };
 use gpui_kit::{
-    component::{
-        Sizable as _,
-        input::{Input, InputEvent, InputState},
-    },
-    prelude::FluentBuilder,
+    component::input::{InputEvent, InputState},
     *,
 };
-use ui_kit::{fonts, theme, tr};
+use ui_kit::{
+    find::{Outcome, find_button, find_card, find_count, find_field},
+    theme, tr,
+};
 
 use crate::{
     Editor,
@@ -76,12 +75,18 @@ pub struct SearchBar {
     _typed: [Subscription; 3],
 }
 
+/// What the empty fields say: find, replace, line.
+fn hints() -> [&'static str; 3] {
+    [
+        tr("Rechercher", "Find"),
+        tr("Remplacer par", "Replace with"),
+        tr("Ligne, ou ligne:colonne", "Line, or line:column"),
+    ]
+}
+
 impl SearchBar {
     fn new(window: &mut Window, cx: &mut Context<Editor>) -> Self {
-        let mut field = |hint: &'static str| cx.new(|cx| InputState::new(window, cx).placeholder(hint));
-        let find = field(tr("Rechercher", "Find"));
-        let with = field(tr("Remplacer par", "Replace with"));
-        let line = field(tr("Ligne, ou ligne:colonne", "Line, or line:column"));
+        let [find, with, line] = hints().map(|hint| cx.new(|cx| InputState::new(window, cx).placeholder(hint)));
         let typed = [
             cx.subscribe_in(&find, window, |editor, _, event, window, cx| match event {
                 InputEvent::Change => editor.typed_to_find(cx),
@@ -157,6 +162,15 @@ impl Editor {
         });
         self.search(Then::Show, cx);
         cx.notify();
+    }
+
+    /// The fields keep their words: the language is another one now.
+    pub fn change_language(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(bar) = &self.bar {
+            for (field, hint) in [&bar.find, &bar.with, &bar.line].into_iter().zip(hints()) {
+                field.update(cx, |field, cx| field.set_placeholder(hint, window, cx));
+            }
+        }
     }
 
     pub fn show_goto(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -390,145 +404,95 @@ impl Editor {
         }
     }
 
-    /// How many matches there are, or why there is none.
-    fn count(&self, bar: &SearchBar, cx: &App) -> (String, bool) {
-        let count = bar.found.matches.len();
+    /// What the search says. `None`: it is not open.
+    pub fn find_outcome(&self, cx: &App) -> Option<Outcome> {
+        let bar = self.bar.as_ref().filter(|bar| bar.finds())?;
+        Some(self.outcome(bar, cx))
+    }
+
+    fn outcome(&self, bar: &SearchBar, cx: &App) -> Outcome {
         if bar.find.read(cx).value().is_empty() {
-            return (String::new(), true);
+            return Outcome::Nothing;
         }
         if bar.search.is_none() {
-            return (tr("Expression invalide", "Not a valid expression").into(), false);
+            return Outcome::Invalid;
         }
-        if count == 0 {
-            let is_done = bar.searched.is_some();
-            let text = if is_done { tr("Aucun résultat", "No match") } else { "" };
-            return (text.into(), !is_done);
+        let count = bar.found.matches.len();
+        if count == 0 && bar.searched.is_none() {
+            return Outcome::Searching;
         }
-        let more = if bar.found.more { "+" } else { "" };
-        let text = match bar.index_of(&self.buffer.selections().main().range()) {
-            Some(index) => format!("{} / {count}{more}", index + 1),
-            None if count == 1 => tr("1 résultat", "1 match").into(),
-            None => format!("{count}{more} {}", tr("résultats", "matches")),
-        };
-        (text, true)
+        Outcome::Found {
+            count,
+            current: bar.index_of(&self.buffer.selections().main().range()),
+            more: bar.found.more,
+        }
     }
 
     pub(crate) fn bar(&self, _: &mut Window, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
         let bar = self.bar.as_ref().filter(|bar| bar.open != Open::Closed)?;
-        let row = || div().flex().items_center().gap(px(6.)).w_full();
-        let field = |state: &Entity<InputState>, is_wrong: bool| {
-            let border = if is_wrong { theme::danger() } else { theme::field() };
-            div()
-                .flex_1()
-                .min_w(px(80.))
-                .h(px(26.))
-                .flex()
-                .items_center()
-                .rounded(px(3.))
-                .border_1()
-                .border_color(border)
-                .bg(theme::field())
-                .child(Input::new(state).appearance(false).small().text_color(theme::text()))
-        };
-        let close = button("close", "×", tr("Fermer (Échap)", "Close (Esc)"), false)
+        let row = || div().flex().items_center().gap(px(4.)).w_full();
+        let close = find_button("find-close", "×", tr("Fermer (Échap)", "Close (Esc)"), false)
             .on_click(cx.listener(|editor, _, window, cx| editor.close_bar(window, cx)));
-
-        let content = if bar.open == Open::Goto {
+        let rows = if bar.open == Open::Goto {
             let lines = self.buffer.text().len_lines(LF);
             let hint = format!("1 - {lines}");
             let caption = div().flex_none().child(tr("Aller à la ligne", "Go to line"));
-            div().child(
+            vec![
                 row()
                     .child(caption)
-                    .child(field(&bar.line, false))
+                    .child(find_field(&bar.line, false))
                     .child(div().flex_none().text_color(theme::faint_text()).child(hint))
                     .child(close),
-            )
+            ]
         } else {
-            let (count, is_right) = self.count(bar, cx);
-            let regex = button(
-                "regex",
+            let outcome = self.outcome(bar, cx);
+            let regex = find_button(
+                "find-regex",
                 ".*",
                 tr("Expression régulière", "Regular expression"),
                 bar.regex,
             )
             .on_click(cx.listener(|editor, _, _, cx| editor.toggle(|bar| &mut bar.regex, cx)));
-            let case = button("case", "Aa", tr("Respecter la casse", "Match case"), bar.case)
+            let case = find_button("find-case", "Aa", tr("Respecter la casse", "Match case"), bar.case)
                 .on_click(cx.listener(|editor, _, _, cx| editor.toggle(|bar| &mut bar.case, cx)));
-            let word = button("word", "“”", tr("Mot entier", "Whole word"), bar.word)
+            let word = find_button("find-word", "“”", tr("Mot entier", "Whole word"), bar.word)
                 .on_click(cx.listener(|editor, _, _, cx| editor.toggle(|bar| &mut bar.word, cx)));
-            let previous = button("previous", "↑", tr("Précédent (Maj+F3)", "Previous (Shift+F3)"), false)
-                .on_click(|_, window, cx| window.dispatch_action(Box::new(FindPrevious), cx));
-            let next = button("next", "↓", tr("Suivant (F3)", "Next (F3)"), false)
+            let previous = find_button(
+                "find-previous",
+                "↑",
+                tr("Précédent (Maj+F3)", "Previous (Shift+F3)"),
+                false,
+            )
+            .on_click(|_, window, cx| window.dispatch_action(Box::new(FindPrevious), cx));
+            let next = find_button("find-next", "↓", tr("Suivant (F3)", "Next (F3)"), false)
                 .on_click(|_, window, cx| window.dispatch_action(Box::new(FindNext), cx));
-            let color = if is_right { theme::faint_text() } else { theme::danger() };
-            let count = div()
-                .flex_none()
-                .min_w(px(96.))
-                .text_right()
-                .text_color(color)
-                .child(count);
             let find = row()
-                .children([regex, case, word])
-                .child(field(&bar.find, !is_right))
-                .child(count)
-                .children([previous, next])
-                .child(close);
-            let replace = (bar.open == Open::Replace).then(|| {
-                let one = button("one", tr("Remplacer", "Replace"), tr("Entrée", "Enter"), false)
+                .child(find_field(&bar.find, !outcome.text().1))
+                .children([case, word, regex]);
+            let mut rows = vec![find];
+            if bar.open == Open::Replace {
+                let one = find_button("one", tr("Remplacer", "Replace"), tr("Entrée", "Enter"), false)
                     .on_click(|_, window, cx| window.dispatch_action(Box::new(ReplaceOne), cx));
-                let all = button(
+                let all = find_button(
                     "all",
                     tr("Tout remplacer", "Replace all"),
                     tr("Ctrl+Alt+Entrée", "Ctrl+Alt+Enter"),
                     false,
                 )
                 .on_click(|_, window, cx| window.dispatch_action(Box::new(ReplaceAll), cx));
-                // Under the field above.
-                row()
-                    .pl(px(3. * (28. + 6.)))
-                    .child(field(&bar.with, false))
-                    .children([one, all])
-            });
-            div().flex().flex_col().gap(px(6.)).child(find).children(replace)
+                rows.push(row().child(find_field(&bar.with, false)).children([one, all]));
+            }
+            let count = find_count(outcome).flex_1().text_left().pl(px(8.));
+            rows.push(row().child(count).children([previous, next]).child(close));
+            rows
         };
         Some(
-            content
+            find_card()
                 .key_context(keys::BAR)
-                .flex_none()
-                .w_full()
-                .px(px(8.))
-                .py(px(6.))
-                .bg(theme::panel())
-                .font_family(fonts::TEXT)
-                .text_size(px(fonts::SIZE))
-                .text_color(theme::text())
+                .children(rows)
                 .on_action(cx.listener(|editor, _: &CloseBar, window, cx| editor.close_bar(window, cx))),
         )
     }
-}
-
-fn button(id: &'static str, caption: &'static str, hint: &'static str, is_on: bool) -> Stateful<Div> {
-    div()
-        .id(id)
-        .flex_none()
-        .h(px(26.))
-        .min_w(px(28.))
-        .px(px(6.))
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded(px(3.))
-        .bg(theme::button())
-        .hover(|style| style.bg(theme::button_hover()))
-        .when(is_on, |button| {
-            button
-                .border_1()
-                .border_color(theme::accent())
-                .text_color(theme::accent())
-        })
-        .child(caption)
-        .tooltip(move |window, cx| gpui_kit::component::tooltip::Tooltip::new(hint).build(window, cx))
 }
 
 /// The characters that mean something in an expression.

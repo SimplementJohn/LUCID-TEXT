@@ -11,7 +11,7 @@ mod layout;
 mod tests;
 mod view;
 
-use std::time::Duration;
+use std::{ops::Range, time::Duration};
 
 pub use buffer::Rope;
 use buffer::{Buffer, Indent, LF, Selection, Selections, motion};
@@ -23,7 +23,7 @@ pub use crate::keys::{Copy, Cut, Find, GotoLine, Paste, Redo, Replace, SelectAll
 use crate::{
     bar::SearchBar,
     colours::Colours,
-    draw::Shaped,
+    draw::{Metrics, Shaped},
     ink::Ink,
     layout::Layouts,
     view::{Held, Scroll, View},
@@ -44,6 +44,10 @@ pub enum EditorEvent {
     Moved,
     /// Another line is the first visible one, by a key or the mouse.
     Scrolled,
+    /// Of a bare one: it wants another height.
+    Resized,
+    /// Of a bare one: the caret goes on above it (false) or below it (true).
+    Past(bool),
 }
 
 /// Two brackets that belong together.
@@ -57,6 +61,9 @@ pub struct Editor {
     text_size: f32,
     wraps: bool,
     has_ink: bool,
+    /// A part of a page: only the text, as high as it is.
+    is_bare: bool,
+    bare_rows: usize,
 
     layouts: Layouts,
     shaped: Shaped,
@@ -114,6 +121,8 @@ impl Editor {
             text_size: DEFAULT_SIZE,
             wraps: false,
             has_ink: true,
+            is_bare: false,
+            bare_rows: 1,
             layouts: Layouts::default(),
             shaped: Shaped::default(),
             colours: Colours::new(Language::plain()),
@@ -207,6 +216,22 @@ impl Editor {
     pub fn set_ink(&mut self, has_ink: bool, cx: &mut Context<Self>) {
         self.has_ink = has_ink;
         cx.notify();
+    }
+
+    /// Without line numbers, scroll bars and search, and as high as its text.
+    pub fn set_bare(&mut self, cx: &mut Context<Self>) {
+        self.is_bare = true;
+        self.bare_rows = self.buffer.text().len_lines(LF);
+        self.set_wrap(true, cx);
+    }
+
+    /// A part of the text was written in another view. One step of undo for all of it, until [`Self::end_part`].
+    pub fn replace_part(&mut self, range: Range<usize>, text: &str, cx: &mut Context<Self>) {
+        self.edit(false, cx, |buffer| buffer.replace_range(range, text));
+    }
+
+    pub fn end_part(&mut self) {
+        self.buffer.end_run();
     }
 
     /// Line and column from 0, the column in characters.
@@ -373,7 +398,8 @@ impl Editor {
                     }
                 });
                 window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
-                    if phase == DispatchPhase::Bubble && area.should_handle_scroll(window) {
+                    let scrolls = !wheel.read(cx).is_bare;
+                    if scrolls && phase == DispatchPhase::Bubble && area.should_handle_scroll(window) {
                         wheel.update(cx, |editor, cx| editor.wheel(event, cx));
                     }
                 });
@@ -388,7 +414,13 @@ impl Render for Editor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let text = div().track_focus(&self.focus).relative().flex_1().min_h_0().w_full();
         let text = keys::on_actions(text, cx).child(self.canvas(cx));
+        if self.is_bare {
+            // A little more, or rounding could hide a row.
+            let height = Metrics::new(self.text_size, window).cell.height * self.bare_rows as f32 + px(2.);
+            return div().w_full().h(height).flex().flex_col().child(text);
+        }
         let whole = div()
+            .relative()
             .size_full()
             .flex()
             .flex_col()

@@ -1,7 +1,10 @@
 //! What the shell of Windows does for us, each time on a thread of its own: it handles messages meanwhile. On the thread
 //! of the windows they would come back into GPUI in the middle of an update, which ends the program.
 
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    thread::JoinHandle,
+};
 
 use windows::{
     Win32::{
@@ -14,7 +17,7 @@ use windows::{
     core::{HSTRING, PCWSTR, w},
 };
 
-fn in_background(work: impl FnOnce() + Send + 'static) {
+fn in_background(work: impl FnOnce() + Send + 'static) -> Option<JoinHandle<()>> {
     let started = std::thread::Builder::new().name("shell".into()).spawn(move || {
         // SAFETY: balanced below, on the same thread.
         let entered = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) }.is_ok();
@@ -24,14 +27,21 @@ fn in_background(work: impl FnOnce() + Send + 'static) {
             unsafe { CoUninitialize() };
         }
     });
-    if let Err(error) = started {
-        log::warn!("no thread for the shell: {error}");
-    }
+    started
+        .inspect_err(|error| log::warn!("no thread for the shell: {error}"))
+        .ok()
 }
 
 /// The caller has checked the address.
 pub(crate) fn open(address: String) {
     in_background(move || execute(w!("open"), &HSTRING::from(address)));
+}
+
+/// For a program that ends right after. Never on the thread of the windows.
+pub(crate) fn open_and_wait(address: String) {
+    if let Some(thread) = in_background(move || execute(w!("open"), &HSTRING::from(address))) {
+        _ = thread.join();
+    }
 }
 
 fn execute(verb: PCWSTR, target: &HSTRING) {

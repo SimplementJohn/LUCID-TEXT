@@ -6,13 +6,22 @@ use files::{Content, Encoding, SaveError};
 use gpui_kit::*;
 use ui_kit::tr;
 
-use crate::{dialog::Choice, document::Document, workspace::Workspace};
+use crate::{dialog::Choice, document::Document, notice::Refusal, settings::language_of, workspace::Workspace};
+
+/// What became of an open file.
+enum Found {
+    Changed,
+    Gone,
+    Back,
+}
 
 impl Workspace {
     /// At once and without a question, unless something would be lost. `closes`: the tab goes when it worked.
     pub fn save(&mut self, id: u64, closes: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(document) = self.document(id) else { return };
         match document.path.clone() {
+            // It has no place yet: this is the moment to choose one.
+            Some(_) if document.is_draft => self.save_as(id, closes, window, cx),
             Some(path) if document.editor().is_some() => self.write(id, path, false, closes, window, cx),
             Some(_) => {}
             None => self.save_as(id, closes, window, cx),
@@ -22,7 +31,7 @@ impl Workspace {
     pub fn save_as(&mut self, id: u64, closes: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(document) = self.document(id) else { return };
         let Some(editor) = document.editor() else { return };
-        let (folder, name) = match &document.path {
+        let (folder, name) = match document.path.as_ref().filter(|_| !document.is_draft) {
             Some(path) => (
                 path.parent().unwrap_or(Path::new("")).to_owned(),
                 path.file_name()
@@ -30,7 +39,8 @@ impl Workspace {
                     .unwrap_or_default(),
             ),
             None => {
-                let near = self.recent.first().and_then(|path| path.parent());
+                let near = self.recent.iter().find(|path| !self.is_draft(path));
+                let near = near.and_then(|path| path.parent());
                 let folder = near.map_or_else(|| std::env::home_dir().unwrap_or_default(), Path::to_owned);
                 (folder, files::suggested_name(&editor.read(cx).text()))
             }
@@ -89,20 +99,23 @@ impl Workspace {
             });
             let saved = work.await;
             _ = this.update_in(cx, |this, window, cx| {
+                let (is_draft, rules) = (this.is_draft(&path), this.preferences.extensions.clone());
                 let Some(document) = this.document_mut(id) else { return };
                 document.is_saving = false;
                 match saved {
                     Ok(stamp) => {
                         let is_new = !document.is_at(&path);
-                        document.stamp = Some(stamp);
-                        document.path = Some(path.clone());
+                        let (old, known) = (document.path.replace(path.clone()), document.stamp.replace(stamp));
+                        let left = old.zip(known).filter(|_| document.is_draft && is_new);
+                        document.is_draft = is_draft;
+                        document.refused = None;
                         // The folder of the pictures may be another one.
                         document.previewed = None;
                         let is_other_format = (document.encoding, document.line_ending) != (encoding, line_ending);
                         editor.update(cx, |editor, cx| {
                             if is_new {
                                 let first = crate::document::first_line(&editor.text());
-                                editor.set_language(syntax::Language::of(Some(&path), &first), cx);
+                                editor.set_language(language_of(&rules, Some(&path), &first), cx);
                             }
                             editor.mark_saved(version, cx);
                             if is_other_format {
@@ -110,7 +123,11 @@ impl Workspace {
                             }
                         });
                         this.say(tr("Enregistré", "Saved"), true, cx);
-                        this.note_recent(path, cx);
+                        // The text has its place now.
+                        if let Some((old, known)) = left {
+                            this.drop_draft(old, known, cx);
+                        }
+                        this.note_recent(vec![path], cx);
                         this.session_changed(cx);
                         // What was typed meanwhile is not on the disk.
                         if closes && !editor.read(cx).is_modified() {
@@ -137,10 +154,15 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // Closing the tab then asks, with a way out that loses the changes.
+        if let Some(document) = self.document_mut(id) {
+            let refusal = crate::autosave::refusal(&error, false);
+            document.refused = document.editor().map(|editor| (editor.read(cx).version(), refusal));
+        }
         let this = cx.weak_entity();
         let other_name = {
             let this = this.clone();
-            Choice::new(tr("Enregistrer sous...", "Save as..."), move |window, cx| {
+            Choice::new(tr("Enregistrer sous...", "Save As..."), move |window, cx| {
                 _ = this.update(cx, |this, cx| this.save_as(id, closes, window, cx));
             })
         };
@@ -167,18 +189,14 @@ impl Workspace {
             }
             SaveError::Unencodable { character, line } => {
                 let encoding = self.document(id).map_or(Encoding::Utf8, |document| document.encoding);
-                let text = match ui_kit::tr("fr", "en") {
-                    "fr" => format!(
-                        "« {character} », ligne {}, n'existe pas en {}. En UTF-8, tout est gardé.",
-                        line + 1,
-                        encoding.name()
-                    ),
-                    _ => format!(
-                        "\"{character}\", line {}, does not exist in {}. UTF-8 keeps everything.",
-                        line + 1,
-                        encoding.name()
-                    ),
-                };
+                let text = tr(
+                    "« {character} », ligne {line}, n'existe pas en {encoding}. En UTF-8, tout est gardé.",
+                    "\"{character}\", line {line}, does not exist in {encoding}. UTF-8 keeps everything.",
+                )
+                .replace("{line}", &(line + 1).to_string())
+                .replace("{encoding}", encoding.name())
+                // Last: it is of the text, and could be a brace.
+                .replace("{character}", &character.to_string());
                 let choices = vec![
                     Choice::new(tr("Enregistrer en UTF-8", "Save in UTF-8"), move |window, cx| {
                         _ = this.update(cx, |this, cx| {
@@ -240,6 +258,7 @@ impl Workspace {
                             );
                         };
                         document.stamp = Some(loaded.stamp);
+                        document.refused = None;
                         document.encoding = encoding;
                         document.line_ending = line_ending;
                         if let Some(editor) = document.editor().cloned() {
@@ -273,28 +292,50 @@ impl Workspace {
             .documents
             .iter()
             .filter(|document| !document.is_saving && document.editor().is_some())
-            .filter_map(|document| Some((document.id, document.path.clone()?, document.stamp.clone()?)))
+            .filter_map(|document| {
+                let place = (document.path.clone()?, document.stamp.clone()?);
+                Some((document.id, place.0, place.1, document.refused.is_some()))
+            })
             .collect();
         cx.spawn_in(window, async move |this, cx| {
             let work = cx.background_executor().spawn(async move {
-                let look = |(id, path, known): (u64, PathBuf, files::Stamp)| match files::stamp(&path) {
-                    Ok(now) if now != known => Some((id, known, true)),
-                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => Some((id, known, false)),
-                    _ => None,
-                };
+                let look =
+                    |(id, path, known, was_refused): (u64, PathBuf, files::Stamp, bool)| match files::stamp(&path) {
+                        Ok(now) if now != known => Some((id, known, Found::Changed)),
+                        // A drive that was away, or a program that put the file back.
+                        Ok(_) if was_refused => Some((id, known, Found::Back)),
+                        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Some((id, known, Found::Gone)),
+                        _ => None,
+                    };
                 open.into_iter().filter_map(look).collect::<Vec<_>>()
             });
             let changed = work.await;
             _ = this.update_in(cx, |this, window, cx| {
-                for (id, known, is_there) in changed {
-                    let Some(document) = this.document(id) else { continue };
-                    // Saved by us meanwhile, or changed on both sides: then the next save asks.
-                    if document.stamp.as_ref() != Some(&known) || document.is_saving || document.is_modified(cx) {
+                for (id, known, found) in changed {
+                    let Some(document) = this.document_mut(id) else {
+                        continue;
+                    };
+                    // Saved by us meanwhile.
+                    if document.stamp.as_ref() != Some(&known) || document.is_saving {
                         continue;
                     }
-                    if is_there {
-                        this.reload(id, None, window, cx);
-                    } else if let Some(editor) = document.editor().cloned() {
+                    let version = document.editor().map(|editor| editor.read(cx).version());
+                    let refusal = match found {
+                        Found::Back => {
+                            document.refused = document.refused.filter(|(_, refusal)| *refusal == Refusal::Character);
+                            this.saves_soon(cx);
+                            continue;
+                        }
+                        Found::Changed if !document.is_modified(cx) => {
+                            this.reload(id, None, window, cx);
+                            continue;
+                        }
+                        // On both sides: the next save asks, and the strip says so already.
+                        Found::Changed => Refusal::Changed,
+                        Found::Gone => Refusal::Gone,
+                    };
+                    document.refused = version.map(|version| (version, refusal));
+                    if let Some(editor) = document.editor().cloned() {
                         editor.update(cx, |editor, cx| editor.mark_modified(cx));
                         this.show_tabs(cx);
                     }

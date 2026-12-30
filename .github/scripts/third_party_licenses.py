@@ -47,6 +47,14 @@ ASSETS = (
         [".github/licenses/rust-std.txt", ".github/licenses/Apache-2.0.txt"],
     ),
     ("Grammars of the languages", "MIT, and others", [GRAMMARS]),
+    (
+        "Shapes and pictures of draw.io",
+        "Apache-2.0, and terms for the icons",
+        [
+            "crates/ui/preview/assets/drawio/LICENSE",
+            "crates/ui/preview/assets/drawio/LICENSE-ICONS",
+        ],
+    ),
 )
 
 # This crate's files have only the notice of the icons in it, so it gets the text of its license too.
@@ -84,7 +92,7 @@ RULE = "=" * 80
 HEADER = """\
 Third-party licenses
 
-LUCID TEXT itself is under the MIT license, see LICENSE and NOTICE in
+LUCID-TEXT itself is under the MIT license, see LICENSE and NOTICE in
 https://github.com/SimplementJohn/LUCID-TEXT. It contains the third-party code listed here,
 each part under its own license. The list comes first, the license texts follow; the numbers
 in brackets point to them. The source of a crate is at https://crates.io/crates/<name>/<version>.

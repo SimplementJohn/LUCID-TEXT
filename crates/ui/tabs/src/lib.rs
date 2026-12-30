@@ -6,7 +6,7 @@ mod list;
 mod tests;
 
 use gpui_kit::{prelude::FluentBuilder, *};
-use ui_kit::{fonts, theme, tr};
+use ui_kit::{fonts, hint_view, theme, tr};
 
 use icon::Icon;
 
@@ -43,12 +43,20 @@ pub enum TabEvent {
     New,
     /// Whether the tabs are forgotten when the program closes.
     Forget(bool),
+    /// Whether changed files are saved without Ctrl+S.
+    AutoSave(bool),
+    /// Look for a new version, or show the one there is.
+    Update,
 }
 
 pub struct TabBar {
     tabs: Vec<Tab>,
     active: u64,
     forget: bool,
+    auto_save: bool,
+    /// What is said about a new version, when there is one.
+    has_updates: bool,
+    update: Option<SharedString>,
     scroll: ScrollHandle,
     /// The gap where the carried tab would land, from 0 to the number of tabs.
     landing: Option<usize>,
@@ -74,8 +82,8 @@ impl Render for Carried {
             .rounded(px(6.))
             .bg(theme::tab_hover())
             .text_color(theme::tab_text_active())
-            .font_family(fonts::TEXT)
-            .text_size(px(fonts::SIZE))
+            .font_family(fonts::text())
+            .text_size(px(fonts::size()))
             .truncate()
             .child(self.title.clone())
     }
@@ -87,6 +95,9 @@ impl TabBar {
             tabs: Vec::new(),
             active: 0,
             forget: false,
+            auto_save: false,
+            has_updates: true,
+            update: None,
             scroll: ScrollHandle::new(),
             landing: None,
             list: None,
@@ -111,6 +122,26 @@ impl TabBar {
     pub fn set_forget(&mut self, forget: bool, cx: &mut Context<Self>) {
         if self.forget != forget {
             self.forget = forget;
+            cx.notify();
+        }
+    }
+
+    pub fn set_auto_save(&mut self, on: bool, cx: &mut Context<Self>) {
+        if self.auto_save != on {
+            self.auto_save = on;
+            cx.notify();
+        }
+    }
+
+    /// Whether the program looks for new versions of itself.
+    pub fn set_updates(&mut self, has: bool, cx: &mut Context<Self>) {
+        self.has_updates = has;
+        cx.notify();
+    }
+
+    pub fn set_update(&mut self, update: Option<SharedString>, cx: &mut Context<Self>) {
+        if self.update != update {
+            self.update = update;
             cx.notify();
         }
     }
@@ -295,10 +326,56 @@ impl TabBar {
             .on_click(cx.listener(move |_, _, _, cx| cx.emit(TabEvent::Close(id))))
     }
 
+    fn update_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let title = tr("Mises à jour", "Updates");
+        let update = self.update.clone();
+        button("update", title)
+            .w(px(30.))
+            .map(|this| {
+                let (icon, colour) = if update.is_some() {
+                    (Icon::Info, theme::accent())
+                } else {
+                    (Icon::Download, theme::tab_text())
+                };
+                this.hover(|style| style.bg(theme::tab_hover()))
+                    .child(icon::draw(icon, colour))
+            })
+            .tooltip(move |_, cx| hint_view(update.clone().unwrap_or(title.into()), None, cx))
+            .on_click(cx.listener(|_, _, _, cx| cx.emit(TabEvent::Update)))
+    }
+
+    fn save_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let on = self.auto_save;
+        let title = tr("Enregistrement automatique", "Automatic saving");
+        let explanation = if on {
+            tr(
+                "Activé : vos textes s'enregistrent seuls, peu après la frappe. Un texte sans emplacement va dans les brouillons : Fichier > Récents. Cliquez pour arrêter.",
+                "On: your texts save themselves, shortly after you type. A text without a place goes to the drafts: File > Open Recent. Click to stop.",
+            )
+        } else {
+            tr(
+                "Désactivé : un texte s'enregistre avec Ctrl+S. Cliquez pour qu'il s'enregistre seul, aussi quand le PC s'éteint.",
+                "Off: a text is saved with Ctrl+S. Click and it saves itself, also when the computer shuts down.",
+            )
+        };
+        button("auto-save", title)
+            .map(|this| switch(this, Icon::Disk, on))
+            .tooltip(move |_, cx| hint_view(title.into(), Some(explanation.into()), cx))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.set_auto_save(!on, cx);
+                cx.emit(TabEvent::AutoSave(!on));
+            }))
+    }
+
     fn forget_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let on = self.forget;
         let title = tr("Ne pas garder les onglets", "Do not keep tabs");
-        let explanation = if on {
+        let explanation = if on && self.auto_save {
+            tr(
+                "Activé : les onglets ne reviendront pas. Vos textes, eux, sont enregistrés par la disquette : éteignez-la aussi pour ne rien laisser.",
+                "On: the tabs will not come back. Your texts are saved by the disk beside it: turn that off too to leave nothing.",
+            )
+        } else if on {
             tr(
                 "Activé : à la fermeture, tout est oublié. Les onglets et les textes non enregistrés ne reviendront pas. Cliquez pour les garder.",
                 "On: everything is forgotten on closing. Tabs and unsaved texts will not come back. Click to keep them.",
@@ -310,21 +387,26 @@ impl TabBar {
             )
         };
         button("forget", title)
-            .w(px(30.))
-            .map(|this| {
-                if on {
-                    this.bg(theme::accent()).child(icon::draw(Icon::Ghost, theme::ground()))
-                } else {
-                    this.hover(|style| style.bg(theme::tab_hover()))
-                        .child(icon::draw(Icon::Ghost, theme::tab_text()))
-                }
-            })
-            .aria_toggled(if on { Toggled::True } else { Toggled::False })
+            .map(|this| switch(this, Icon::Ghost, on))
             .tooltip(move |_, cx| hint_view(title.into(), Some(explanation.into()), cx))
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.set_forget(!on, cx);
                 cx.emit(TabEvent::Forget(!on));
             }))
+    }
+}
+
+/// A button that stays on.
+fn switch(button: Stateful<Div>, icon: Icon, on: bool) -> Stateful<Div> {
+    let button = button
+        .w(px(30.))
+        .aria_toggled(if on { Toggled::True } else { Toggled::False });
+    if on {
+        button.bg(theme::accent()).child(icon::draw(icon, theme::ground()))
+    } else {
+        button
+            .hover(|style| style.bg(theme::tab_hover()))
+            .child(icon::draw(icon, theme::tab_text()))
     }
 }
 
@@ -348,38 +430,6 @@ fn icon_button(id: &'static str, icon: Icon, hint: &'static str) -> Stateful<Div
         .tooltip(move |_, cx| hint_view(hint.into(), None, cx))
 }
 
-struct Hint {
-    title: SharedString,
-    explanation: Option<SharedString>,
-}
-
-fn hint_view(title: SharedString, explanation: Option<SharedString>, cx: &mut App) -> AnyView {
-    cx.new(|_| Hint { title, explanation }).into()
-}
-
-impl Render for Hint {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .mt(px(8.))
-            .px(px(8.))
-            .py(px(4.))
-            .max_w(px(if self.explanation.is_some() { 300. } else { 600. }))
-            .rounded(px(4.))
-            .border_1()
-            .border_color(theme::border())
-            .bg(theme::menu())
-            .text_color(theme::menu_text())
-            .font_family(fonts::TEXT)
-            .text_size(px(fonts::SIZE))
-            .child(self.title.clone())
-            .children(
-                self.explanation
-                    .clone()
-                    .map(|text| div().mt(px(2.)).text_color(theme::menu_faint()).child(text)),
-            )
-    }
-}
-
 impl Render for TabBar {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let width = window.viewport_size().width;
@@ -398,9 +448,16 @@ impl Render for TabBar {
             .id("empty")
             .debug_selector(|| "empty".into())
             .flex_1()
+            // Also there at the end of a bar that scrolls.
+            .min_w(px(BUTTON))
             .h_full()
             .on_click(cx.listener(|_, event: &ClickEvent, _, cx| {
                 if event.click_count() == 2 {
+                    cx.emit(TabEvent::New);
+                }
+            }))
+            .on_aux_click(cx.listener(|_, event: &ClickEvent, _, cx| {
+                if event.is_middle_click() {
                     cx.emit(TabEvent::New);
                 }
             }));
@@ -428,8 +485,8 @@ impl Render for TabBar {
             .h(px(HEIGHT))
             .px(px(4.))
             .bg(theme::tab_bar())
-            .font_family(fonts::TEXT)
-            .text_size(px(fonts::SIZE))
+            .font_family(fonts::text())
+            .text_size(px(fonts::size()))
             // The text below keeps the focus.
             .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
             .child(
@@ -450,6 +507,8 @@ impl Render for TabBar {
                     .on_click(cx.listener(|this, _, _, cx| this.open_list(cx)))
                     .children(self.list(window, cx)),
             )
+            .children(self.has_updates.then(|| self.update_button(cx)))
+            .child(self.save_button(cx))
             .child(self.forget_button(cx))
     }
 }

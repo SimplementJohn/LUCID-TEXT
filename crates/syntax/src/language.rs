@@ -52,6 +52,9 @@ const ALSO: &[(&str, &str)] = &[
     ("nuspec", "XML"),
     ("manifest", "XML"),
     ("plist", "XML"),
+    ("drawio", "XML"),
+    ("svg", "XML"),
+    ("dio", "XML"),
     ("wxs", "XML"),
     ("cshtml", "HTML"),
     ("razor", "HTML"),
@@ -146,6 +149,11 @@ impl Language {
     /// Whether a preview makes sense.
     pub fn is_markdown(&self) -> bool {
         matches!(self.name(), "Markdown" | "MultiMarkdown")
+    }
+
+    /// Whether a table makes sense.
+    pub fn is_json(&self) -> bool {
+        self.name() == "JSON"
     }
 
     pub(crate) fn grammar(&self) -> Option<&'static SyntaxReference> {

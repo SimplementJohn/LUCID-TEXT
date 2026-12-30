@@ -114,7 +114,9 @@ fn several_carets_type_together(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn lines_are_moved_copied_and_deleted(cx: &mut TestAppContext) {
     let (editor, cx) = opened("a\nb\nc", cx);
-    cx.simulate_keystrokes("ctrl-shift-down");
+    cx.simulate_keystrokes("alt-down");
+    assert_eq!(shown(&editor, cx), "b\n|a\nc");
+    cx.simulate_keystrokes("alt-up alt-down");
     assert_eq!(shown(&editor, cx), "b\n|a\nc");
     cx.simulate_keystrokes("ctrl-shift-d ctrl-shift-k");
     assert_eq!(shown(&editor, cx), "b\na\n|c");
@@ -126,6 +128,31 @@ fn lines_are_moved_copied_and_deleted(cx: &mut TestAppContext) {
     cx.write_to_clipboard(ClipboardItem::new_string("1\r\n2".into()));
     cx.simulate_keystrokes("ctrl-a ctrl-v");
     assert_eq!(shown(&editor, cx), "1\n2|");
+}
+
+#[gpui_kit::test]
+fn ctrl_shift_and_an_arrow_select_and_move_nothing(cx: &mut TestAppContext) {
+    let text = "one two\nthree\n\nfour";
+    let (editor, cx) = opened(text, cx);
+    let selected = |cx: &mut VisualTestContext| {
+        editor.read_with(cx, |editor, _| {
+            let main = editor.buffer.selections().main();
+            (main.anchor, main.head)
+        })
+    };
+    cx.simulate_keystrokes("ctrl-right");
+    let (_, word) = selected(cx);
+    let mut seen = Vec::new();
+    for keys in ["down", "down", "down", "down", "down", "up", "up", "up", "up", "up"] {
+        cx.simulate_keystrokes(&format!("ctrl-shift-{keys}"));
+        let (anchor, head) = selected(cx);
+        assert_eq!(anchor, word);
+        seen.push(head);
+    }
+    assert_eq!(seen, [8, 14, 15, 19, 19, 15, 14, 8, 0, 0]);
+    cx.simulate_keystrokes("ctrl-shift-right");
+    assert_eq!(selected(cx), (word, word));
+    assert_eq!(editor.read_with(cx, |editor, _| editor.text().to_string()), text);
 }
 
 #[gpui_kit::test]
@@ -328,4 +355,44 @@ fn the_wheel_and_the_bar_scroll(cx: &mut TestAppContext) {
     // The caret did not move, and comes back with a key.
     cx.simulate_keystrokes("right");
     assert_eq!(top(cx), 0.);
+}
+
+#[gpui_kit::test]
+fn a_bare_one_is_as_high_as_its_text_and_can_be_left(cx: &mut TestAppContext) {
+    let (editor, cx) = opened("one\ntwo", cx);
+    let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let log = events.clone();
+    cx.update(|_, cx| {
+        cx.subscribe(&editor, move |_, event: &EditorEvent, _| log.borrow_mut().push(*event))
+            .detach();
+        editor.update(cx, |editor, cx| editor.set_bare(cx));
+    });
+    cx.run_until_parked();
+    let height = |cx: &mut VisualTestContext| {
+        editor.read_with(cx, |editor, _| {
+            let view = editor.view.unwrap();
+            view.bounds.size.height / view.metrics.cell.height
+        })
+    };
+    assert!((2.0..2.3).contains(&height(cx)));
+    cx.simulate_keystrokes("end enter x");
+    cx.run_until_parked();
+    assert!((3.0..3.3).contains(&height(cx)));
+    assert!(events.borrow().contains(&EditorEvent::Resized));
+    events.borrow_mut().clear();
+    cx.simulate_keystrokes("up");
+    assert!(
+        !events
+            .borrow()
+            .iter()
+            .any(|event| matches!(event, EditorEvent::Past(_)))
+    );
+    cx.simulate_keystrokes("up down down down");
+    let past: Vec<_> = events
+        .borrow()
+        .iter()
+        .copied()
+        .filter(|event| matches!(event, EditorEvent::Past(_)))
+        .collect();
+    assert_eq!(past, [EditorEvent::Past(false), EditorEvent::Past(true)]);
 }

@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use gpui_kit::*;
+use gpui_kit::{prelude::*, *};
 use ui_kit::theme;
 
 const BAR: f32 = 12.;
@@ -54,27 +54,28 @@ impl Thumb {
     }
 }
 
-/// At the right of its `relative()` parent. `place` is asked once the content has its place.
+/// At the right or at the bottom of its `relative()` parent. `place` is asked once the content has its place.
 pub fn scroll_bar(
     id: &'static str,
+    axis: Axis,
     place: impl Fn(&App) -> Scrolled + 'static,
     go: impl Fn(Hold, &mut Window, &mut App) + 'static,
     window: &mut Window,
     cx: &mut App,
-) -> impl IntoElement {
+) -> AnyElement {
     let drag = window.use_keyed_state(id, cx, |_, _| Drag::default());
     let go = Rc::new(go);
     canvas(
         |_, _, _| (),
         move |bounds, (), window, cx| {
             let place = place(cx);
-            let track = f64::from(bounds.size.height);
+            let track = f64::from(bounds.size.along(axis));
             let Some(thumb) = Thumb::new(track, place) else {
                 return;
             };
             let area = Bounds::new(
-                bounds.origin + point(px(0.), px(thumb.top as f32)),
-                size(bounds.size.width, px(thumb.length as f32)),
+                bounds.origin.apply_along(axis, |start| start + px(thumb.top as f32)),
+                bounds.size.apply_along(axis, |_| px(thumb.length as f32)),
             );
             let lit = drag.read(cx).0.is_some() || area.contains(&window.mouse_position());
             let (width, colour) = if lit {
@@ -83,8 +84,8 @@ pub fn scroll_bar(
                 (px(6.), theme::scroll_thumb())
             };
             let shown = Bounds::new(
-                point(area.center().x - width / 2., area.top() + px(2.)),
-                size(width, area.size.height - px(4.)),
+                area.center() - lay(axis, area.size.along(axis) / 2. - px(2.), width / 2.),
+                lay(axis, area.size.along(axis) - px(4.), width).into(),
             );
             window.paint_quad(fill(shown, colour).corner_radii(width / 2.));
 
@@ -96,12 +97,16 @@ pub fn scroll_bar(
                 }
                 cx.stop_propagation();
                 if area.contains(&mouse) {
-                    pressed.update(cx, |drag, _| drag.0 = Some(mouse.y - area.top()));
+                    pressed.update(cx, |drag, _| drag.0 = Some((mouse - area.origin).along(axis)));
                     press(Hold::Start, window, cx);
                 } else {
                     // A page towards the mouse.
                     let page = place.view * 0.9;
-                    let page = if mouse.y < area.top() { -page } else { page };
+                    let page = if mouse.along(axis) < area.origin.along(axis) {
+                        -page
+                    } else {
+                        page
+                    };
                     let above = (place.above + page).clamp(0., place.hidden);
                     press(Hold::To(above), window, cx);
                 }
@@ -120,7 +125,7 @@ pub fn scroll_bar(
                 };
                 // The button may have been released outside of the window.
                 if event.pressed_button == Some(MouseButton::Left) {
-                    let top = f64::from(event.position.y - grabbed - bounds.top());
+                    let top = f64::from((event.position - bounds.origin).along(axis) - grabbed);
                     go(Hold::To(thumb.above(top, track, place.hidden)), window, cx);
                 } else {
                     drag.update(cx, |drag, _| drag.0 = None);
@@ -131,10 +136,20 @@ pub fn scroll_bar(
         },
     )
     .absolute()
-    .top_0()
     .bottom_0()
     .right_0()
-    .w(px(BAR))
+    .map(|bar| match axis {
+        Axis::Vertical => bar.top_0().w(px(BAR)),
+        Axis::Horizontal => bar.left_0().h(px(BAR)),
+    })
+    .into_any_element()
+}
+
+fn lay(axis: Axis, along: Pixels, across: Pixels) -> Point<Pixels> {
+    match axis {
+        Axis::Vertical => point(across, along),
+        Axis::Horizontal => point(along, across),
+    }
 }
 
 #[cfg(test)]

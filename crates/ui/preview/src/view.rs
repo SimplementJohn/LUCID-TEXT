@@ -1,19 +1,24 @@
 //! The preview: reads the text in the background, and draws the rows that are visible.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
+use std::ops::Range;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use gpui_kit::*;
-use ropey::Rope;
+use ropey::{LineType, Rope};
 use ui_kit::{fonts, theme, tr};
 
 use crate::address::Address;
-use crate::document::{Change, Document, Leaf};
+use crate::document::{Change, Document, Leaf, Piece};
+use crate::find::{Finder, Finds, Look, MOST};
 use crate::parse::parse;
+use crate::part::{Caret, Part};
 use crate::pictures::{self, Loaded};
+use crate::print::{self, MarkdownPages, Printable};
 use crate::scroll::{Hold, Scrolled, scroll_bar};
 
 /// From the last change of the text to the start of the work.
@@ -34,6 +39,10 @@ pub enum PreviewEvent {
     Scrolled(f32),
     /// A link was clicked: http, https, or a path on this computer.
     Open(String),
+    /// The user wants to write in these lines of the source. Empty: behind the last one.
+    Write { lines: Range<usize>, caret: Caret },
+    /// The box of a task in this line was clicked.
+    Check(usize),
 }
 
 pub(crate) enum Seen {
@@ -52,6 +61,9 @@ struct Kept {
 /// A Markdown text as it is meant to look.
 pub struct Preview {
     focus: FocusHandle,
+    finder: Option<Finder<Found>>,
+    /// The row that is being laid out.
+    pub(crate) drawn_row: usize,
     list: ListState,
     document: Arc<Document>,
     base: Option<PathBuf>,
@@ -75,6 +87,15 @@ pub struct Preview {
     /// A line to scroll to once the height of its row is known.
     target: Option<f32>,
     is_second_try: bool,
+
+    part: Option<Part>,
+    /// A line to write in, once the text that has it is read.
+    asked: Option<(usize, Caret)>,
+    /// Newer than the document.
+    is_behind: bool,
+    source_lines: usize,
+    /// The letters before the mouse, where it was pressed.
+    pub(crate) pressed: Option<Caret>,
 }
 
 impl EventEmitter<PreviewEvent> for Preview {}
@@ -97,7 +118,10 @@ impl Preview {
         .detach();
         Self {
             focus: cx.focus_handle(),
-            list: ListState::new(0, ListAlignment::Top, px(OVERDRAW)),
+            finder: None,
+            drawn_row: 0,
+            // One more: the room behind the text.
+            list: ListState::new(1, ListAlignment::Top, px(OVERDRAW)),
             document: Arc::default(),
             base: None,
             size: 15.,
@@ -112,12 +136,19 @@ impl Preview {
             wanted: None,
             target: None,
             is_second_try: false,
+            part: None,
+            asked: None,
+            is_behind: false,
+            source_lines: 0,
+            pressed: None,
         }
     }
 
     /// Shows this text soon. `base` is the folder that relative links and pictures start from.
     pub fn set_text(&mut self, text: Rope, base: Option<PathBuf>, cx: &mut Context<Self>) {
         let old = self.document.clone();
+        self.is_behind = true;
+        let source_lines = text.len_lines(LineType::LF);
         // The first text has nobody typing in it.
         let delay = if old.rows.is_empty() { Duration::ZERO } else { DELAY };
         self.reading = cx.spawn(async move |view, cx| {
@@ -128,8 +159,14 @@ impl Preview {
             view.update(cx, |view, cx| {
                 view.base = base;
                 view.is_read = true;
+                view.is_behind = false;
+                view.source_lines = source_lines;
                 if let Some((document, change)) = read {
                     view.show(document, change);
+                    view.search(false, cx);
+                }
+                if let Some((line, caret)) = view.asked.take() {
+                    view.write_at(line, caret, cx);
                 }
                 cx.notify();
             })
@@ -160,6 +197,72 @@ impl Preview {
         self.quiet = true;
         // Unless it was asked for while this text was read.
         self.wanted = self.target;
+    }
+
+    /// Asks for the block that this line is in, as a click on it does.
+    pub fn write_at(&mut self, line: usize, caret: Caret, cx: &mut Context<Self>) {
+        if self.is_behind {
+            self.asked = Some((line, caret));
+            return;
+        }
+        let is_behind = self.document.lines.last().is_none_or(|last| line >= *last);
+        let row = match self.document.row_at(line as f32) {
+            Some((row, _)) if !is_behind => row,
+            _ => self.document.rows.len(),
+        };
+        self.write_in(row, caret, cx);
+    }
+
+    pub(crate) fn write_in(&mut self, row: usize, caret: Caret, cx: &mut Context<Self>) {
+        // Nobody sees what is behind.
+        if self.document.rows.get(row).is_some_and(|row| row.leaf == Leaf::Cut) {
+            return;
+        }
+        let lines = self.document.block(row);
+        cx.emit(PreviewEvent::Write { lines, caret });
+    }
+
+    /// This view stands in place of these lines until [`Self::end_part`]. The text must not change meanwhile.
+    pub fn show_part(&mut self, lines: Range<usize>, view: AnyView, cx: &mut Context<Self>) {
+        self.part = Some(Part { lines, view });
+        self.part_changed(cx);
+        let row = self.part_rows().start;
+        self.list.scroll_to_reveal_item(row);
+    }
+
+    /// Another height, or it came or went.
+    pub fn part_changed(&mut self, cx: &mut Context<Self>) {
+        let place = self.list.logical_scroll_top();
+        let rows = self.part_rows();
+        self.list.splice(rows.clone(), rows.len());
+        self.list.scroll_to(place);
+        if let Some(heights) = self.heights.get_mut(rows.start..rows.end.min(self.document.rows.len())) {
+            heights.fill(0.);
+        }
+        self.quiet = true;
+        cx.notify();
+    }
+
+    pub fn end_part(&mut self, cx: &mut Context<Self>) {
+        if self.part.is_some() {
+            self.part_changed(cx);
+            self.part = None;
+        }
+    }
+
+    /// Of the text that is shown.
+    pub fn line_count(&self) -> usize {
+        self.source_lines
+    }
+
+    pub(crate) fn part(&self) -> Option<&Part> {
+        self.part.as_ref()
+    }
+
+    pub(crate) fn part_rows(&self) -> Range<usize> {
+        self.part
+            .as_ref()
+            .map_or(0..0, |part| self.document.rows_of(&part.lines))
     }
 
     /// Puts this line of the source at the top, without an event.
@@ -365,7 +468,52 @@ impl Preview {
         });
     }
 
-    fn key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+    /// `name`: of the file, below each page.
+    pub fn print(&self, name: String, cx: &App) -> Printable {
+        if self.document.rows.is_empty() {
+            return Err(print::nothing());
+        }
+        Ok(Box::new(MarkdownPages::new(
+            self.document.clone(),
+            self.base().map(PathBuf::from),
+            name,
+            cx.text_system().clone(),
+            cx.svg_renderer(),
+        )))
+    }
+
+    /// What the search says. `None`: it is not open.
+    pub fn find_outcome(&self, cx: &App) -> Option<ui_kit::find::Outcome> {
+        Some(self.find_card()?.read(cx).outcome())
+    }
+
+    pub fn show_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_finder(window, cx);
+    }
+
+    /// What was found in one text of the row that is being laid out.
+    pub(crate) fn marks(&self, part: usize) -> Vec<(Range<usize>, Hsla)> {
+        let Some(finder) = &self.finder else { return Vec::new() };
+        let row = self.drawn_row;
+        let found = finder.within(|one| one.row < row, |one| one.row == row);
+        found
+            .filter(|(one, _)| one.part == part)
+            .map(|(one, is_current)| {
+                let colour = if is_current {
+                    theme::found_current()
+                } else {
+                    theme::found()
+                };
+                (one.range.clone(), colour.into())
+            })
+            .collect()
+    }
+
+    fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        // The rest belongs to the field while somebody types in it.
+        if self.find_key(event, window, cx) || !self.focus.is_focused(window) {
+            return;
+        }
         let key = &event.keystroke;
         if key.modifiers.control || key.modifiers.alt || key.modifiers.platform {
             return;
@@ -396,6 +544,10 @@ impl Preview {
     pub(crate) fn list_place(&self) -> (usize, f32) {
         let place = self.list.logical_scroll_top();
         (place.item_ix, place.offset_in_item.into())
+    }
+
+    pub(crate) fn row_bounds(&self, row: usize) -> Option<Bounds<Pixels>> {
+        self.list.bounds_for_item(row)
     }
 
     /// And whether there is something to show.
@@ -457,17 +609,20 @@ impl Render for Preview {
             .overflow_hidden()
             .bg(theme::ground())
             .text_color(theme::text())
-            .font_family(fonts::TEXT);
-        if self.document.rows.is_empty() {
+            .font_family(fonts::text());
+        if self.document.rows.is_empty() && self.part.is_none() {
             return page.children(self.is_read.then(|| {
                 div()
+                    .id("empty")
                     .size_full()
+                    .cursor_text()
+                    .on_click(cx.listener(|view, _, _, cx| view.write_in(0, Caret::Start, cx)))
                     .flex()
                     .items_center()
                     .justify_center()
                     .text_size(px(self.size))
                     .text_color(theme::faint_text())
-                    .child(tr("L’aperçu apparaîtra ici", "The preview will appear here"))
+                    .child(tr("Cliquez pour écrire", "Click to write"))
             }));
         }
         let after_layout = {
@@ -487,6 +642,7 @@ impl Render for Preview {
             .child(after_layout)
             .child(scroll_bar(
                 "preview-bar",
+                Axis::Vertical,
                 move |_| Scrolled {
                     view: place.viewport_bounds().size.height.into(),
                     hidden: place.max_offset_for_scrollbar().y.into(),
@@ -500,5 +656,72 @@ impl Render for Preview {
                 window,
                 cx,
             ))
+            .children(self.find_card())
+    }
+}
+
+/// Words in one of the texts of a row.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Found {
+    row: usize,
+    /// Which of its texts, as they are drawn.
+    part: usize,
+    range: Range<usize>,
+}
+
+/// The texts of a row, with the numbers they are drawn with.
+fn texts_of(leaf: &Leaf) -> Vec<(usize, Cow<'_, str>)> {
+    match leaf {
+        Leaf::Text(pieces) | Leaf::Heading { pieces, .. } => {
+            let words = pieces.iter().enumerate().filter_map(|(index, piece)| match piece {
+                Piece::Words(words) => Some((index, Cow::from(&words.text))),
+                Piece::Picture(_) => None,
+            });
+            words.collect()
+        }
+        Leaf::Code { code, lines } => vec![(0, code.lines[lines.clone()].join("\n").into())],
+        Leaf::Cells { cells, .. } => {
+            let cells = cells.iter().enumerate();
+            cells.map(|(index, words)| (index, Cow::from(&words.text))).collect()
+        }
+        Leaf::FrontMatter(text) => vec![(0, Cow::from(&**text))],
+        Leaf::AlertTitle(_) | Leaf::Rule | Leaf::Cut => Vec::new(),
+    }
+}
+
+impl Finds for Preview {
+    type Place = Found;
+
+    fn finder(&self) -> Option<&Finder<Found>> {
+        self.finder.as_ref()
+    }
+
+    fn finder_mut(&mut self) -> &mut Option<Finder<Found>> {
+        &mut self.finder
+    }
+
+    fn look(&self) -> Option<Look<Found>> {
+        let document = self.document.clone();
+        Some(Box::new(move |search| {
+            let rows = document.rows.iter().enumerate();
+            let found = rows.flat_map(|(row, one)| {
+                let texts = texts_of(&one.leaf).into_iter();
+                texts.flat_map(move |(part, text)| {
+                    let found = search.within(&text).map(|range| Found { row, part, range });
+                    found.collect::<Vec<_>>()
+                })
+            });
+            found.take(MOST).collect()
+        }))
+    }
+
+    fn nearest(&self, found: &[Found]) -> usize {
+        let first = self.list.logical_scroll_top().item_ix;
+        let nearest = found.partition_point(|one| one.row < first);
+        if nearest == found.len() { 0 } else { nearest }
+    }
+
+    fn go_to_found(&mut self, found: &Found, _: &mut Context<Self>) {
+        self.list.scroll_to_reveal_item(found.row);
     }
 }

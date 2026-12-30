@@ -203,6 +203,30 @@ fn a_double_click_beside_the_tabs_opens_one(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_middle_button_beside_the_tabs_opens_one(cx: &mut TestAppContext) {
+    let (bar, events, cx) = open(2, cx);
+    let (tab, empty) = (middle("tab 2", cx), middle("empty", cx));
+    let press = |button, from, to, cx: &mut VisualTestContext| {
+        cx.simulate_mouse_down(from, button, Modifiers::default());
+        cx.simulate_mouse_up(to, button, Modifiers::default());
+    };
+    press(MouseButton::Middle, empty, empty, cx);
+    assert_eq!(*events.borrow(), [TabEvent::New]);
+    // Neither the other button, nor a press that starts or ends on a tab.
+    press(MouseButton::Right, empty, empty, cx);
+    press(MouseButton::Middle, tab, empty, cx);
+    press(MouseButton::Middle, empty, tab, cx);
+    assert_eq!(events.borrow().len(), 1);
+    // On a tab it closes that one and opens none.
+    press(MouseButton::Middle, tab, tab, cx);
+    assert_eq!(*events.borrow(), [TabEvent::New, TabEvent::Close(2)]);
+    // There is room for it at the end of a full bar.
+    bar.update(cx, |bar, cx| bar.set_tabs(tabs(1..=30), 30, cx));
+    cx.run_until_parked();
+    assert!(bounds("empty", cx).size.width >= px(20.));
+}
+
+#[gpui_kit::test]
 fn the_list_goes_to_a_tab(cx: &mut TestAppContext) {
     let (bar, events, cx) = open(30, cx);
     click("all", cx);
@@ -238,4 +262,23 @@ fn the_button_to_forget_turns_on_and_off(cx: &mut TestAppContext) {
     assert_eq!(events.borrow().len(), 2);
     click("forget", cx);
     assert_eq!(events.borrow().last(), Some(&TabEvent::Forget(false)));
+}
+
+#[gpui_kit::test]
+fn the_button_to_save_turns_on_and_off(cx: &mut TestAppContext) {
+    let (bar, events, cx) = open(3, cx);
+    click("auto-save", cx);
+    assert!(bar.read_with(cx, |bar, _| bar.auto_save && !bar.forget));
+    click("auto-save", cx);
+    assert_eq!(*events.borrow(), [TabEvent::AutoSave(true), TabEvent::AutoSave(false)]);
+}
+
+#[gpui_kit::test]
+fn the_button_asks_for_updates(cx: &mut TestAppContext) {
+    let (bar, events, cx) = open(3, cx);
+    click("update", cx);
+    bar.update(cx, |bar, cx| bar.set_update(Some("Version 9".into()), cx));
+    cx.run_until_parked();
+    click("update", cx);
+    assert_eq!(*events.borrow(), [TabEvent::Update, TabEvent::Update]);
 }

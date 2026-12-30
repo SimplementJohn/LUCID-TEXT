@@ -1,0 +1,12 @@
+{
+  "planets": [
+    { "name": "Mercury", "radius_km": 2440, "moons": 0, "rings": false, "gases": [], "seen_by": { "first": "Mariner 10", "year": 1974 } },
+    { "name": "Venus", "radius_km": 6052, "moons": 0, "rings": false, "gases": ["CO2", "N2"], "seen_by": { "first": "Mariner 2", "year": 1962 } },
+    { "name": "Earth", "radius_km": 6371, "moons": 1, "rings": false, "gases": ["N2", "O2"], "note": "Home" },
+    { "name": "Mars", "radius_km": 3390, "moons": 2, "rings": false, "gases": ["CO2"], "seen_by": { "first": "Mariner 4", "year": 1965 } },
+    { "name": "Jupiter", "radius_km": 69911, "moons": 95, "rings": true, "gases": ["H2", "He"], "seen_by": { "first": "Pioneer 10", "year": 1973 } },
+    { "name": "Saturn", "radius_km": 58232, "moons": 146, "rings": true, "gases": ["H2", "He"], "seen_by": { "first": "Pioneer 11", "year": 1979 } },
+    { "name": "Uranus", "radius_km": 25362, "moons": 28, "rings": true, "gases": ["H2", "He", "CH4"], "seen_by": { "first": "Voyager 2", "year": 1986 } },
+    { "name": "Neptune", "radius_km": 24622, "moons": 16, "rings": true, "gases": ["H2", "He", "CH4"], "note": null }
+  ]
+}

@@ -111,7 +111,8 @@ fn runs(spans: &[Span], start: usize, len: usize) -> Runs {
 
 #[derive(Default)]
 pub struct Shaped {
-    metrics: Option<Metrics>,
+    /// With the colours of that time.
+    made_for: Option<(Metrics, u32)>,
     /// With the frame that used it last.
     pieces: HashMap<(String, Runs), (ShapedLine, u64)>,
     frame: u64,
@@ -120,7 +121,9 @@ pub struct Shaped {
 impl Shaped {
     pub fn begin(&mut self, metrics: Metrics) {
         self.frame += 1;
-        if self.metrics.replace(metrics) != Some(metrics) {
+        let made_for = Some((metrics, theme::generation()));
+        if self.made_for != made_for {
+            self.made_for = made_for;
             self.pieces.clear();
         }
         if self.pieces.len() > REMEMBERED {

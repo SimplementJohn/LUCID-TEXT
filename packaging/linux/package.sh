@@ -52,7 +52,7 @@ deb() {
 Package: lucid-text
 Version: ${version/-/\~}
 Architecture: amd64
-Maintainer: The LUCID TEXT contributors <noreply@github.com>
+Maintainer: The LUCID-TEXT contributors <noreply@github.com>
 Installed-Size: $(du -sk --exclude DEBIAN "$folder" | cut -f1)
 Depends: $libraries, libvulkan1, xdg-utils
 Recommends: mesa-vulkan-drivers | vulkan-icd, xdg-desktop-portal
@@ -60,7 +60,7 @@ Section: editors
 Priority: optional
 Homepage: https://github.com/SimplementJohn/LUCID-TEXT
 Description: very fast text editor with a Markdown preview
- LUCID TEXT opens text files of any kind in tabs. A Markdown file can have its
+ LUCID-TEXT opens text files of any kind in tabs. A Markdown file can have its
  preview beside the text, and both scroll together.
  .
  It is not affiliated with Sublime HQ.

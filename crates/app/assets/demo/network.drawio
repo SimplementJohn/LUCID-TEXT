@@ -1,0 +1,31 @@
+<mxfile host="lucid-text">
+  <diagram id="n" name="Network">
+    <mxGraphModel><root>
+      <mxCell id="0"/><mxCell id="1" parent="0"/>
+      <mxCell id="web" value="Internet" style="shape=cloud;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="40" y="90" width="150" height="90" as="geometry"/></mxCell>
+      <mxCell id="wall" value="Firewall" style="shape=mxgraph.cisco.security.firewall;html=1;fillColor=#f8cecc;strokeColor=#b85450;verticalLabelPosition=bottom;verticalAlign=top;" vertex="1" parent="1"><mxGeometry x="270" y="105" width="40" height="60" as="geometry"/></mxCell>
+      <mxCell id="hub" value="Switch" style="shape=mxgraph.cisco.switches.workgroup_switch;html=1;fillColor=#036897;strokeColor=#ffffff;strokeWidth=2;verticalLabelPosition=bottom;verticalAlign=top;" vertex="1" parent="1"><mxGeometry x="390" y="110" width="90" height="50" as="geometry"/></mxCell>
+      <mxCell id="lane" value="Machine room" style="swimlane;startSize=26;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1"><mxGeometry x="560" y="20" width="260" height="240" as="geometry"/></mxCell>
+      <mxCell id="srv" value="Web" style="shape=mxgraph.cisco.servers.www_server;html=1;fillColor=#036897;strokeColor=#ffffff;strokeWidth=2;verticalLabelPosition=bottom;verticalAlign=top;" vertex="1" parent="lane"><mxGeometry x="40" y="50" width="42" height="60" as="geometry"/></mxCell>
+      <mxCell id="db" value="Database" style="shape=cylinder3;html=1;whiteSpace=wrap;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="lane"><mxGeometry x="150" y="140" width="80" height="80" as="geometry"/></mxCell>
+      <mxCell id="wifi" value="Wi-Fi" style="shape=mxgraph.cisco.wireless.access_point;html=1;fillColor=#036897;strokeColor=#ffffff;strokeWidth=2;verticalLabelPosition=bottom;verticalAlign=top;" vertex="1" parent="1"><mxGeometry x="405" y="250" width="60" height="50" as="geometry"/></mxCell>
+      <mxCell id="pc" value="Desk" style="shape=mxgraph.cisco.computers_and_peripherals.workstation;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;verticalLabelPosition=bottom;verticalAlign=top;" vertex="1" parent="1"><mxGeometry x="265" y="250" width="60" height="50" as="geometry"/></mxCell>
+      <mxCell id="e1" style="html=1;endArrow=classic;startArrow=classic;strokeColor=#666666;" edge="1" parent="1" source="web" target="wall"><mxGeometry relative="1" as="geometry"/></mxCell>
+      <mxCell id="e2" value="1 Gb/s" style="html=1;endArrow=none;strokeWidth=2;" edge="1" parent="1" source="wall" target="hub"><mxGeometry relative="1" as="geometry"/></mxCell>
+      <mxCell id="e3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;" edge="1" parent="1" source="hub" target="srv"><mxGeometry relative="1" as="geometry"/></mxCell>
+      <mxCell id="e4" value="SQL" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="srv" target="db"><mxGeometry relative="1" as="geometry"/></mxCell>
+      <mxCell id="e5" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=none;" edge="1" parent="1" source="hub" target="wifi"><mxGeometry relative="1" as="geometry"/></mxCell>
+      <mxCell id="e6" style="html=1;endArrow=none;dashed=1;" edge="1" parent="1" source="pc" target="wifi"><mxGeometry relative="1" as="geometry"/></mxCell>
+    </root></mxGraphModel>
+  </diagram>
+  <diagram id="o" name="Orders">
+    <mxGraphModel><root>
+      <mxCell id="0"/><mxCell id="1" parent="0"/>
+      <mxCell id="a" value="Start" style="ellipse;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1"><mxGeometry x="60" y="20" width="100" height="50" as="geometry"/></mxCell>
+      <mxCell id="b" value="Paid?" style="rhombus;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1"><mxGeometry x="60" y="120" width="100" height="80" as="geometry"/></mxCell>
+      <mxCell id="c" value="Send the parcel" style="rounded=1;html=1;whiteSpace=wrap;" vertex="1" parent="1"><mxGeometry x="260" y="130" width="120" height="60" as="geometry"/></mxCell>
+      <mxCell id="e" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="a" target="b"><mxGeometry relative="1" as="geometry"/></mxCell>
+      <mxCell id="f" value="yes" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="b" target="c"><mxGeometry relative="1" as="geometry"/></mxCell>
+    </root></mxGraphModel>
+  </diagram>
+</mxfile>

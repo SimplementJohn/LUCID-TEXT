@@ -12,7 +12,7 @@ resolver = "2"
 
 [workspace.package]
 edition = "2024"
-version = "0.1.0"
+version = "0.18.0"
 license = "MIT"
 publish = false
 repository = "https://github.com/SimplementJohn/LUCID-TEXT"
@@ -23,13 +23,19 @@ base64 = "0.22"
 encoding_rs = "0.8"
 gpui-kit = "=1.1.0"
 # The version GPUI uses, which takes its pictures.
+hayro = "0.10"
 image = { version = "0.25", default-features = false, features = ["bmp", "gif", "ico", "jpeg", "png", "webp"] }
 libc = "0.2"
 log = "0.4"
+# The versions that the pictures use already.
+miniz_oxide = { version = "0.9", features = ["with-alloc"] }
 pulldown-cmark = { version = "0.13", default-features = false }
 raw-window-handle = "0.6"
 regex = "1"
+# HyperGlass, from the commit of rustyfiles 1.3.5: docs/decisions/0017.
+rf-glass = { git = "https://github.com/gelenmedya/rustyfiles", rev = "f64254b4266e63ea3f983492613996b239dc37a7" }
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls-no-provider", "system-proxy"] }
+roxmltree = "0.21"
 # The version GPUI Kit uses, so that there is one rope in the program.
 ropey = { version = "=2.0.0-beta.1", features = ["metric_lines_lf", "metric_utf16"] }
 rustls = { version = "0.23", default-features = false }
@@ -45,20 +51,38 @@ unicode-width = "0.2"
 windows = { version = "0.62", features = [
     "Win32_Foundation",
     "Win32_Globalization",
+    "Win32_Graphics_Direct2D",
+    "Win32_Graphics_Direct2D_Common",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_DirectWrite",
     "Win32_Graphics_Dwm",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
     "Win32_Graphics_Gdi",
+    "Win32_Graphics_Imaging",
+    "Win32_Graphics_Imaging_D2D",
+    "Win32_Graphics_Printing",
+    "Win32_Graphics_Printing_PrintTicket",
     "Win32_Security",
     "Win32_Storage_FileSystem",
+    "Win32_Storage_Xps",
+    "Win32_Storage_Xps_Printing",
     "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
     "Win32_System_DataExchange",
     "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
     "Win32_System_Registry",
     "Win32_System_Threading",
+    "Win32_UI_Controls",
+    "Win32_UI_Controls_Dialogs",
     "Win32_UI_HiDpi",
     "Win32_UI_Shell",
     "Win32_UI_Shell_Common",
     "Win32_UI_WindowsAndMessaging",
 ] }
+windows-numerics = "0.3"
 
 buffer = { path = "crates/buffer" }
 editor = { path = "crates/ui/editor" }
@@ -69,6 +93,9 @@ tabs = { path = "crates/ui/tabs" }
 ui-kit = { path = "crates/ui/ui-kit" }
 updater = { path = "crates/updater" }
 win = { path = "crates/win" }
+
+[patch.crates-io]
+gpui_renderer_d3d11 = { path = "vendor/gpui_renderer_d3d11" }
 
 [workspace.lints.clippy]
 todo = "warn"
@@ -82,6 +109,7 @@ debug = false
 opt-level = 1
 
 [profile.release]
-lto = "thin"
-codegen-units = 4
+# A virus scanner reads the whole program at each start: a smaller one starts sooner.
+lto = "fat"
+codegen-units = 1
 strip = true

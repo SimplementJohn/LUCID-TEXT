@@ -1,13 +1,25 @@
-/// The address as it is given to the system, or `None` when it is not a web page: the shell would run anything else.
+/// The address as it is given to the system, or `None` when it is neither a web page nor a letter to write: the shell would
+/// run anything else.
 pub(crate) fn of_web(url: &str) -> Option<String> {
-    let (scheme, rest) = url.trim().split_once("://")?;
+    let url = url.trim();
+    if let Some(letter) = url.get(..7).filter(|scheme| scheme.eq_ignore_ascii_case("mailto:")) {
+        // Some mail programs would add a file of this computer.
+        let (rest, whom) = (&url[letter.len()..], url[letter.len()..].split('?').next()?);
+        let is_safe = whom.contains('@') && !rest.to_ascii_lowercase().contains("attach") && !rest.starts_with('-');
+        return is_safe.then(|| encoded("mailto:", rest))?;
+    }
+    let (scheme, rest) = url.split_once("://")?;
     let scheme = ["https", "http"]
         .into_iter()
         .find(|known| scheme.eq_ignore_ascii_case(known))?;
     if !rest.starts_with(char::is_alphanumeric) {
         return None;
     }
-    let mut address = format!("{scheme}://");
+    encoded(&format!("{scheme}://"), rest)
+}
+
+fn encoded(scheme: &str, rest: &str) -> Option<String> {
+    let mut address = scheme.to_owned();
     for character in rest.chars() {
         if character.is_ascii_graphic() && !matches!(character, '"' | '<' | '>' | '\\') {
             address.push(character);
@@ -40,6 +52,12 @@ mod tests {
             "ms-settings:display",
             "https://a.example/\r\nb",
             "https://-a",
+            "mailto:",
+            "mailto:ada",
+            "mailto:-x@a.example",
+            "mailto:ada@a.example?attach=C:\\a.txt",
+            "mailto:ada@a.example?ATTACHMENT=//b/c",
+            "mailto:ada@a.example\r\nb",
         ] {
             assert_eq!(of_web(url), None, "{url}");
         }
@@ -49,6 +67,10 @@ mod tests {
     fn other_characters_are_written_as_a_browser_does() {
         let same = "https://a.example/b?c=d&e=%20#f";
         assert_eq!(of_web(same).as_deref(), Some(same));
+        assert_eq!(
+            of_web("MailTo:ada@a.example?subject=a \"b\"").as_deref(),
+            Some("mailto:ada@a.example?subject=a%20%22b%22")
+        );
         assert_eq!(of_web("HTTP://a.example").as_deref(), Some("http://a.example"));
         assert_eq!(
             of_web("https://a.example/é \"x\"\\").as_deref(),

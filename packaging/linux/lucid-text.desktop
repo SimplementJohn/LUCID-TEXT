@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Version=1.0
-Name=LUCID TEXT
+Name=LUCID-TEXT
 GenericName=Text Editor
 GenericName[fr]=Éditeur de texte
 Comment=A very fast text editor, with a Markdown preview
@@ -12,6 +12,6 @@ Terminal=false
 Categories=Utility;TextEditor;
 Keywords=text;editor;markdown;notes;
 Keywords[fr]=texte;éditeur;markdown;notes;
-MimeType=text/plain;text/markdown;
+MimeType=text/plain;text/markdown;image/svg+xml;application/pdf;image/png;image/jpeg;image/gif;image/bmp;image/webp;image/vnd.microsoft.icon;application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/vnd.openxmlformats-officedocument.wordprocessingml.template;application/vnd.ms-word.document.macroEnabled.12;application/vnd.ms-word.template.macroEnabled.12;
 StartupNotify=true
 StartupWMClass=lucid-text

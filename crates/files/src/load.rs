@@ -2,7 +2,9 @@ use std::{
     borrow::Cow,
     fs::{self, File},
     io::{self, Read},
-    path::Path,
+    path::{Path, PathBuf},
+    sync::atomic::{AtomicUsize, Ordering},
+    thread,
 };
 
 use ropey::{Rope, RopeBuilder};
@@ -40,6 +42,30 @@ pub fn load(path: &Path) -> io::Result<Loaded> {
         None => Content::Binary(bytes),
     };
     Ok(Loaded { content, stamp })
+}
+
+/// Several at a time, in the order of `paths`: one on a slow drive does not hold up the others.
+pub fn load_all(paths: &[PathBuf]) -> Vec<io::Result<Loaded>> {
+    const AT_ONCE: usize = 8;
+
+    let next = AtomicUsize::new(0);
+    let work = || {
+        let mut done = Vec::new();
+        while let Some((index, path)) = paths.iter().enumerate().nth(next.fetch_add(1, Ordering::Relaxed)) {
+            done.push((index, load(path)));
+        }
+        done
+    };
+    let mut all: Vec<_> = thread::scope(|scope| {
+        let others: Vec<_> = (1..AT_ONCE.min(paths.len())).map(|_| scope.spawn(work)).collect();
+        let mut all = work();
+        for other in others {
+            all.extend(other.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic)));
+        }
+        all
+    });
+    all.sort_by_key(|(index, _)| *index);
+    all.into_iter().map(|(_, loaded)| loaded).collect()
 }
 
 /// Reads as `encoding` whatever the file looks like. The encoding of the result tells whether the file has a byte
@@ -81,6 +107,10 @@ fn read(path: &Path) -> io::Result<(Vec<u8>, Stamp)> {
 
 /// `None` for a binary file.
 fn detect(bytes: &[u8]) -> Option<(Encoding, Cow<'_, str>)> {
+    // It may begin with letters only, and its numbers are places in the file: written as a text, it would be broken.
+    if bytes.starts_with(b"%PDF-") {
+        return None;
+    }
     let read_as = |encoding: Encoding| {
         let text = encoding.decode(bytes.strip_prefix(encoding.mark())?)?;
         is_text(&text.as_bytes()[..text.len().min(HEAD)]).then_some((encoding, text))

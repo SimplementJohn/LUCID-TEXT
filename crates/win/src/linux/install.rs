@@ -14,6 +14,9 @@ use super::process::command;
 const DESKTOP: &str = include_str!("../../../../packaging/linux/lucid-text.desktop");
 const LOGO: &[u8] = include_bytes!("../../../app/assets/icon/lucid-text-256.png");
 
+const ENTRY: &str = "lucid-text.desktop";
+const KINDS: [&str; 2] = ["text/markdown", "text/plain"];
+
 /// Where everything goes. The tests have their own.
 pub struct Installation {
     /// `~/.local/share`
@@ -83,6 +86,11 @@ impl Installation {
         self.register(version)
     }
 
+    /// Desktops of Linux have the menu for that: nothing to add.
+    pub fn add_to_desktop(&self) -> io::Result<()> {
+        Ok(())
+    }
+
     /// What a new version brings to the menu.
     pub fn refresh(&self, version: &str) -> io::Result<()> {
         let marked = fs::read_to_string(self.entry()).unwrap_or_default();
@@ -90,6 +98,11 @@ impl Installation {
             return Ok(());
         }
         self.register(version)
+    }
+
+    /// Only Windows remembers the names of programs.
+    pub fn forget_old_name(&self, _: &Path) -> io::Result<()> {
+        Ok(())
     }
 
     fn entry(&self) -> PathBuf {
@@ -141,6 +154,25 @@ impl Installation {
         _ = fs::remove_dir(self.folder());
         Ok(())
     }
+}
+
+/// Makes Markdown and text files open with this program. There is no page to choose it: this does it.
+pub fn choose_default_program() {
+    let done = command("xdg-mime").arg("default").arg(ENTRY).args(KINDS).status();
+    if !done.is_ok_and(|status| status.success()) {
+        log::warn!("the desktop does not change what opens the files");
+    }
+}
+
+/// Whether Markdown and text files open with this program already.
+pub fn is_default_program() -> bool {
+    KINDS.iter().all(|kind| {
+        let answer = command("xdg-mime")
+            .args(["query", "default", kind])
+            .stdout(std::process::Stdio::piped())
+            .output();
+        answer.is_ok_and(|answer| String::from_utf8_lossy(&answer.stdout).trim() == ENTRY)
+    })
 }
 
 fn gone(removed: io::Result<()>) -> io::Result<()> {

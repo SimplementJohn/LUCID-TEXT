@@ -1,4 +1,4 @@
-# Builds lucid-text.exe for x64 and ARM64, and the .deb and the AppImage for Linux. A `v*` tag also publishes a GitHub
+# Builds lucid-text.exe for x64 and ARM64, alone and as the zip of the rustyfiles add-on, and the .deb and the AppImage for Linux. A `v*` tag also publishes a GitHub
 # release; a tag with `-` (v0.2.0-rc.1) is a pre-release. A manual run on a branch only builds. nightly.yml starts it on a
 # nightly tag. Tests live in test.yml.
 name: Build
@@ -157,12 +157,22 @@ jobs:
           mkdir release
           for arch in x64 arm64; do
             cp "dist/lucid-text-windows-$arch/lucid-text.exe" "release/lucid-text-$version-windows-$arch.exe"
+            # The same program: with this name it installs itself.
+            cp "dist/lucid-text-windows-$arch/lucid-text.exe" "release/lucid-text-$version-windows-$arch-setup.exe"
           done
           cp dist/lucid-text-linux-x64/* release/
           # Installs the toolchain of rust-toolchain.toml: the script reads the crates with cargo metadata.
           rustup toolchain install --no-self-update
           python3 .github/scripts/third_party_licenses.py "release/lucid-text-$version-THIRD_PARTY_LICENSES.txt"
           cp NOTICE "release/lucid-text-$version-NOTICE.txt"
+          # The add-on of rustyfiles: the program at the top, with the name of the add-on (docs/decisions/0016).
+          for arch in x64 arm64; do
+            folder="$RUNNER_TEMP/addon-$arch"
+            mkdir "$folder"
+            cp "dist/lucid-text-windows-$arch/lucid-text.exe" LICENSE NOTICE "$folder"
+            cp "release/lucid-text-$version-THIRD_PARTY_LICENSES.txt" "$folder/THIRD_PARTY_LICENSES.txt"
+            (cd "$folder" && zip -9 -X "$GITHUB_WORKSPACE/release/lucid-text-$version-addon-$arch.zip" ./*)
+          done
 
       # The app installs an update only with this signature. It covers the version, the architecture and the bytes:
       # same line as `message` in crates/updater/src/signature.rs.

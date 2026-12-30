@@ -1,6 +1,7 @@
 //! What the program remembers between two starts, as JSON in the folder of its settings.
 
 use std::{
+    collections::BTreeMap,
     env,
     fs::{self, File},
     io::{self, Write},
@@ -28,6 +29,7 @@ const RECENT: &str = "recent.json";
 const LOCK: &str = "lock";
 /// Locked as long as the program that has the tabs runs.
 const OWNER: &str = "owner";
+const DRAFTS: &str = "drafts";
 
 /// The open tabs.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -53,31 +55,89 @@ pub struct SavedTab {
     pub language: Option<String>,
 }
 
+/// Where the preview is, seen from the text.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Side {
+    #[default]
+    Right,
+    Below,
+    Left,
+    Above,
+}
+
+/// What a tab shows of its file.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum View {
+    #[default]
+    Text,
+    /// The text and its preview.
+    Side,
+    Preview,
+}
+
+/// How the files of one kind open. `None`: as the program does without being told.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Opening {
+    pub view: Option<View>,
+    pub side: Option<Side>,
+    /// Pages as on paper, or in dark colours.
+    pub light: Option<bool>,
+}
+
+/// How the texts with one extension open.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Rule {
+    pub wrap: Option<bool>,
+    /// The name of a language for the colours.
+    pub language: Option<String>,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Preferences {
     /// The tabs are not remembered.
     pub forget_tabs: bool,
+    /// Changed texts are written without Ctrl+S.
+    pub auto_save: bool,
     pub wrap: bool,
     pub text_size: f32,
     /// The typing effect.
     pub ink: bool,
     pub automatic_updates: bool,
+    /// For the kinds that say nothing else.
+    pub preview_side: Side,
+    /// By the code of the kind.
+    pub openings: BTreeMap<String, Opening>,
+    /// By the extension, in small letters and without its dot.
+    pub extensions: BTreeMap<String, Rule>,
+    /// The code of the one that was chosen. `None`: the one of the system.
+    pub language: Option<String>,
+    /// The code of the one that was chosen. `None`: the first one.
+    pub theme: Option<String>,
+    /// The code of what shows through the bars. `None`: nothing.
+    pub material: Option<String>,
     /// Left, top, width, height.
     pub window: Option<[i32; 4]>,
-    pub maximized: bool,
 }
 
 impl Default for Preferences {
     fn default() -> Self {
         Self {
-            forget_tabs: false,
+            forget_tabs: true,
+            auto_save: true,
             wrap: false,
             text_size: 14.,
             ink: true,
             automatic_updates: true,
+            preview_side: Side::Right,
+            openings: BTreeMap::new(),
+            extensions: BTreeMap::new(),
+            language: None,
+            theme: None,
+            material: None,
             window: None,
-            maximized: false,
         }
     }
 }
@@ -106,6 +166,11 @@ impl Store {
 
     pub fn at(folder: PathBuf) -> Self {
         Self { folder }
+    }
+
+    /// Of the texts that were never given a place.
+    pub fn drafts(&self) -> PathBuf {
+        self.folder.join(DRAFTS)
     }
 
     pub fn folder(&self) -> &Path {
@@ -177,7 +242,20 @@ impl Store {
     pub fn preferences(&self) -> Preferences {
         let _lock = self.lock();
         let given = self.read(PREFERENCES).and_then(|mut file| file.remove("preferences"));
+        let is_told = given.as_ref().is_some_and(|given| given["forget_tabs"].is_boolean());
+        let old = |name: &str| given.as_ref().is_some_and(|given| given[name] == true);
+        // Until 0.15 there was one choice for all documents, and one for diagrams.
+        let (light_pages, light_diagrams) = (old("light_pages"), old("light_diagrams"));
         let mut preferences: Preferences = given.map(lenient).unwrap_or_default();
+        for (is_light, kind) in [(light_pages, "pdf"), (light_pages, "docx"), (light_diagrams, "drawio")] {
+            if is_light {
+                preferences.openings.entry(kind.to_owned()).or_default().light = Some(true);
+            }
+        }
+        // The file is lost or damaged, but tabs were kept: a default must not erase them.
+        if !is_told && [SESSION, PREVIOUS].iter().any(|name| self.folder.join(name).exists()) {
+            preferences.forget_tabs = false;
+        }
         preferences.text_size = preferences.text_size.clamp(6., 100.);
         preferences
     }
@@ -196,12 +274,22 @@ impl Store {
     }
 
     pub fn add_recent(&self, path: &Path) -> io::Result<()> {
-        let path = std::path::absolute(path)?;
+        self.add_all_recent(&[path.to_owned()])
+    }
+
+    /// The last one becomes the newest. One write for all of them.
+    pub fn add_all_recent(&self, paths: &[PathBuf]) -> io::Result<()> {
         fs::create_dir_all(&self.folder)?;
         let _lock = self.lock();
         let mut recent = self.read_recent();
-        recent.retain(|other| !is_same(other, &path));
-        recent.insert(0, path);
+        for path in paths {
+            let path = std::path::absolute(path)?;
+            recent.retain(|other| !is_same(other, &path));
+            recent.insert(0, path);
+        }
+        // A draft that has another name now, or a place of its own.
+        let drafts = self.drafts();
+        recent.retain(|path| !path.starts_with(&drafts) || path.exists());
         recent.truncate(MAX_RECENT);
         let recent: Vec<RecentFile> = recent.into_iter().map(|path| RecentFile { path: Some(path) }).collect();
         self.replace(RECENT, &with_version("files", &recent)?)

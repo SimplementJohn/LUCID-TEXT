@@ -14,6 +14,12 @@ pub enum Icon {
     Dot,
     /// What leaves no trace.
     Ghost,
+    /// Saving.
+    Disk,
+    /// Something that comes from elsewhere.
+    Download,
+    /// Something to know: a round with an i.
+    Info,
 }
 
 /// In the middle of its parent, which has a position.
@@ -33,6 +39,32 @@ pub fn draw(icon: Icon, color: impl Into<Hsla>) -> impl IntoElement {
                 Icon::Dot => {
                     let dot = Bounds::centered_at(center, size(px(8.), px(8.)));
                     return window.paint_quad(fill(dot, color).corner_radii(px(4.)));
+                }
+                Icon::Download => lines(&[
+                    &[at(0., -5.5), at(0., 1.5)],
+                    &[at(-3., -1.5), at(0., 1.5), at(3., -1.5)],
+                    &[at(-5., 2.), at(-5., 5.), at(5., 5.), at(5., 2.)],
+                ]),
+                Icon::Disk => lines(&[
+                    &[
+                        at(3., -5.5),
+                        at(-5.5, -5.5),
+                        at(-5.5, 5.5),
+                        at(5.5, 5.5),
+                        at(5.5, -3.),
+                        at(3., -5.5),
+                    ],
+                    &[at(-2.5, -5.5), at(-2.5, -2.), at(2., -2.), at(2., -5.5)],
+                    &[at(-3., 5.5), at(-3., 1.), at(3., 1.), at(3., 5.5)],
+                ]),
+                Icon::Info => {
+                    let dot = Bounds::centered_at(at(0., -3.), size(px(2.), px(2.)));
+                    window.paint_quad(fill(dot, color).corner_radii(px(1.)));
+                    let round: Vec<_> = (0..=32)
+                        .map(|step| (step as f32 * PI / 16.).sin_cos())
+                        .map(|(sin, cos)| at(7. * cos, 7. * sin))
+                        .collect();
+                    lines(&[&round, &[at(0., -0.5), at(0., 3.8)]])
                 }
                 Icon::Ghost => {
                     for x in [-2.2, 2.2] {

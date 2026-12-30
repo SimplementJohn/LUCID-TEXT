@@ -1,20 +1,25 @@
 # Roadmap
 
-What we are building, in order. No dates. LUCID TEXT stays small and fast: what does not help to read or write a text stays out.
+What we are building, in order. No dates. LUCID-TEXT stays small and fast: what does not help to read or write a text stays out.
 
 ## 0.1: an editor you can use every day
 
 The boxes are ticked once the code is there and was tried in the program.
 
-- [ ] Any text file, in tabs, with its encoding and line endings kept
+- [x] Any text file, in tabs, with its encoding and line endings kept
 - [ ] Saving that never loses a text
-- [ ] Tabs that come back, or that are not kept at all
-- [ ] The typing effect
+- [x] Tabs that come back, or that are not kept at all
+- [x] The typing effect
 - [ ] Several carets, search and replace, colours for code
-- [ ] A Markdown preview, beside the text or alone
-- [ ] Bytes of a file that is not text
-- [ ] Installs itself for the current user
-- [ ] Updates from GitHub, once the project has its key
+- [x] A Markdown preview, beside the text or alone
+- [x] Writing in the preview, and the preview on any side of the text
+- [x] A JSON file as a table, with a colour for each column
+- [x] A draw.io file as its drawing, with the shapes of draw.io
+- [x] Pictures, SVG and PDF files, to look at
+- [x] Word files with their pages, and a table of contents for Word and PDF
+- [x] Bytes of a file that is not text
+- [x] Installs itself for the current user
+- [x] Updates from GitHub, signed
 
 ## Next
 
@@ -24,8 +29,7 @@ The boxes are ticked once the code is there and was tried in the program.
 
 ## Later
 
-- A light theme
-- More languages than French and English
+- Have the translations read by native speakers
 - A signed `.exe`
 
 ## Out of scope

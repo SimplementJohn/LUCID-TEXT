@@ -83,6 +83,8 @@ pub struct Menu {
     inside_at: Rc<Cell<Bounds<Pixels>>>,
     focus: FocusHandle,
     scroll: ScrollHandle,
+    /// A long list stands in two columns: nothing of it hides under its edge.
+    two_columns: bool,
 }
 
 impl EventEmitter<MenuEvent> for Menu {}
@@ -119,6 +121,23 @@ impl Menu {
             inside_at: Rc::default(),
             focus: cx.focus_handle(),
             scroll,
+            two_columns: false,
+        }
+    }
+
+    pub fn in_two_columns(mut self) -> Self {
+        self.two_columns = true;
+        self
+    }
+
+    fn show(&self, index: usize) {
+        if self.two_columns {
+            // The scrolled children are the columns, not the rows.
+            let row = index % self.items.len().div_ceil(2);
+            let below = px((row + 2) as f32 * ROW) - self.scroll.bounds().size.height;
+            self.scroll.set_offset(point(px(0.), -below.max(px(0.))));
+        } else {
+            self.scroll.scroll_to_item(index);
         }
     }
 
@@ -186,7 +205,7 @@ impl Menu {
             } else {
                 self.selected = step(&self.items, self.selected, by);
                 if let Some(index) = self.selected {
-                    self.scroll.scroll_to_item(index);
+                    self.show(index);
                 }
             }
         }
@@ -316,6 +335,12 @@ impl Render for Menu {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let items = self.items.clone();
         let most = window.viewport_size().height - px(60.);
+        let mut rows = self.rows(&items, self.selected, false, cx);
+        let second = if self.two_columns {
+            rows.split_off(rows.len().div_ceil(2))
+        } else {
+            Vec::new()
+        };
         let list = sheet()
             .id("menu")
             .track_focus(&self.focus)
@@ -329,7 +354,13 @@ impl Render for Menu {
             .max_h(most)
             .overflow_y_scroll()
             .track_scroll(&self.scroll)
-            .children(self.rows(&items, self.selected, false, cx));
+            .map(|list| {
+                if second.is_empty() {
+                    return list.children(rows);
+                }
+                let column = |rows: Vec<AnyElement>| div().flex_1().flex().flex_col().children(rows);
+                list.child(div().flex_none().flex().child(column(rows)).child(column(second)))
+            });
         deferred(
             anchored()
                 .anchor(self.anchor)

@@ -52,7 +52,8 @@ impl Example {
                 self.tabs.push(tab(id));
                 self.active = id;
             }
-            TabEvent::Forget(_) => {}
+            TabEvent::Update => println!("update"),
+            TabEvent::Forget(_) | TabEvent::AutoSave(_) => {}
         }
         self.show(cx);
     }

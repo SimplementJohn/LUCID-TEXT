@@ -1,8 +1,16 @@
 //! The fonts of the interface.
 
 /// For menus, tabs and the status bar.
-pub const TEXT: &str = if cfg!(windows) { "Segoe UI" } else { "DejaVu Sans" };
+const TEXT: &str = if cfg!(windows) { "Segoe UI" } else { "DejaVu Sans" };
 /// For the text itself.
 pub const MONO: &str = if cfg!(windows) { "Consolas" } else { "DejaVu Sans Mono" };
 /// Of the interface, in pixels.
-pub const SIZE: f32 = 12.;
+const SIZE: f32 = 12.;
+
+pub fn text() -> &'static str {
+    crate::host::font().unwrap_or(TEXT)
+}
+
+pub fn size() -> f32 {
+    SIZE * crate::host::size()
+}

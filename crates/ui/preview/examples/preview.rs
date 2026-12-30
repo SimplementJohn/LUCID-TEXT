@@ -36,7 +36,7 @@ fn main() {
         match content {
             Err(bytes) => gpui_kit::open_window(options, cx, move |window, cx| {
                 cx.new(|cx| {
-                    let view = HexView::new(bytes, cx);
+                    let view = HexView::new(bytes.into(), cx);
                     window.focus(&view.focus_handle(cx), cx);
                     view
                 })
@@ -54,6 +54,7 @@ fn main() {
                     view
                 });
                 cx.subscribe(&view, |_, event, _| match event {
+                    PreviewEvent::Write { .. } | PreviewEvent::Check(_) => println!("{event:?}"),
                     PreviewEvent::Scrolled(line) => println!("line {line}"),
                     PreviewEvent::Open(address) => println!("open {address}"),
                 })

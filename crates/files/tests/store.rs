@@ -132,12 +132,33 @@ fn preferences_come_back_field_by_field() {
     let (_folder, store) = store();
     let changed = Preferences {
         forget_tabs: true,
+        auto_save: true,
         wrap: true,
         text_size: 18.5,
         ink: false,
         automatic_updates: false,
+        preview_side: files::Side::Below,
+        openings: [(
+            "markdown".to_owned(),
+            files::Opening {
+                view: Some(files::View::Side),
+                side: Some(files::Side::Left),
+                light: None,
+            },
+        )]
+        .into(),
+        extensions: [(
+            "log".to_owned(),
+            files::Rule {
+                wrap: Some(true),
+                language: Some("INI".to_owned()),
+            },
+        )]
+        .into(),
+        language: Some("ko".to_owned()),
+        theme: Some("light".to_owned()),
+        material: Some("glass".to_owned()),
         window: Some([-10, 20, 800, 600]),
-        maximized: true,
     };
     store.save_preferences(&changed).unwrap();
     assert_eq!(store.preferences(), changed);
@@ -147,16 +168,33 @@ fn preferences_come_back_field_by_field() {
         store.preferences()
     };
     let expected = Preferences {
-        forget_tabs: true,
+        forget_tabs: false,
         ..Preferences::default()
     };
+    // The choices of 0.15.
+    let light = read(r#"{"light_pages":true,"light_diagrams":false}"#).openings;
+    let kinds: Vec<_> = light
+        .iter()
+        .map(|(kind, opening)| (kind.as_str(), opening.light))
+        .collect();
+    assert_eq!(kinds, [("docx", Some(true)), ("pdf", Some(true))]);
     assert_eq!(
-        read(r#"{"forget_tabs":true,"text_size":"big","window":[1],"ink":3,"new":{}}"#),
+        read(r#"{"forget_tabs":false,"text_size":"big","window":[1],"ink":3,"new":{}}"#),
         expected
     );
-    assert_eq!(read(r#"{"forget_tabs":true}"#), expected);
+    assert_eq!(read(r#"{"forget_tabs":false}"#), expected);
     assert_eq!(read("[]"), Preferences::default());
     assert_eq!(read(r#"{"text_size":1e30}"#).text_size, 100.);
+}
+
+#[test]
+fn damaged_preferences_do_not_erase_the_kept_tabs() {
+    let (_folder, store) = store();
+    assert!(store.preferences().forget_tabs, "of a new user");
+    store.save_session(&Session::default()).unwrap();
+    assert!(!store.preferences().forget_tabs);
+    fs::write(store.folder().join("preferences.json"), "{").unwrap();
+    assert!(!store.preferences().forget_tabs);
 }
 
 #[test]

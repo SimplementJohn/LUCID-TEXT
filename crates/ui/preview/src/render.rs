@@ -9,7 +9,9 @@ use ui_kit::{fonts, theme, tr};
 
 use crate::address::Address;
 use crate::document::{Alert, Align, CODE_END, Code, Frame, Leaf, Marker, Picture, Piece, Table, Words};
-use crate::view::{Preview, Seen};
+use crate::find::light;
+use crate::part::Caret;
+use crate::view::{Preview, PreviewEvent, Seen};
 
 const LINE_HEIGHT: f32 = 1.65;
 /// Pixels.
@@ -19,9 +21,11 @@ const MARGIN: f32 = 26.;
 /// At both sides of a cell, in the size of the text.
 pub const CELL_PADDING: f32 = 0.75;
 /// In the size of the text. Shorter columns keep their width when the others have to give way.
-const SHORT_COLUMN: f32 = 11.;
+pub(crate) const SHORT_COLUMN: f32 = 11.;
 /// Of code, against the text.
 const CODE_SIZE: f32 = 0.92;
+/// Behind the last row, in pixels. A click there goes on with the text.
+const BEHIND: f32 = 120.;
 /// Characters of an address that is shown.
 const LONGEST_ADDRESS: usize = 90;
 /// Beside the description of a picture. Badges often stand in a row.
@@ -40,10 +44,39 @@ struct Style {
 impl Preview {
     pub(crate) fn row(&mut self, index: usize, _: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let document = self.document().clone();
-        let Some(row) = document.rows.get(index) else {
-            return Empty.into_any_element();
-        };
         let em = self.text_size();
+        let written = self.part_rows();
+        self.drawn_row = index;
+        if written.contains(&index) {
+            return match self.part().filter(|_| index == written.start) {
+                Some(part) => page_row(index)
+                    .pt(px(if index == 0 { MARGIN } else { em * 0.5 }))
+                    .child(
+                        page_width(em).child(
+                            div()
+                                .w_full()
+                                .px(px(em * 0.7))
+                                .py(px(em * 0.4))
+                                .rounded(px(5.))
+                                .border_l(px(3.))
+                                .border_color(theme::accent())
+                                .bg(theme::code_ground())
+                                .child(part.view.clone()),
+                        ),
+                    )
+                    .into_any_element(),
+                None => Empty.into_any_element(),
+            };
+        }
+        let Some(row) = document.rows.get(index) else {
+            return div()
+                .id("behind")
+                .w_full()
+                .h(px(BEHIND))
+                .cursor_text()
+                .on_click(cx.listener(move |view, _, _, cx| view.write_in(index, Caret::Start, cx)))
+                .into_any_element();
+        };
         let quoted = row.frames.iter().any(|frame| matches!(frame, Frame::Quote(None)));
         let style = Style {
             size: em,
@@ -62,23 +95,19 @@ impl Preview {
                 element = div().w_full().pt(px(row.gap * em)).child(element).into_any_element();
             }
             if depth > 0 {
-                element = Self::frame(&row.frames[depth - 1], element, style);
+                let line = document.lines[index];
+                element = Self::frame(&row.frames[depth - 1], element, style, line, cx);
             }
         }
-        div()
-            .id(("row", index))
-            .w_full()
-            .flex()
-            .justify_center()
-            .px(px(28.))
+        page_row(index)
             .when(index == 0, |row| row.pt(px(MARGIN)))
-            .when(index + 1 == document.rows.len(), |row| row.pb(px(MARGIN * 2.)))
-            .child(
-                div()
-                    .w_full()
-                    .max_w(px(WIDEST_TEXT * (em / 15.).max(1.)))
-                    .child(element),
-            )
+            .cursor_text()
+            .capture_any_mouse_down(cx.listener(|view, _, _, _| view.pressed = None))
+            .on_click(cx.listener(move |view, _, _, cx| {
+                let caret = view.pressed.take().unwrap_or(Caret::End);
+                view.write_in(index, caret, cx);
+            }))
+            .child(page_width(em).child(element))
             .into_any_element()
     }
 
@@ -87,16 +116,8 @@ impl Preview {
         match leaf {
             Leaf::Text(pieces) => self.pieces(pieces, style, cx),
             Leaf::Heading { level, pieces } => {
-                let size = match level {
-                    1 => 2.,
-                    2 => 1.55,
-                    3 => 1.28,
-                    4 => 1.1,
-                    5 => 1.,
-                    _ => 0.92,
-                };
                 let style = Style {
-                    size: em * size,
+                    size: em * heading_size(*level),
                     line_height: 1.3,
                     colour: match level {
                         1..=3 => theme::tab_text_active().into(),
@@ -117,22 +138,13 @@ impl Preview {
                     .child(self.pieces(pieces, style, cx))
                     .into_any_element()
             }
-            Leaf::AlertTitle(alert) => {
-                let title = match alert {
-                    Alert::Note => tr("Note", "Note"),
-                    Alert::Tip => tr("Astuce", "Tip"),
-                    Alert::Important => tr("Important", "Important"),
-                    Alert::Warning => tr("Avertissement", "Warning"),
-                    Alert::Caution => tr("Attention", "Caution"),
-                };
-                div()
-                    .text_size(px(em))
-                    .line_height(relative(style.line_height))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(alert_colour(*alert))
-                    .child(title)
-                    .into_any_element()
-            }
+            Leaf::AlertTitle(alert) => div()
+                .text_size(px(em))
+                .line_height(relative(style.line_height))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(alert_colour(*alert))
+                .child(alert_title(*alert))
+                .into_any_element(),
             Leaf::Code { code, lines } => self.code(code, lines.clone(), em, cx),
             Leaf::Cells {
                 table,
@@ -151,7 +163,15 @@ impl Preview {
                 .text_size(px(em * 0.82))
                 .line_height(relative(1.5))
                 .text_color(theme::faint_text())
-                .child(SharedString::from(text.clone()))
+                .child(
+                    StyledText::new(text.clone()).with_highlights(self.marks(0).into_iter().map(|(range, colour)| {
+                        let mark = HighlightStyle {
+                            background_color: Some(colour),
+                            ..Default::default()
+                        };
+                        (range, mark)
+                    })),
+                )
                 .into_any_element(),
             Leaf::Rule => div()
                 .w_full()
@@ -170,7 +190,8 @@ impl Preview {
         }
     }
 
-    fn frame(frame: &Frame, inside: AnyElement, style: Style) -> AnyElement {
+    /// `line`: of the row, for the box of a task.
+    fn frame(frame: &Frame, inside: AnyElement, style: Style, line: usize, cx: &Context<Self>) -> AnyElement {
         let em = style.size;
         match frame {
             Frame::Quote(alert) => div()
@@ -185,9 +206,16 @@ impl Preview {
                 .flex()
                 .child(
                     div()
+                        .id("marker")
                         .flex_none()
                         .w(px(em * room))
                         .h(px(em * style.line_height))
+                        .when(matches!(marker, Some(Marker::Task(_))), |place| {
+                            place.cursor_pointer().on_click(cx.listener(move |_, _, _, cx| {
+                                cx.stop_propagation();
+                                cx.emit(PreviewEvent::Check(line));
+                            }))
+                        })
                         .children(marker.as_ref().map(|marker| marker_of(marker, em))),
                 )
                 .child(div().flex_1().min_w_0().child(inside))
@@ -202,8 +230,9 @@ impl Preview {
 
     fn pieces(&mut self, pieces: &[Piece], style: Style, cx: &mut Context<Self>) -> AnyElement {
         if let [Piece::Words(words)] = pieces {
-            return self.words(words, 0, style, cx);
+            return self.words(words, 0, "", style, cx);
         }
+        let mut before = String::new();
         div()
             .w_full()
             .flex()
@@ -215,23 +244,22 @@ impl Preview {
                 Align::Center => line.justify_center(),
                 Align::Right => line.justify_end(),
             })
-            .children(pieces.iter().enumerate().map(|(index, piece)| {
-                match piece {
-                    Piece::Words(words) => div()
-                        .max_w_full()
-                        .child(self.words(words, index, style, cx))
-                        .into_any_element(),
-                    Piece::Picture(picture) => self.picture(picture, index, style, cx),
+            .children(pieces.iter().enumerate().map(|(index, piece)| match piece {
+                Piece::Words(words) => {
+                    let element = self.words(words, index, &before, style, cx);
+                    before += &words.text;
+                    div().max_w_full().child(element).into_any_element()
                 }
+                Piece::Picture(picture) => self.picture(picture, index, style, cx),
             }))
             .into_any_element()
     }
 
-    /// `index` tells the texts of one row apart.
-    fn words(&mut self, words: &Words, index: usize, style: Style, cx: &mut Context<Self>) -> AnyElement {
+    /// `index` tells the texts of one row apart. `before`: those of them that are read first.
+    fn words(&mut self, words: &Words, index: usize, before: &str, style: Style, cx: &mut Context<Self>) -> AnyElement {
         let mut runs = Vec::with_capacity(words.looks.len());
         for (length, look) in &words.looks {
-            let mut run_font = font(fonts::TEXT);
+            let mut run_font = font(fonts::text());
             run_font.weight = if look.strong { FontWeight::BOLD } else { style.weight };
             if look.emphasis {
                 run_font.style = FontStyle::Italic;
@@ -272,8 +300,8 @@ impl Preview {
                 runs.push(run);
             }
         }
-        let text = StyledText::new(words.text.clone()).with_runs(runs);
-        let holder = div()
+        let text = StyledText::new(words.text.clone()).with_runs(light(runs, &self.marks(index)));
+        let holder = pressable(&text, before.to_owned(), words.text.clone(), cx)
             .w_full()
             .text_size(px(style.size))
             .line_height(relative(style.line_height))
@@ -294,6 +322,8 @@ impl Preview {
             .child(
                 InteractiveText::new(("words", index), text)
                     .on_click(ranges, move |link, _, cx| {
+                        // Not a click on the text.
+                        cx.stop_propagation();
                         view.update(cx, |view, cx| view.follow(&targets[link], cx)).ok();
                     })
                     .tooltip(move |at, _, cx| {
@@ -355,7 +385,9 @@ impl Preview {
             }
         }
         let size = em * CODE_SIZE;
-        div()
+        let before = code.lines[..lines.start].concat();
+        let shown = StyledText::new(text.clone()).with_runs(light(runs, &self.marks(0)));
+        pressable(&shown, before, text, cx)
             .relative()
             .w_full()
             .px(px(em))
@@ -366,14 +398,14 @@ impl Preview {
             .line_height(relative(1.5))
             // An empty line would have no height of its own.
             .min_h(px(size * 1.5))
-            .child(StyledText::new(text).with_runs(runs))
+            .child(shown)
             .when(is_first && !code.language.is_empty(), |block| {
                 block.child(
                     div()
                         .absolute()
                         .top(px(em * 0.35))
                         .right(px(em * 0.7))
-                        .font_family(fonts::TEXT)
+                        .font_family(fonts::text())
                         .text_size(px(em * 0.75))
                         .text_color(theme::faint_text())
                         .child(SharedString::from(code.language.clone())),
@@ -396,6 +428,7 @@ impl Preview {
         let has_long = table.widths.iter().any(|width| *width > SHORT_COLUMN);
         let line = theme::preview_line();
         let count = cells.len();
+        let mut before = String::new();
         let row = div()
             .w(px(table.widths.iter().sum::<f32>() * em))
             .max_w_full()
@@ -416,6 +449,8 @@ impl Preview {
                     ..style
                 };
                 let width = table.widths.get(column).copied().unwrap_or(1.);
+                let text = self.words(words, column, &before, style, cx);
+                before += &words.text;
                 let mut cell = div()
                     .flex_basis(px(width * em))
                     .flex_grow(0.)
@@ -424,7 +459,7 @@ impl Preview {
                     .py(px(em * 0.4))
                     .border_color(line)
                     .when(column + 1 < count, |cell| cell.border_r_1())
-                    .child(self.words(words, column, style, cx));
+                    .child(text);
                 let gives_way = if has_long && width <= SHORT_COLUMN { 0.05 } else { 1. };
                 cell.style().flex_shrink = Some(gives_way);
                 cell
@@ -504,10 +539,38 @@ impl Preview {
         let shown = target.clone();
         element
             .cursor_pointer()
-            .on_click(cx.listener(move |view, _, _, cx| view.follow(&target, cx)))
+            .on_click(cx.listener(move |view, _, _, cx| {
+                cx.stop_propagation();
+                view.follow(&target, cx);
+            }))
             .tooltip(move |_, cx| hint(&shown, base.as_deref(), cx))
             .into_any_element()
     }
+}
+
+/// The whole width, so that a click beside the text counts too.
+fn page_row(index: usize) -> Stateful<Div> {
+    div().id(("row", index)).w_full().flex().justify_center().px(px(28.))
+}
+
+fn page_width(em: f32) -> Div {
+    div().w_full().max_w(px(WIDEST_TEXT * (em / 15.).max(1.)))
+}
+
+/// Remembers between which letters the mouse is pressed.
+fn pressable(shown: &StyledText, before: String, text: String, cx: &Context<Preview>) -> Div {
+    let layout = shown.layout().clone();
+    div().on_mouse_down(
+        MouseButton::Left,
+        cx.listener(move |view, event: &MouseDownEvent, _, _| {
+            let at = layout
+                .index_for_position(event.position)
+                .unwrap_or_else(|nearest| nearest);
+            let at = (0..=at.min(text.len())).rev().find(|at| text.is_char_boundary(*at));
+            let (left, right) = text.split_at(at.unwrap_or_default());
+            view.pressed = Some(Caret::After(format!("{before}{left}"), right.chars().next()));
+        }),
+    )
 }
 
 fn marker_of(marker: &Marker, em: f32) -> AnyElement {
@@ -583,7 +646,29 @@ fn frame_icon(em: f32) -> impl IntoElement {
     .size(size)
 }
 
-fn alert_colour(alert: Alert) -> Rgba {
+/// In the size of the text.
+pub(crate) fn heading_size(level: u8) -> f32 {
+    match level {
+        1 => 2.,
+        2 => 1.55,
+        3 => 1.28,
+        4 => 1.1,
+        5 => 1.,
+        _ => 0.92,
+    }
+}
+
+pub(crate) fn alert_title(alert: Alert) -> &'static str {
+    match alert {
+        Alert::Note => tr("Note", "Note"),
+        Alert::Tip => tr("Astuce", "Tip"),
+        Alert::Important => tr("Important", "Important"),
+        Alert::Warning => tr("Avertissement", "Warning"),
+        Alert::Caution => tr("Attention", "Caution"),
+    }
+}
+
+pub(crate) fn alert_colour(alert: Alert) -> Rgba {
     match alert {
         Alert::Note => theme::code_link(),
         Alert::Tip => theme::success(),
@@ -593,7 +678,7 @@ fn alert_colour(alert: Alert) -> Rgba {
     }
 }
 
-fn colour_of(kind: Kind) -> Hsla {
+pub(crate) fn colour_of(kind: Kind) -> Hsla {
     match kind {
         Kind::Comment | Kind::Quote => theme::code_comment(),
         Kind::String | Kind::Code => theme::code_string(),
@@ -639,8 +724,8 @@ impl Render for Hint {
                 .border_1()
                 .border_color(theme::border())
                 .bg(theme::menu())
-                .font_family(fonts::TEXT)
-                .text_size(px(fonts::SIZE))
+                .font_family(fonts::text())
+                .text_size(px(fonts::size()))
                 .text_color(theme::menu_text())
                 .child(self.0.clone()),
         )

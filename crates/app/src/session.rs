@@ -15,10 +15,15 @@ use files::{SavedTab, Session, Store};
 use gpui_kit::*;
 use ui_kit::tr;
 
-use crate::{document::View, workspace::Workspace};
+use crate::{
+    document::View,
+    early::{self, Early, TOGETHER},
+    workspace::Workspace,
+};
 
 /// After the last change.
 const PAUSE: Duration = Duration::from_millis(900);
+const LONGEST_PAUSE: Duration = Duration::from_secs(15);
 
 /// Puts writes in order: an older one that comes late is dropped.
 #[derive(Default)]
@@ -148,10 +153,16 @@ impl Workspace {
             return;
         }
         self.session_timer = Some(cx.spawn(async move |this, cx| {
+            let mut pause = PAUSE;
             loop {
-                cx.background_executor().timer(PAUSE).await;
+                cx.background_executor().timer(pause).await;
                 match this.update(cx, |this, cx| this.write_session(cx)) {
-                    Ok(Some(written)) => written.await,
+                    Ok(Some(written)) => {
+                        // Large texts that were never saved: the disk does not work without a pause.
+                        let start = Instant::now();
+                        written.await;
+                        pause = (start.elapsed() * 10).clamp(PAUSE, LONGEST_PAUSE);
+                    }
                     _ => return,
                 }
             }
@@ -220,6 +231,7 @@ impl Workspace {
         self.session_timer = None;
         if let Some(store) = self.store.clone() {
             self.recent.clear();
+            self.list_drafts(cx);
             if let Err(error) = self.writers.clear(&store) {
                 log::error!("the session is not cleared: {error}");
                 let text = tr(
@@ -230,19 +242,26 @@ impl Workspace {
             }
         }
         self.say(
-            tr(
-                "Rien ne sera gardé à la fermeture",
-                "Nothing will be kept when you close",
-            ),
+            if self.preferences.auto_save {
+                tr(
+                    "Les onglets ne reviendront pas. Vos textes restent dans Fichier > Récents",
+                    "The tabs will not come back. Your texts stay in File > Open Recent",
+                )
+            } else {
+                tr(
+                    "Rien ne sera gardé à la fermeture",
+                    "Nothing will be kept when you close",
+                )
+            },
             true,
             cx,
         );
     }
 
     /// The tabs of the last time, then the files of the command line.
-    pub fn restore(&mut self, files: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn restore(&mut self, files: Vec<PathBuf>, early: Early, window: &mut Window, cx: &mut Context<Self>) {
         let store = self.store.clone().filter(|_| !self.preferences.forget_tabs);
-        let Some(store) = store else {
+        if store.is_none() {
             // What a crash may have left.
             if let Some(store) = self.store.clone() {
                 let (session, recent) = (self.writers.session.turn(), self.writers.recent.turn());
@@ -256,15 +275,31 @@ impl Workspace {
                     })
                     .detach();
             }
-            self.first_tab(files, window, cx);
-            return;
-        };
-        self.is_restoring = true;
+        }
+        self.is_restoring = store.is_some();
+        if let Some(read) = early.ready() {
+            return self.put_back(read, files, window, cx);
+        }
+        if store.is_none() {
+            // Nothing comes back: there is something to write in at once.
+            self.add_text(None, Rope::new(), window, cx);
+            if files.is_empty() {
+                return;
+            }
+        }
         cx.spawn_in(window, async move |this, cx| {
-            let work = cx.background_executor().spawn(async move { read(&store) });
-            let (tabs, active, missing) = work.await;
-            _ = this.update_in(cx, |this, window, cx| {
-                let mut ids = Vec::new();
+            let read = cx.background_executor().spawn(async move { early.wait() }).await;
+            _ = this.update_in(cx, |this, window, cx| this.put_back(read, files, window, cx));
+        })
+        .detach();
+    }
+
+    /// `files`: all of the command line. The first ones are in `read`.
+    fn put_back(&mut self, read: early::Read, mut files: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
+        let (tabs, active, missing) = read.tabs;
+        if self.is_restoring {
+            let mut ids = Vec::new();
+            self.together(window, cx, |this, window, cx| {
                 for (tab, loaded) in tabs {
                     this.restore_tab(tab, loaded, window, cx);
                     ids.push(this.active);
@@ -272,24 +307,24 @@ impl Workspace {
                 if let Some(id) = active.and_then(|index| ids.get(index)) {
                     this.select(*id, window, cx);
                 }
-                this.is_restoring = false;
-                this.first_tab(files, window, cx);
-                this.session_changed(cx);
-                if missing > 0 {
-                    let text = tr("Fichiers introuvables", "Files that are gone");
-                    this.say(format!("{text} : {missing}"), false, cx);
-                }
             });
-        })
-        .detach();
-    }
-
-    fn first_tab(&mut self, files: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
+            self.is_restoring = false;
+        }
         if self.documents.is_empty() {
             self.add_text(None, Rope::new(), window, cx);
         }
         if !files.is_empty() {
-            self.open_files(files, window, cx);
+            let rest = files.split_off(files.len().min(TOGETHER));
+            self.add_files(files, read.files, window, cx);
+            if !rest.is_empty() {
+                self.open_files(rest, window, cx);
+            }
+        }
+        self.session_changed(cx);
+        self.saves_soon(cx);
+        if missing > 0 {
+            let text = tr("Fichiers introuvables", "Files that are gone");
+            self.say(format!("{text} : {missing}"), false, cx);
         }
     }
 
@@ -324,10 +359,9 @@ impl Workspace {
     }
 
     pub fn remember_window(&mut self, window: &Window, cx: &mut Context<Self>) {
-        let (bounds, maximized) = match window.window_bounds() {
-            WindowBounds::Windowed(bounds) => (bounds, false),
-            WindowBounds::Maximized(bounds) | WindowBounds::Fullscreen(bounds) => (bounds, true),
-        };
+        // Of a window over the whole screen, this is the place it would go back to.
+        let (WindowBounds::Windowed(bounds) | WindowBounds::Maximized(bounds) | WindowBounds::Fullscreen(bounds)) =
+            window.window_bounds();
         let whole = |length: Pixels| length.as_f32().round() as i32;
         let place = [
             whole(bounds.origin.x),
@@ -335,33 +369,39 @@ impl Workspace {
             whole(bounds.size.width),
             whole(bounds.size.height),
         ];
-        let before = (self.preferences.window, self.preferences.maximized);
-        if before == (Some(place), maximized) {
+        if self.preferences.window == Some(place) {
             return;
         }
-        (self.preferences.window, self.preferences.maximized) = (Some(place), maximized);
+        self.preferences.window = Some(place);
         self.save_preferences(cx);
     }
 }
 
-type Read = (Vec<(SavedTab, Option<files::Loaded>)>, Option<usize>, usize);
+pub type Read = (Vec<(SavedTab, Option<files::Loaded>)>, Option<usize>, usize);
 
 /// Reads the files again, and leaves out those that are gone.
-fn read(store: &Store) -> Read {
+pub fn read(store: &Store) -> Read {
     let Some(session) = store.session() else {
         return (Vec::new(), None, 0);
     };
+    let is_read = |tab: &SavedTab| tab.text.is_none() && tab.path.is_some();
+    let paths: Vec<PathBuf> = session
+        .tabs
+        .iter()
+        .filter(|tab| is_read(tab))
+        .filter_map(|tab| tab.path.clone())
+        .collect();
+    let mut texts = files::load_all(&paths).into_iter();
     let (mut tabs, mut active, mut missing) = (Vec::new(), None, 0);
     for (index, tab) in session.tabs.into_iter().enumerate() {
-        let loaded = match (&tab.text, &tab.path) {
-            (None, Some(path)) => match files::load(path) {
-                Ok(loaded) => Some(loaded),
-                Err(_) => {
-                    missing += 1;
-                    continue;
-                }
-            },
-            _ => None,
+        let loaded = if is_read(&tab) {
+            let Some(Ok(loaded)) = texts.next() else {
+                missing += 1;
+                continue;
+            };
+            Some(loaded)
+        } else {
+            None
         };
         if index == session.active {
             active = Some(tabs.len());

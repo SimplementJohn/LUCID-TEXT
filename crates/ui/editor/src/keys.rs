@@ -3,7 +3,7 @@
 use buffer::{LF, Selection, Selections, motion};
 use gpui_kit::*;
 
-use crate::{Editor, layout::Place};
+use crate::{Editor, EditorEvent, layout::Place};
 
 /// Where the text has the keyboard.
 pub const CONTEXT: &str = "Editor";
@@ -61,6 +61,10 @@ pub enum Way {
     PageDown,
     Home,
     End,
+    /// The start of the line, then of the one before.
+    LineUp,
+    /// The start of the next line.
+    LineDown,
     Start,
     Finish,
 }
@@ -103,6 +107,23 @@ pub fn init(cx: &mut App) {
     }
     let text = Some(CONTEXT);
     cx.bind_keys([
+        // Without Shift, these scroll.
+        KeyBinding::new(
+            "ctrl-shift-up",
+            Move {
+                way: Way::LineUp,
+                extend: true,
+            },
+            text,
+        ),
+        KeyBinding::new(
+            "ctrl-shift-down",
+            Move {
+                way: Way::LineDown,
+                extend: true,
+            },
+            text,
+        ),
         KeyBinding::new("backspace", Erase(Way::Left), text),
         KeyBinding::new("shift-backspace", Erase(Way::Left), text),
         KeyBinding::new("delete", Erase(Way::Right), text),
@@ -126,8 +147,8 @@ pub fn init(cx: &mut App) {
         KeyBinding::new("ctrl-l", SelectLine, text),
         KeyBinding::new("ctrl-alt-up", CaretAbove, text),
         KeyBinding::new("ctrl-alt-down", CaretBelow, text),
-        KeyBinding::new("ctrl-shift-up", MoveLinesUp, text),
-        KeyBinding::new("ctrl-shift-down", MoveLinesDown, text),
+        KeyBinding::new("alt-up", MoveLinesUp, text),
+        KeyBinding::new("alt-down", MoveLinesDown, text),
         KeyBinding::new("ctrl-shift-d", DuplicateLine, text),
         KeyBinding::new("ctrl-shift-k", DeleteLine, text),
         KeyBinding::new("ctrl-up", ScrollUp, text),
@@ -277,6 +298,14 @@ impl Editor {
             _ => None,
         };
         let selections = self.buffer.selections().clone();
+        if self.is_bare && !extend && matches!(way, Way::Up | Way::Down) && selections.main().is_empty() {
+            let text = self.buffer.text();
+            let at = self.layouts.place(text, selections.main().head);
+            let by = if way == Way::Up { -1 } else { 1 };
+            if self.layouts.walk(text, at.line, at.row, by).2 == 0 {
+                return cx.emit(EditorEvent::Past(way == Way::Down));
+            }
+        }
         let moved = selections.map(|selection| match rows {
             Some(rows) => self.by_rows(selection, rows, extend),
             None => {
@@ -302,6 +331,11 @@ impl Editor {
             Way::Right => motion::next_character(text, head),
             Way::WordLeft => motion::previous_word(text, head),
             Way::WordRight => motion::next_word(text, head),
+            Way::LineUp => match motion::line_start(text, head) {
+                start if start < head => start,
+                _ => motion::line_start(text, head.saturating_sub(1)),
+            },
+            Way::LineDown => motion::next_line(text, head),
             Way::Start => 0,
             Way::Finish => text.len(),
             // First the row, then the line.

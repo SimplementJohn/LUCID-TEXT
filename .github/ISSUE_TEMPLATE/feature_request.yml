@@ -1,5 +1,5 @@
 name: Feature request
-description: Something LUCID TEXT should do
+description: Something LUCID-TEXT should do
 title: "Feature: "
 labels: ["enhancement"]
 body:
@@ -14,6 +14,6 @@ body:
     id: proposal
     attributes:
       label: Proposal
-      description: How it should look and behave. LUCID TEXT stays small, so say why everybody needs it. See "Out of scope" in ROADMAP.md.
+      description: How it should look and behave. LUCID-TEXT stays small, so say why everybody needs it. See "Out of scope" in ROADMAP.md.
     validations:
       required: false
