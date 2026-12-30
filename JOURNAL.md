@@ -4,14 +4,15 @@ Où en est LUCID-TEXT, jour par jour. Le plus récent en premier. Les règles de
 
 ## Où on en est
 
-- **Version publiée** : 0.16.0.
+- **Version publiée** : 0.17.0.
 - **Ensuite, dans l'ordre** (détail dans `ROADMAP.md`) :
-  1. [ ] Essayer sur Windows 10, un PC ARM et un vrai bureau Linux
-  2. [ ] Mesurer les chiffres du README sur de vrais ordinateurs
-  3. [ ] Décider : laisser ou non le programme en veille après la fermeture, pour un démarrage immédiat
-  4. [ ] Exporter l'aperçu en HTML
-  5. [ ] Suivre la demande d'entrée dans la boutique de rustyfiles (n° 7910), puis lui proposer chaque nouvelle version
-  6. [ ] Faire relire les traductions par des personnes dont c'est la langue
+  1. [ ] Imprimer sur une vraie imprimante, par la boîte de dialogue de Windows
+  2. [ ] Essayer sur Windows 10, un PC ARM et un vrai bureau Linux
+  3. [ ] Mesurer les chiffres du README sur de vrais ordinateurs
+  4. [ ] Décider : laisser ou non le programme en veille après la fermeture, pour un démarrage immédiat
+  5. [ ] Exporter l'aperçu en HTML
+  6. [ ] Suivre la demande d'entrée dans la boutique de rustyfiles (n° 7910), puis lui proposer chaque nouvelle version
+  7. [ ] Faire relire les traductions par des personnes dont c'est la langue
 - **À savoir** : même base que RUSTY-RDC pour le dépôt, les mises à jour et l'installation. La clé de RUSTY-RDC ne sert jamais ici.
 
 ## 2026-12-30
@@ -21,6 +22,7 @@ Où en est LUCID-TEXT, jour par jour. Le plus récent en premier. Les règles de
 - Impression essayée pour de vrai vers « Microsoft Print to PDF », sans la boîte de dialogue, pages regardées : code de 40 pages, README de 17 pages, longs tableaux, Word, PDF, draw.io, SVG, image. Un journal de 20 000 lignes : 351 pages, aucune ligne perdue, 115 Mo de mémoire au plus. L'imprimante PDF de Windows prend environ une demi-seconde par page, le programme moins de 0,1 s. Pas essayé : une vraie imprimante, la boîte de dialogue de Windows.
 - Vitesse de la 0.17.0, mesurée avec la 0.16.0 sur le même Windows 11 : démarrage 0,59 s avant et après, fichier de 100 Mo 0,66 s puis 0,64 s, frappe pas plus lente. `Ctrl+F` dessiné en 4 à 7 ms, dans une copie de développement.
 - Session Windows déconnectée ce jour-là : la recherche a été vue dans des images que le programme a dessinées lui-même, dans une copie à part, pas à l'écran.
+- Mise à jour réelle de la 0.16.0 à la 0.17.0 : en place en 10 s, redémarrée, empreinte de la version publiée.
 - Version 0.16.0 : un GIF animé est joué, autant de fois que son fichier le dit, avec un bouton et `Espace` pour l'arrêter. Rien ne tourne quand son onglet est caché.
 - Version 0.16.0 : une page de paramètres, avec `Ctrl+,`, le menu Édition ou la roue dentée de la barre d'état. Chaque type de fichier a sa façon de s'ouvrir : texte, côte à côte ou aperçu seul, côté de l'aperçu, pages claires ou sombres. Une autre extension peut avoir son retour à la ligne et son langage.
 - Changé dans la 0.16.0 : la lune ne change plus que le fichier ouvert. Le choix fait avant est repris pour les PDF, Word et draw.io.
