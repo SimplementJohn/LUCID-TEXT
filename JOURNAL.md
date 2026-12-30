@@ -4,7 +4,7 @@ Où en est LUCID-TEXT, jour par jour. Le plus récent en premier. Les règles de
 
 ## Où on en est
 
-- **Version publiée** : 0.17.0.
+- **Version publiée** : 0.18.0.
 - **Ensuite, dans l'ordre** (détail dans `ROADMAP.md`) :
   1. [ ] Imprimer sur une vraie imprimante, par la boîte de dialogue de Windows
   2. [ ] Essayer sur Windows 10, un PC ARM et un vrai bureau Linux
@@ -20,6 +20,8 @@ Où en est LUCID-TEXT, jour par jour. Le plus récent en premier. Les règles de
 - Version 0.18.0 : un clic molette à côté des onglets en ouvre un. `Ctrl+Maj+↑` et `Ctrl+Maj+↓` sélectionnent, comme ailleurs ; déplacer une ligne passe à `Alt+↑` et `Alt+↓`.
 - Version 0.18.0 : page des paramètres redessinée, avec les thèmes en petites fenêtres, une explication sous les réglages et des icônes. La recherche trouve aussi par les choix (« mica »), sans les accents, range les résultats par page et marque les mots. Cinq textes de plus dans les 33 langues, traduits par IA.
 - Version 0.18.0, essayé dans une vraie fenêtre, avec de vraies touches : la sélection et le déplacement de lignes, le clic molette à côté d'un onglet et dessus, la recherche « mica ». Démarrage : meilleur temps de 0,61 s, comme la 0.17.0, sur un ordinateur occupé.
+- Un test échouait quand le disque de la CI était lent : il tapait moins longtemps que la plus longue pause entre deux écritures. Le test est corrigé, le programme était bon.
+- Mise à jour réelle de la 0.17.0 à la 0.18.0 : en place en 10 s, redémarrée, empreinte de la version publiée.
 - Version 0.17.0 : `Ctrl+F` partout où il y a des mots (texte, Markdown, Word, PDF, tableau JSON, toutes les pages d'un draw.io), dans une petite fenêtre en haut à droite, la même partout. Rien pour les images et les octets.
 - Version 0.17.0 : `Ctrl+P` imprime, sous Windows, toujours sur blanc : texte et code en couleurs, aperçu Markdown, Word, PDF, draw.io, SVG, images. En arrière-plan, avec « Annuler » dans la barre d'état. Un PDF dont l'auteur l'interdit n'est pas imprimé. Les pages d'un PDF partent en images de 300 points par pouce.
 - Impression essayée pour de vrai vers « Microsoft Print to PDF », sans la boîte de dialogue, pages regardées : code de 40 pages, README de 17 pages, longs tableaux, Word, PDF, draw.io, SVG, image. Un journal de 20 000 lignes : 351 pages, aucune ligne perdue, 115 Mo de mémoire au plus. L'imprimante PDF de Windows prend environ une demi-seconde par page, le programme moins de 0,1 s. Pas essayé : une vraie imprimante, la boîte de dialogue de Windows.
