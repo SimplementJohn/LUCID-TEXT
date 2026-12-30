@@ -43,6 +43,7 @@ If the repository is on a network drive, set `CARGO_TARGET_DIR` to a local folde
 | Change | Place |
 |---|---|
 | Command line, start, window, menus, shortcuts, dialogs, status bar, `--demo` | `crates/app` |
+| The page of the settings, how each kind of file and each extension opens | `crates/app/src/settings.rs`; the kinds in `document.rs`; what is kept in `crates/files/src/store.rs` |
 | Text, selections, undo, search | `crates/buffer` |
 | Encodings, reading, saving, the session, preferences, recent files | `crates/files` |
 | Languages and their colours | `crates/syntax` |
@@ -50,6 +51,7 @@ If the repository is on a network drive, set `CARGO_TARGET_DIR` to a local folde
 | The bar of the tabs | `crates/ui/tabs` |
 | Markdown preview, JSON table, draw.io diagram, pictures, SVG, PDF, Word files (`docx`), hexadecimal view | `crates/ui/preview` |
 | Pages of a PDF: drawing, dark colours, links, search | `pdf/` in `crates/ui/preview` |
+| Playing a GIF | `film.rs` in `crates/ui/preview` |
 | Moving and zooming in a diagram, a picture or pages | `stage.rs` in `crates/ui/preview` |
 | Colours, fonts | `crates/ui/ui-kit` |
 | Finding, checking and installing updates | `crates/updater` |

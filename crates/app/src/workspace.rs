@@ -10,7 +10,7 @@ use std::{
 
 use buffer::Rope;
 use editor::{Editor, EditorEvent};
-use files::{Content, Encoding, LineEnding, Loaded, Preferences, SavedTab, Side, Store};
+use files::{Content, Encoding, LineEnding, Loaded, Opening, Preferences, SavedTab, Side, Store};
 use gpui_kit::{prelude::*, *};
 use preview::{
     Caret, DiagramEvent, DiagramView, DocxEvent, DocxView, HexView, LightEvent, PagesView, Preview, PreviewEvent,
@@ -31,11 +31,12 @@ use crate::{
     command::{Command, Run},
     demo,
     dialog::{Choice, Closed, Dialog},
-    document::{Body, Document, View, first_line, same_path},
+    document::{Body, Document, Kind, View, first_line, next_view, same_path, view_from},
     early::{Early, TOGETHER},
     menu::{self, Item, Menu, MenuEvent, Places},
     part::Part,
     session::Writers,
+    settings::{Settings, extension_of, language_of, rule_of},
     starts::Starts,
     status::tongue_items,
     updates::Updates,
@@ -62,6 +63,8 @@ pub enum Opened {
     Tongues,
     /// Of the button beside the tabs.
     Updates,
+    /// The colours of the texts with an extension: its place among those of the user.
+    Rule(usize),
 }
 
 pub struct Workspace {
@@ -72,10 +75,12 @@ pub struct Workspace {
     pub preferences: Preferences,
     pub store: Option<Store>,
     pub recent: Vec<PathBuf>,
-    tabs: Entity<TabBar>,
+    pub tabs: Entity<TabBar>,
     pub menu: Option<(Opened, Entity<Menu>, Subscription)>,
     places: Places,
     pub dialog: Option<(Entity<Dialog>, Subscription)>,
+    /// In place of the text.
+    pub settings: Option<Entity<Settings>>,
     /// A short word in the status bar, and the task that takes it away.
     pub said: Option<(SharedString, bool, Task<()>)>,
     /// The share of the text when the preview is beside it.
@@ -178,6 +183,7 @@ impl Workspace {
             menu: None,
             places: Places::default(),
             dialog: None,
+            settings: None,
             said: None,
             share: 0.5,
             divides: false,
@@ -293,6 +299,13 @@ impl Workspace {
             }
             Demo::Update => this.updates.show_demo(cx),
             Demo::Updates => this.open_menu(Opened::Updates, None, window, cx),
+            Demo::Settings => this.show_settings(window, cx),
+            Demo::Files => {
+                this.show_settings(window, cx);
+                if let Some(settings) = &this.settings {
+                    settings.update(cx, |settings, cx| settings.show(crate::settings::Page::Files, cx));
+                }
+            }
             Demo::Language => this.open_menu(Opened::Tongues, None, window, cx),
             Demo::News => {
                 this.updates.show_demo(cx);
@@ -374,6 +387,7 @@ impl Workspace {
             line_ending: LineEnding::system(),
             stamp: None,
             view: View::Text,
+            light: None,
             preview: None,
             table: None,
             diagram: None,
@@ -391,10 +405,9 @@ impl Workspace {
     }
 
     pub fn add_text(&mut self, path: Option<PathBuf>, text: Rope, window: &mut Window, cx: &mut Context<Self>) -> u64 {
-        let language = syntax::Language::of(path.as_deref(), &first_line(&text));
-        let Preferences {
-            wrap, ink, text_size, ..
-        } = self.preferences;
+        let language = language_of(&self.preferences.extensions, path.as_deref(), &first_line(&text));
+        let Preferences { ink, text_size, .. } = self.preferences;
+        let wrap = self.wraps(path.as_deref());
         let editor = cx.new(|cx| {
             let mut editor = Editor::new(text, window, cx);
             editor.set_language(language, cx);
@@ -471,7 +484,7 @@ impl Workspace {
         };
         let Some(document) = self.document_mut(id) else { return };
         if let Some(editor) = document.editor().cloned() {
-            document.view = View::from_number(tab.preview);
+            document.view = view_from(tab.preview);
             editor.update(cx, |editor, cx| {
                 if let Some(language) = tab.language.as_deref().and_then(syntax::Language::named) {
                     editor.set_language(language, cx);
@@ -485,6 +498,7 @@ impl Workspace {
     pub fn select(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
         self.end_part(cx);
         self.active = id;
+        self.settings = None;
         if self.is_together {
             return;
         }
@@ -496,6 +510,9 @@ impl Workspace {
 
     /// The keyboard goes to what the tab shows.
     pub fn focus_text(&self, window: &mut Window, cx: &mut App) {
+        if let Some(settings) = &self.settings {
+            return window.focus(&settings.focus_handle(cx), cx);
+        }
         let Some(document) = self.active() else {
             return window.focus(&self.focus, cx);
         };
@@ -727,11 +744,12 @@ impl Workspace {
                 match loaded {
                     Some((_, Ok(loaded))) => {
                         let id = this.add_loaded(path.clone(), loaded, window, cx);
-                        if let Some(document) = this.document_mut(id)
-                            && document.is_diagram(cx)
-                        {
-                            // Nobody opens a diagram to read its XML.
-                            document.view = View::Preview;
+                        let kind = this.document(id).and_then(|document| document.kind(cx));
+                        if let Some(kind) = kind.filter(|kind| kind.is_text()) {
+                            let view = this.opening(kind).view.unwrap_or(kind.view());
+                            if let Some(document) = this.document_mut(id) {
+                                document.view = view;
+                            }
                         }
                         opened.push(path);
                     }
@@ -870,9 +888,9 @@ impl Workspace {
 
     fn add_pages(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) -> Entity<PagesView> {
         let pages = cx.new(PagesView::new);
-        pages.update(cx, |pages, cx| pages.set_light(self.has_light_pages(), cx));
-        let subscription = cx.subscribe(&pages, |this, _, event: &LightEvent, cx| {
-            this.set_light_pages(event.0, cx)
+        pages.update(cx, |pages, cx| pages.set_light(self.is_light(id, cx), cx));
+        let subscription = cx.subscribe(&pages, move |this, _, event: &LightEvent, cx| {
+            this.set_light(id, event.0, cx)
         });
         let links = cx.subscribe_in(&pages, window, move |this, _, event: &PreviewEvent, window, cx| {
             this.on_preview(id, event, window, cx);
@@ -890,11 +908,11 @@ impl Workspace {
         let path = self.document(id).and_then(|document| document.path.as_deref());
         let base = path.and_then(Path::parent).map(Path::to_owned);
         docx.update(cx, |docx, cx| {
-            docx.set_light(self.has_light_pages(), cx);
+            docx.set_light(self.is_light(id, cx), cx);
             docx.set_bytes(bytes, base, cx);
         });
-        let light = cx.subscribe(&docx, |this, _, event: &LightEvent, cx| {
-            this.set_light_pages(event.0, cx)
+        let light = cx.subscribe(&docx, move |this, _, event: &LightEvent, cx| {
+            this.set_light(id, event.0, cx)
         });
         let links = cx.subscribe_in(&docx, window, |this, _, event: &DocxEvent, window, cx| {
             let DocxEvent::Open(link) = event;
@@ -906,28 +924,55 @@ impl Workspace {
         }
     }
 
-    /// One choice for the pages of all documents.
-    fn set_light_pages(&mut self, light: bool, cx: &mut Context<Self>) {
-        self.preferences.light_pages = light;
-        for pages in self.documents.iter().filter_map(|document| document.pages.as_ref()) {
-            pages.update(cx, |pages, cx| pages.set_light(light, cx));
+    /// The moon was pressed.
+    fn set_light(&mut self, id: u64, light: bool, cx: &mut Context<Self>) {
+        if let Some(document) = self.document_mut(id) {
+            document.light = Some(light);
         }
-        for docx in self.documents.iter().filter_map(|document| document.docx.as_ref()) {
-            docx.update(cx, |docx, cx| docx.set_light(light, cx));
+        self.light_pages(cx);
+    }
+
+    /// Dark pages are for a dark program, unless the user wants something else for this tab, or for all of its kind.
+    pub fn is_light(&self, id: u64, cx: &App) -> bool {
+        let document = self.document(id);
+        let of_kind = || self.opening(document?.kind(cx)?).light;
+        document
+            .and_then(|document| document.light)
+            .or_else(of_kind)
+            .unwrap_or(!theme::is_dark())
+    }
+
+    pub fn light_pages(&self, cx: &mut Context<Self>) {
+        for document in &self.documents {
+            let light = self.is_light(document.id, cx);
+            if let Some(diagram) = &document.diagram {
+                diagram.update(cx, |diagram, cx| diagram.set_light(light, cx));
+            }
+            if let Some(pages) = &document.pages {
+                pages.update(cx, |pages, cx| pages.set_light(light, cx));
+            }
+            if let Some(docx) = &document.docx {
+                docx.update(cx, |docx, cx| docx.set_light(light, cx));
+            }
         }
-        self.save_preferences(cx);
+    }
+
+    pub fn opening(&self, kind: Kind) -> Opening {
+        self.preferences.openings.get(kind.code()).copied().unwrap_or_default()
+    }
+
+    /// Whether the long lines of this file are broken.
+    fn wraps(&self, path: Option<&Path>) -> bool {
+        let rule = rule_of(&self.preferences.extensions, path);
+        rule.and_then(|rule| rule.wrap).unwrap_or(self.preferences.wrap)
     }
 
     fn add_diagram(&mut self, id: u64, cx: &mut Context<Self>) {
         let diagram = cx.new(DiagramView::new);
-        diagram.update(cx, |diagram, cx| diagram.set_light(self.has_light_diagrams(), cx));
-        let subscription = cx.subscribe(&diagram, |this, _, event: &DiagramEvent, cx| {
+        diagram.update(cx, |diagram, cx| diagram.set_light(self.is_light(id, cx), cx));
+        let subscription = cx.subscribe(&diagram, move |this, _, event: &DiagramEvent, cx| {
             let DiagramEvent::Light(light) = *event;
-            this.preferences.light_diagrams = light;
-            for diagram in this.documents.iter().filter_map(|document| document.diagram.as_ref()) {
-                diagram.update(cx, |diagram, cx| diagram.set_light(light, cx));
-            }
-            this.save_preferences(cx);
+            this.set_light(id, light, cx);
         });
         if let Some(document) = self.document_mut(id) {
             document.diagram = Some(diagram);
@@ -1110,8 +1155,11 @@ impl Workspace {
                 let size = window.viewport_size();
                 let above = point(size.width - px(8.), size.height - px(24.));
                 let chosen = self.preferences.language.as_deref();
-                (tongue_items(chosen), above, Anchor::BottomRight)
+                // Under its button on the page of the settings.
+                let (at, anchor) = at.map_or((above, Anchor::BottomRight), |at| (at, Anchor::TopRight));
+                (tongue_items(chosen), at, anchor)
             }
+            Opened::Rule(index) => (self.rule_items(index), at.unwrap_or_default(), Anchor::TopRight),
             Opened::Updates => {
                 let below = point(window.viewport_size().width - px(8.), px(BARS));
                 (self.update_items(), below, Anchor::TopRight)
@@ -1141,6 +1189,21 @@ impl Workspace {
         window.focus(&menu.focus_handle(cx), cx);
         self.menu = Some((opened, menu, subscription));
         cx.notify();
+    }
+
+    fn rule_items(&self, index: usize) -> Vec<Item> {
+        let Some((extension, rule)) = self.preferences.extensions.iter().nth(index) else {
+            return Vec::new();
+        };
+        let item = |label: String, language: Option<syntax::Language>| {
+            let is_chosen = rule.language.as_deref() == language.as_ref().map(syntax::Language::name);
+            Item::new(label, "", Command::SpeakAlways(extension.clone(), language)).checked(is_chosen)
+        };
+        let languages = syntax::Language::all().into_iter();
+        [item(tr("Automatique", "Automatic").to_owned(), None), Item::Line]
+            .into_iter()
+            .chain(languages.map(|language| item(language.name().to_owned(), Some(language))))
+            .collect()
     }
 
     fn close_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -1207,6 +1270,8 @@ impl Workspace {
                 Item::new(tr("Rechercher...", "Find..."), "Ctrl+F", Command::Find).enabled(has_text),
                 Item::new(tr("Remplacer...", "Replace..."), "Ctrl+H", Command::Replace).enabled(has_text),
                 Item::new(tr("Aller à la ligne...", "Go to Line..."), "Ctrl+G", Command::GotoLine).enabled(has_text),
+                Item::Line,
+                Item::new(tr("Paramètres", "Settings"), "Ctrl+,", Command::ShowSettings),
             ],
             2 => vec![
                 Item::new(
@@ -1230,7 +1295,8 @@ impl Workspace {
                 .enabled(has_text || self.active().is_some_and(|document| document.is_picture(cx)))
                 .checked(view != View::Text),
                 Item::Line,
-                Item::new(tr("Retour à la ligne", "Word Wrap"), "Alt+Z", Command::Wrap).checked(self.preferences.wrap),
+                Item::new(tr("Retour à la ligne", "Word Wrap"), "Alt+Z", Command::Wrap)
+                    .checked(self.wraps(self.active().and_then(|document| document.path.as_deref()))),
                 Item::new(tr("Effet d'écriture", "Typing Effect"), "", Command::Ink).checked(self.preferences.ink),
                 Item::Line,
                 Item::new(tr("Agrandir", "Zoom In"), "Ctrl++", Command::LargerText),
@@ -1270,7 +1336,7 @@ impl Workspace {
     }
 
     /// The one that was chosen, or the first one.
-    fn theme(&self) -> Theme {
+    pub fn theme(&self) -> Theme {
         let chosen = self.preferences.theme.as_deref().and_then(Theme::of);
         match chosen {
             Some(Theme::Rustyfiles) | None if self.told.is_some() => Theme::Rustyfiles,
@@ -1279,23 +1345,32 @@ impl Workspace {
         }
     }
 
-    fn theme_items(&self) -> Vec<Item> {
-        let shown = self.theme();
+    pub fn themes(&self) -> impl Iterator<Item = Theme> {
+        let has_told = self.told.is_some();
         Theme::ALL
             .into_iter()
-            .filter(|theme| *theme != Theme::Rustyfiles || self.told.is_some())
+            .filter(move |theme| *theme != Theme::Rustyfiles || has_told)
+    }
+
+    fn theme_items(&self) -> Vec<Item> {
+        let shown = self.theme();
+        self.themes()
             .map(|theme| Item::new(theme.name(), "", Command::Theme(theme)).checked(theme == shown))
             .chain(self.material_items())
             .collect()
     }
 
-    fn material(&self) -> Option<Material> {
+    pub fn material(&self) -> Option<Material> {
         self.preferences.material.as_deref().and_then(Material::of)
     }
 
-    /// Nothing where Windows has no materials, nor in the look of rustyfiles, which tells its own.
+    /// Not where Windows has none, nor in the look of rustyfiles, which tells its own.
+    pub fn offers_materials(&self) -> bool {
+        self.has_materials && self.theme() != Theme::Rustyfiles
+    }
+
     fn material_items(&self) -> Vec<Item> {
-        if !self.has_materials || self.theme() == Theme::Rustyfiles {
+        if !self.offers_materials() {
             return Vec::new();
         }
         let shown = self.material();
@@ -1329,6 +1404,12 @@ impl Workspace {
             return;
         }
         self.menu = None;
+        if self.settings.is_some() && !command.is_setting() {
+            self.close_settings(window, cx);
+            if command == Command::CloseTab {
+                return;
+            }
+        }
         let editor = self.editor();
         let written = self.part_editor().or(editor.clone());
         macro_rules! edit {
@@ -1405,11 +1486,19 @@ impl Workspace {
             Command::PreviousTab => self.step_tab(-1, window, cx),
             Command::NextPreview => {
                 let view = self.active().map(|document| document.view).unwrap_or_default();
-                self.set_view(view.next(), window, cx);
+                self.set_view(next_view(view), window, cx);
             }
             Command::Wrap => {
-                self.preferences.wrap = !self.preferences.wrap;
-                self.apply_preferences(cx);
+                let path = self.active().and_then(|document| document.path.clone());
+                let wrap = !self.wraps(path.as_deref());
+                // The file that is seen changes, whoever decides about it.
+                let rule = rule_of(&self.preferences.extensions, path.as_deref());
+                if rule.is_some_and(|rule| rule.wrap.is_some()) {
+                    self.change_rule(&extension_of(path.as_deref()), cx, |rule| rule.wrap = Some(wrap));
+                } else {
+                    self.preferences.wrap = wrap;
+                    self.apply_preferences(cx);
+                }
             }
             Command::Ink => {
                 self.preferences.ink = !self.preferences.ink;
@@ -1456,6 +1545,14 @@ impl Workspace {
             }
             Command::ShowTongues => self.open_menu(Opened::Tongues, None, window, cx),
             Command::Tongue(language) => self.set_tongue(language, window, cx),
+            Command::ShowSettings if self.settings.is_some() => self.close_settings(window, cx),
+            Command::ShowSettings => self.show_settings(window, cx),
+            Command::SpeakAlways(extension, language) => {
+                self.change_rule(&extension, cx, |rule| {
+                    rule.language = language.map(|language| language.name().to_owned());
+                });
+                self.focus_text(window, cx);
+            }
             Command::Speak(language) => {
                 if let Some(editor) = editor {
                     editor.update(cx, |editor, cx| editor.set_language(language, cx));
@@ -1503,11 +1600,10 @@ impl Workspace {
         self.apply_preferences(cx);
     }
 
-    fn apply_preferences(&mut self, cx: &mut Context<Self>) {
-        let Preferences {
-            wrap, ink, text_size, ..
-        } = self.preferences;
+    pub fn apply_preferences(&mut self, cx: &mut Context<Self>) {
+        let Preferences { ink, text_size, .. } = self.preferences;
         for document in &self.documents {
+            let wrap = self.wraps(document.path.as_deref());
             if let Some(editor) = document.editor() {
                 editor.update(cx, |editor, cx| {
                     editor.set_wrap(wrap, cx);
@@ -1541,6 +1637,9 @@ impl Workspace {
             if let Some(table) = &document.table {
                 table.update(cx, |table, cx| table.change_language(cx));
             }
+        }
+        if let Some(settings) = &self.settings {
+            settings.update(cx, |settings, cx| settings.change_language(window, cx));
         }
         self.show_tabs(cx);
         // Also what is kept from the last picture.
@@ -1584,29 +1683,10 @@ impl Workspace {
     pub fn dress(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (look, behind) = (self.look(), self.behind());
         host::follow(look.as_ref());
-        for document in &self.documents {
-            if let Some(diagram) = &document.diagram {
-                diagram.update(cx, |diagram, cx| diagram.set_light(self.has_light_diagrams(), cx));
-            }
-            if let Some(pages) = &document.pages {
-                pages.update(cx, |pages, cx| pages.set_light(self.has_light_pages(), cx));
-            }
-            if let Some(docx) = &document.docx {
-                docx.update(cx, |docx, cx| docx.set_light(self.has_light_pages(), cx));
-            }
-        }
+        self.light_pages(cx);
         let window = window.window_handle();
         cx.spawn(async move |_, cx| host::dress(look.as_ref(), behind, &window, cx))
             .detach();
-    }
-
-    /// Dark pages are for a dark program. The moon still changes one that is open.
-    fn has_light_pages(&self) -> bool {
-        self.preferences.light_pages || !theme::is_dark()
-    }
-
-    fn has_light_diagrams(&self) -> bool {
-        self.preferences.light_diagrams || !theme::is_dark()
     }
 
     fn about(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -1784,7 +1864,7 @@ impl Workspace {
             (at.x - page.left()) / page.size.width.max(px(1.)),
             (at.y - page.top()) / page.size.height.max(px(1.)),
         );
-        let share = match self.preferences.preview_side {
+        let share = match self.side(cx) {
             Side::Right => x,
             Side::Left => 1. - x,
             Side::Below => y,
@@ -1795,6 +1875,9 @@ impl Workspace {
     }
 
     fn body(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        if let Some(settings) = &self.settings {
+            return settings.clone().into_any_element();
+        }
         let Some(document) = self.active() else {
             return div().into_any_element();
         };
@@ -1829,7 +1912,7 @@ impl Workspace {
 
     /// The text and its preview, with a bar between them that moves.
     fn both(&mut self, editor: Entity<Editor>, preview: AnyElement, cx: &mut Context<Self>) -> AnyElement {
-        let side = self.preferences.preview_side;
+        let side = self.side(cx);
         let is_row = matches!(side, Side::Right | Side::Left);
         let page = self.page.clone();
         let measured = canvas(move |bounds, _, _| page.set(bounds), |_, (), _, _| ())
@@ -1971,7 +2054,7 @@ impl Render for Workspace {
                     .cached(StyleRefinement::default().flex_none().w_full().h(px(tabs::HEIGHT))),
             )
             .children(self.strip(cx))
-            .children(self.notice_strip(cx))
+            .children(self.settings.is_none().then(|| self.notice_strip(cx)).flatten())
             .child(
                 div()
                     .flex_1()

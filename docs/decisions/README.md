@@ -31,3 +31,4 @@ Write one when a future contributor would otherwise have to guess. Skip it for a
 | [0015](0015-languages.md) | Languages, found by the English text |
 | [0016](0016-themes-and-rustyfiles.md) | Themes, and an add-on of rustyfiles |
 | [0017](0017-materials-and-hyperglass.md) | Materials, and HyperGlass for everybody |
+| [0018](0018-settings.md) | A page of settings, and how each kind of file opens |

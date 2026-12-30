@@ -6,7 +6,7 @@ use files::{Content, Encoding, SaveError};
 use gpui_kit::*;
 use ui_kit::tr;
 
-use crate::{dialog::Choice, document::Document, notice::Refusal, workspace::Workspace};
+use crate::{dialog::Choice, document::Document, notice::Refusal, settings::language_of, workspace::Workspace};
 
 /// What became of an open file.
 enum Found {
@@ -99,7 +99,7 @@ impl Workspace {
             });
             let saved = work.await;
             _ = this.update_in(cx, |this, window, cx| {
-                let is_draft = this.is_draft(&path);
+                let (is_draft, rules) = (this.is_draft(&path), this.preferences.extensions.clone());
                 let Some(document) = this.document_mut(id) else { return };
                 document.is_saving = false;
                 match saved {
@@ -115,7 +115,7 @@ impl Workspace {
                         editor.update(cx, |editor, cx| {
                             if is_new {
                                 let first = crate::document::first_line(&editor.text());
-                                editor.set_language(syntax::Language::of(Some(&path), &first), cx);
+                                editor.set_language(language_of(&rules, Some(&path), &first), cx);
                             }
                             editor.mark_saved(version, cx);
                             if is_other_format {

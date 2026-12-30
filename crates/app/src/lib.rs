@@ -13,6 +13,7 @@ mod notice;
 mod part;
 mod saving;
 mod session;
+mod settings;
 mod setup;
 mod side;
 mod starts;

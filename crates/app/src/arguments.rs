@@ -46,6 +46,9 @@ pub enum Demo {
     Updates,
     /// The list of the languages of the program.
     Language,
+    /// The page of the settings, and the one about the kinds of files.
+    Settings,
+    Files,
     Setup,
     Uninstall,
 }
@@ -76,6 +79,8 @@ impl Arguments {
                 Some("--demo=updates") => arguments.demo = Some(Demo::Updates),
                 Some("--demo=setup") => arguments.demo = Some(Demo::Setup),
                 Some("--demo=uninstall") => arguments.demo = Some(Demo::Uninstall),
+                Some("--demo=settings") => arguments.demo = Some(Demo::Settings),
+                Some("--demo=files") => arguments.demo = Some(Demo::Files),
                 Some("--demo=language") => arguments.demo = Some(Demo::Language),
                 Some(told) if told.starts_with("--lang=") => arguments.language = Language::of(&told[7..]),
                 Some(told) if told.starts_with("--theme=") => arguments.theme = Theme::of(&told[8..]),

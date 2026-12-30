@@ -12,6 +12,7 @@ use ropey::Rope;
 use ui_kit::{fonts, theme, tr, tr_count};
 
 use crate::contents::LightEvent;
+use crate::film::{self, Film, Next};
 use crate::pdf::{PdfView, is_pdf};
 use crate::pictures::{self, Loaded};
 use crate::route::Rect;
@@ -31,6 +32,10 @@ const GAP: f32 = 16.;
 /// Pixels of the screen of one square behind what is clear.
 const SQUARE: usize = 8;
 const SQUARES: usize = 64;
+/// Until the next picture of a film is read.
+const SOON: Duration = Duration::from_millis(4);
+/// A film that is later than this does not hurry to catch up.
+const LATE: Duration = Duration::from_millis(100);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Trouble {
@@ -55,6 +60,8 @@ struct Book {
     pages: Vec<Page>,
     /// What it is, for the strip above.
     about: String,
+    /// The file, when it has more pictures than the first one.
+    film: Option<Arc<Vec<u8>>>,
 }
 
 /// A page as it was last drawn.
@@ -82,6 +89,14 @@ pub struct PagesView {
     /// The pages of a PDF file, in place of everything here.
     pdf: Option<Entity<PdfView>>,
     is_light: bool,
+    film: Option<Film>,
+    /// The picture of the film that is seen, in place of the first one.
+    now: Option<Loaded>,
+    /// Shows the next ones. It ends when nobody sees them, as in a tab behind another one.
+    playing: Option<Task<()>>,
+    is_paused: bool,
+    /// Since the last picture of the film.
+    was_seen: bool,
 }
 
 impl EventEmitter<LightEvent> for PagesView {}
@@ -115,6 +130,7 @@ impl PagesView {
     pub fn new(cx: &mut Context<Self>) -> Self {
         cx.on_release(|view, cx| {
             view.forget_drawn(cx);
+            view.end_film(cx);
             if let Some(book) = view.book.take() {
                 forget(&book, cx);
             }
@@ -134,6 +150,11 @@ impl PagesView {
             frame: 0,
             pdf: None,
             is_light: false,
+            film: None,
+            now: None,
+            playing: None,
+            is_paused: false,
+            was_seen: false,
         }
     }
 
@@ -163,7 +184,11 @@ impl PagesView {
             });
             return cx.notify();
         }
-        self.read(Duration::ZERO, cx, move |_| read_pixels(&bytes));
+        self.read(Duration::ZERO, cx, move |_| {
+            let mut book = read_pixels(&bytes)?;
+            book.film = (bytes.starts_with(b"GIF") && film::moves(&bytes)).then_some(bytes);
+            Ok(book)
+        });
     }
 
     /// The text of an SVG file.
@@ -213,6 +238,10 @@ impl PagesView {
         self.work = None;
         self.failed.clear();
         self.forget_drawn(cx);
+        self.end_film(cx);
+        self.film = book.film.clone().map(Film::new);
+        // Also with animations off in the system: that is about windows, and this is what the file has.
+        self.is_paused = false;
         if let Some(old) = self.book.replace(Arc::new(book)) {
             forget(&old, cx);
         }
@@ -222,6 +251,73 @@ impl PagesView {
         for (_, drawn) in self.drawn.drain() {
             drop_images(&drawn.loaded, cx);
         }
+    }
+
+    fn end_film(&mut self, cx: &mut App) {
+        self.playing = None;
+        if let Some(now) = self.now.take() {
+            drop_images(&now, cx);
+        }
+        if let Some(film) = self.film.take() {
+            for image in film.images() {
+                cx.drop_image(image.clone(), None);
+            }
+        }
+    }
+
+    /// The film goes on as long as somebody sees it.
+    fn is_seen(&mut self, cx: &mut Context<Self>) {
+        self.was_seen = true;
+        if self.film.is_none() || self.is_paused || self.playing.is_some() {
+            return;
+        }
+        self.playing = Some(cx.spawn(async move |view, cx| {
+            let mut due = cx.background_executor().now();
+            loop {
+                let Ok(Some(lasts)) = view.update(cx, Self::show_next) else {
+                    return;
+                };
+                let now = cx.background_executor().now();
+                // Timers are late by some milliseconds, which would add up.
+                due = (due + lasts).max(now.checked_sub(LATE).unwrap_or(now));
+                cx.background_executor().timer(due.saturating_duration_since(now)).await;
+            }
+        }));
+    }
+
+    /// Until the one after it. `None`: there is none for now.
+    fn show_next(&mut self, cx: &mut Context<Self>) -> Option<Duration> {
+        let film = self.film.as_mut().filter(|_| self.was_seen);
+        let Some(film) = film else {
+            self.playing = None;
+            return None;
+        };
+        match film.next() {
+            Next::Show(loaded, lasts) => {
+                self.was_seen = false;
+                let old = self.now.replace(loaded).filter(|_| !film.keeps());
+                for gone in film.take_gone().iter().chain(&old) {
+                    drop_images(gone, cx);
+                }
+                cx.notify();
+                Some(lasts)
+            }
+            Next::Wait => Some(SOON),
+            Next::Over => {
+                self.is_paused = true;
+                self.playing = None;
+                cx.notify();
+                None
+            }
+        }
+    }
+
+    fn pause(&mut self, cx: &mut Context<Self>) {
+        let Some(film) = &mut self.film else { return };
+        self.is_paused = !self.is_paused;
+        self.playing = None;
+        film.again();
+        cx.notify();
     }
 
     /// The pages in view, those that must be drawn first at the front.
@@ -331,6 +427,7 @@ impl PagesView {
             return;
         }
         match key.key.as_str() {
+            "space" if self.film.is_some() => self.pause(cx),
             key if self.stage.key(key) => {}
             _ => return,
         }
@@ -359,6 +456,14 @@ impl PagesView {
                     .children(about),
             )
             .children(trouble.map(|text| div().flex_none().text_color(theme::danger()).child(text)))
+            .when(self.film.is_some(), |head| {
+                let text = if self.is_paused {
+                    tr("Lire", "Play")
+                } else {
+                    tr("Pause", "Pause")
+                };
+                head.child(button("pause", text).on_click(cx.listener(|view, _, _, cx| view.pause(cx))))
+            })
             .when(self.book.is_some(), |head| {
                 let percent = format!("{} %", (self.stage.zoom * 100.).round());
                 head.child(button("smaller", "−").on_click(cx.listener(move |view, _, _, cx| {
@@ -388,7 +493,7 @@ impl PagesView {
             let page = &book.pages[index];
             let bounds = self.stage.on_screen(page.place);
             let loaded = match &book.source {
-                Source::Pixels(pictures) => Some(&pictures[index]),
+                Source::Pixels(pictures) => self.now.as_ref().or(Some(&pictures[index])),
                 Source::Svg(_) => self.drawn.get(&index).map(|drawn| &drawn.loaded),
             };
             if let Some(loaded) = loaded {
@@ -521,6 +626,7 @@ fn read_pixels(bytes: &[u8]) -> Result<Book, Trouble> {
         source: Source::Pixels(pictures),
         pages,
         about,
+        film: None,
     })
 }
 
@@ -552,6 +658,7 @@ fn read_svg(text: &str, renderer: SvgRenderer) -> Option<Book> {
         pages: stacked([(width, height)].into_iter()),
         about: format!("SVG · {} px", size_text(width, height)),
         source: Source::Svg(Box::new((svg, renderer))),
+        film: None,
     })
 }
 
@@ -582,6 +689,7 @@ impl Render for PagesView {
                 measured.update(cx, |view, cx| {
                     view.stage.set_view(bounds);
                     view.draw(screen, cx);
+                    view.is_seen(cx);
                 });
             },
             move |_, (), window, cx| {
@@ -724,6 +832,40 @@ mod tests {
         // A place outside of the file is not read.
         bytes[18..22].copy_from_slice(&u32::MAX.to_le_bytes());
         assert_eq!(icons(&bytes).len(), 2);
+    }
+
+    #[gpui_kit::test]
+    fn a_gif_moves_until_somebody_stops_it(cx: &mut TestAppContext) {
+        let (view, cx) = cx.add_window_view(|_, cx| PagesView::new(cx));
+        let bytes = crate::film::tests::gif(
+            &[(200, 100), (100, 100), (0, 100)],
+            Some(image::codecs::gif::Repeat::Infinite),
+        );
+        view.update(cx, |view, cx| view.set_bytes(bytes, cx));
+        settle(cx);
+        let reds = |cx: &mut VisualTestContext| {
+            let mut reds = std::collections::BTreeSet::new();
+            for _ in 0..40 {
+                // Its thread knows nothing of the clock of the test.
+                std::thread::sleep(Duration::from_millis(2));
+                cx.executor().advance_clock(Duration::from_millis(50));
+                cx.run_until_parked();
+                let red = view.read_with(cx, |view, _| Some(view.now.as_ref()?.image.as_bytes(0)?[2]));
+                reds.extend(red);
+            }
+            reds.len()
+        };
+        assert_eq!(reds(cx), 3);
+        cx.update(|window, cx| window.focus(&view.focus_handle(cx), cx));
+        cx.simulate_keystrokes("space");
+        assert!(view.read_with(cx, |view, _| view.is_paused));
+        assert_eq!(reds(cx), 1);
+        cx.simulate_keystrokes("space");
+        assert_eq!(reds(cx), 3);
+        // Another file in its place.
+        view.update(cx, |view, cx| view.set_bytes(Arc::new(png(4, 255)), cx));
+        settle(cx);
+        view.read_with(cx, |view, _| assert!(view.film.is_none() && view.now.is_none()));
     }
 
     #[gpui_kit::test]

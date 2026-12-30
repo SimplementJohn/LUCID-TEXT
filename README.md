@@ -4,7 +4,7 @@
 
 # LUCID-TEXT
 
-**A very fast text editor in Rust. It also shows your Markdown, Word, PDF, draw.io, JSON and pictures.**
+**Open anything. Read it as it was meant to be. Write without waiting.**
 
 [![Test](https://github.com/SimplementJohn/LUCID-TEXT/actions/workflows/test.yml/badge.svg)](https://github.com/SimplementJohn/LUCID-TEXT/actions/workflows/test.yml)
 [![Release](https://img.shields.io/github/v/release/SimplementJohn/LUCID-TEXT?color=f9ae58)](https://github.com/SimplementJohn/LUCID-TEXT/releases/latest)
@@ -18,31 +18,30 @@
 
 [Install](#install) · [Features](#features) · [Shortcuts](#shortcuts) · [How it works](#how-it-works) · [Updates](#updates) · [Limitations](#limitations) · [Build](#build-from-source) · [Roadmap](ROADMAP.md) · [Français](README.fr.md)
 
-<a href="https://github.com/SimplementJohn/LUCID-TEXT/releases/latest"><img src="docs/images/hero.webp" alt="Three windows of LUCID-TEXT: a Markdown file with its preview, a JSON table and a draw.io diagram" width="100%"></a><br>
-<sub>A Markdown file and its preview. Behind: a JSON file as a table, and a draw.io diagram.</sub>
+<a href="https://github.com/SimplementJohn/LUCID-TEXT/releases/latest"><img src="docs/images/hero.webp" alt="Three windows of LUCID-TEXT: a Markdown file with its preview, a JSON table and a draw.io diagram" width="100%"></a>
 
 </div>
 
-Sometimes you need a quick notepad, sometimes you read a long `.md`. LUCID-TEXT does both in one small window, and has four menus: File, Edit, View, Help.
+A notepad as light as a sheet of paper, and a reader for nearly everything on your desk. Text, code, Markdown, Word, PDF, draw.io, JSON, SVG, pictures, GIF: **one small window, four menus, no account.**
 
-## At a glance
+## One window, every file
 
-Open a file, and see what it is. One orange line shows the two looks of a page: dark like the program, or white like paper. **The moon** changes it.
+Double-click. It is there, as what it is, in the colours you chose.
+
+<p align="center">
+  <img src="docs/images/show.webp" alt="The same window with Markdown, Word, PDF, draw.io, JSON and SVG files, one after the other" width="900">
+</p>
 
 <table>
 <tr>
-<td width="50%" align="center"><a href="#word-and-pdf-files"><img src="docs/images/docx.webp" alt="Word: Pages, tables, charts, a table of contents to click"></a><br><b>Word</b><br><sub>Pages, tables, charts, a table of contents to click</sub></td>
-<td width="50%" align="center"><a href="#word-and-pdf-files"><img src="docs/images/pdf.webp" alt="PDF: Search, copy, links, and a table of contents"></a><br><b>PDF</b><br><sub>Search, copy, links, and a table of contents</sub></td>
-</tr>
-<tr>
-<td width="50%" align="center"><a href="#a-drawio-file-as-its-drawing"><img src="docs/images/drawio.webp" alt="draw.io: The real shapes, all the pages"></a><br><b>draw.io</b><br><sub>The real shapes, all the pages</sub></td>
-<td width="50%" align="center"><a href="#a-json-file-as-a-table"><img src="docs/images/json.webp" alt="JSON: A table, with a colour for each column"></a><br><b>JSON</b><br><sub>A table, with a colour for each column</sub></td>
-</tr>
-<tr>
-<td width="50%" align="center"><a href="#pictures-and-svg"><img src="docs/images/svg.webp" alt="SVG and pictures: Drawn again while you write"></a><br><b>SVG and pictures</b><br><sub>Drawn again while you write</sub></td>
-<td width="50%" align="center"><a href="#markdown-beside-the-text"><img src="docs/images/write.webp" alt="Markdown: Write in the text, or in the preview itself"></a><br><b>Markdown</b><br><sub>Write in the text, or in the preview itself</sub></td>
+<td width="25%" align="center"><h3>0.4 s</h3><sub>to the first picture</sub></td>
+<td width="25%" align="center"><h3>0.13 s</h3><sub>to read a file of 100 MB</sub></td>
+<td width="25%" align="center"><h3>0.3 ms</h3><sub>to type a letter in it</sub></td>
+<td width="25%" align="center"><h3>0</h3><sub>accounts, trackers, plugins</sub></td>
 </tr>
 </table>
+
+<sub>Measured on the Windows 11 computer of the maintainer, with the release build. Most of the start is the graphics driver.</sub>
 
 > [!NOTE]
 > LUCID-TEXT is an independent project, not affiliated with Sublime HQ. It contains no file, icon or code of the program Sublime Text. Every picture here shows made-up texts.
@@ -79,35 +78,22 @@ The program has no Authenticode signature: Windows may show "Windows protected y
 
 ## Features
 
-| | |
-|---|---|
-| **Fast** | A frame costs the same for ten lines or a million: only what you see is drawn. Files are read in the background |
-| **Any text** | UTF-8, UTF-16 and Windows-1252, with LF or CRLF. Each file keeps what it has. A file that is not text is shown as bytes |
-| **Pictures** | [PNG, JPEG, ICO, SVG](#pictures-and-svg) and [draw.io](#a-drawio-file-as-its-drawing) files are shown as what they are |
-| **Documents** | [Word and PDF](#word-and-pdf-files) files with their pages and a table of contents, dark or on white |
-| **Markdown** | [Preview](#markdown-beside-the-text) beside the text, alone, or not at all |
-| **Tabs** | They [come back](#tabs-that-come-back-or-not), with the texts you never saved. Or each start is a clean one: one button |
-| **Saving** | `Ctrl+S`, at once and without a question, [and never half a file](#saving) |
-| **Typing** | Letters [appear softly](#the-typing-effect), and the caret glides |
-| **Code** | Colours for many languages, several carets, search and replace with regular expressions |
-| **Themes** | [Four of them](#themes), from white to black |
-| **Quiet** | No account, no telemetry, no plugin. 35 languages, as your system |
-
-Measured on the Windows 11 computer of the maintainer, with the release build:
-
-| | |
-|---|---|
-| Start until the first picture | about 0.4 s, most of it to open the graphics driver |
-| Read a text file of 100 MB | 0.13 s |
-| Type a letter in it, change and drawing | 0.3 ms |
-| Save it | 0.16 s |
-
 ### Markdown beside the text
 
+**Write on the left. See it on the right. Or write in the preview itself.**
+
+`Ctrl+Shift+M`, and the page appears beside your words. Tables, tasks, code in colours: all of it live.
+
 <p align="center">
-  <img src="docs/images/markdown.webp" alt="A Markdown text and its preview side by side"><br>
-  <sub>The text on the left, its preview on the right.</sub>
+  <img src="docs/images/markdown.webp" alt="A Markdown text and its preview side by side" width="100%">
 </p>
+
+<p align="center">
+  <img src="docs/images/write.webp" alt="A Markdown text with its preview below, and a block being written in the preview" width="100%">
+</p>
+
+<details>
+<summary>All the details</summary>
 
 `Ctrl+Shift+M` goes from the text to both side by side, to the preview alone, and back. The two sides scroll together. Tables, task lists and code blocks with their colours are shown, and pictures that are on your computer. A picture on the web is not loaded: it would tell its server that you opened the text.
 
@@ -115,114 +101,216 @@ Click a block of the preview to **write in it**: its Markdown stands there while
 
 Drag the handle at the top of the preview to put it **right, below, left or above**: the place it will take is shown. A click on the handle goes from right to below.
 
-<p align="center">
-  <img src="docs/images/write.webp" alt="A Markdown text with its preview below, and a block being written in the preview"><br>
-  <sub>The preview below the text, and a block being written in it.</sub>
-</p>
-
-### A draw.io file as its drawing
-
-<p align="center">
-  <img src="docs/images/drawio.webp" alt="A draw.io network diagram shown in the editor"><br>
-  <sub>A <code>.drawio</code> file. Left of the line: the colours of the program. Right: those of the file.</sub>
-</p>
-
-A `.drawio` file opens as its drawing, with all its pages, and with the shapes and pictures of draw.io itself: network devices, clouds, racks. Drag to move, also with the wheel held down, `Ctrl` and the wheel to zoom, a double click to see all of it. It has the dark colours of the program; the moon at the top gives the colours of the file, on white. `Ctrl+Shift+M` goes to its XML and back. The drawing is only read: to change it, use draw.io.
-
-### Pictures and SVG
-
-<p align="center">
-  <img src="docs/images/svg.webp" alt="An SVG text and its drawing side by side, on a light checkerboard"><br>
-  <sub>An SVG text, and what it draws.</sub>
-</p>
-
-PNG, JPEG, GIF, BMP, WebP and ICO files open as pictures, an icon with each of its sizes. What is clear in a picture shows a light checkerboard. The wheel zooms, a drag moves, a double click shows all of it.
-
-`Ctrl+Shift+M` on an SVG file shows its drawing beside the text, drawn again while you write, and sharp however near you look.
-
-A picture is only read, and `Ctrl+Shift+M` shows its bytes.
+</details>
 
 ### Word and PDF files
 
+**Dark for the evening, white like paper: one click on the moon.**
+
+Real pages, a table of contents to click, links, copy. No office suite to wait for.
+
 <p align="center">
-  <img src="docs/images/docx.webp" alt="A Word document, half in the dark theme and half on white, with its table of contents at the side"><br>
-  <sub>A <code>.docx</code> file, with its table of contents. Left of the line: dark. Right: as on paper.</sub>
+  <img src="docs/images/docx.webp" alt="A Word document, half in the dark theme and half on white, with its table of contents at the side" width="100%">
 </p>
+
+<p align="center">
+  <img src="docs/images/pdf.webp" alt="A PDF, half in the dark theme and half on white" width="100%">
+</p>
+
+<details>
+<summary>All the details</summary>
 
 A `.docx` or a `.pdf` file opens with its pages one below the other, to be read. The headings are at the side: click one to go there. Links work too, also those of a table of contents on the page.
 
 The pages have the dark colours of the program, and the moon at the top turns them into white sheets of paper, as the file has them. The wheel scrolls, `Ctrl` and the wheel zooms, `Home` and `End` go to the first and the last page. Select a text with the mouse and copy it with `Ctrl+C`. In a PDF, `Ctrl+F` searches, `Alt+Left` goes back after a link, and a password is asked for when the file needs one.
 
-### A JSON file as a table
+</details>
+
+### A draw.io file as its drawing
+
+**Your network maps, without a browser.**
+
+The true shapes and pictures of draw.io, all pages, a zoom that stays sharp. And it wears your theme.
 
 <p align="center">
-  <img src="docs/images/json.webp" alt="A JSON file with its table below, one colour for each column"><br>
-  <sub>A JSON file, and its table with a colour for each column.</sub>
+  <img src="docs/images/drawio.webp" alt="A draw.io network diagram, half in the colours of the program and half in those of the file" width="100%">
 </p>
+
+<details>
+<summary>All the details</summary>
+
+A `.drawio` file opens as its drawing, with all its pages, and with the shapes and pictures of draw.io itself: network devices, clouds, racks. Drag to move, also with the wheel held down, `Ctrl` and the wheel to zoom, a double click to see all of it. It has the dark colours of the program; the moon at the top gives the colours of the file, on white. `Ctrl+Shift+M` goes to its XML and back. The drawing is only read: to change it, use draw.io.
+
+</details>
+
+### A JSON file as a table
+
+**Brackets become columns.**
+
+A colour for each column. Click a value, and you are at its place in the text.
+
+<p align="center">
+  <img src="docs/images/json.webp" alt="A JSON file with its table below, one colour for each column" width="100%">
+</p>
+
+<details>
+<summary>All the details</summary>
 
 `Ctrl+Shift+M` on a JSON file shows a table: a row for each element, a column for each name. Click a value to go to it in the text, or a value that has others inside to open its own table. The way back is at the top, or `Backspace`. Comments, commas too many and one value in each line (`.jsonl`) are read too.
 
-### The typing effect
+</details>
+
+### Pictures, SVG and GIF
+
+**An SVG that is drawn again while you write it.**
+
+PNG, JPEG, WebP, BMP, icons with all their sizes, and GIFs that move.
 
 <p align="center">
-  <img src="docs/images/typing.webp" width="592" alt="Letters that appear while they are typed"><br>
-  <sub>Recorded in the program.</sub>
+  <img src="docs/images/svg.webp" alt="An SVG text and its drawing side by side, on a light checkerboard" width="100%">
 </p>
 
-What you type fades in, what you erase fades out, and the caret glides between them. It is only a drawing: a letter is in the text as soon as you press the key. The effect comes from the SSH terminal of [RUSTY-RDC](https://github.com/SimplementJohn/RUSTY-RDC). It stops when animations are off in your system, and the View menu turns it off.
+<details>
+<summary>All the details</summary>
 
-### Tabs that come back, or not
+PNG, JPEG, GIF, BMP, WebP and ICO files open as pictures, an icon with each of its sizes. What is clear in a picture shows a light checkerboard. The wheel zooms, a drag moves, a double click shows all of it.
+
+`Ctrl+Shift+M` on an SVG file shows its drawing beside the text, drawn again while you write, and sharp however near you look.
+
+A GIF that moves plays, as often as its file says. `Space` or the button at the top stops it and lets it go on.
+
+A picture is only read, and `Ctrl+Shift+M` shows its bytes.
+
+</details>
+
+### Settings
+
+**Every kind of file opens your way.**
+
+PDF always on white? Markdown always side by side? Choose once. `Ctrl+,`, and it counts at once.
 
 <p align="center">
-  <img src="docs/images/tabs.webp" alt="The bar of the tabs with its button"><br>
-  <sub>The bar of the tabs. The button decides whether they are kept.</sub>
+  <img src="docs/images/settings.webp" alt="The page of the settings, with how each kind of file opens" width="100%">
 </p>
 
-Two buttons at the right of the bar, both on at first. With the ghost, **Do not keep tabs**, each start is a clean one. Turn it off, and your tabs come back as you left them. With the disk, [**Automatic saving**](#saving), no text is lost either way. For a shared computer, turn the disk off and leave the ghost on: then nothing is remembered, neither texts nor names of files, and a text that never had a file is gone when you close. Two limits: Windows has its own list of recent files, which LUCID-TEXT does not touch, and it asks nothing when it shuts down.
+<details>
+<summary>All the details</summary>
 
-### Saving
+`Ctrl+,` or the gear in the status bar opens them, with a search at the top. A choice counts at once.
 
-The new text is written beside the old file and takes its place only once it is complete. If another program changed the file meanwhile, LUCID-TEXT asks instead of overwriting it. If the encoding of the file lacks one of your characters, it says which one, and proposes UTF-8.
+**File types** says how each kind opens: Markdown, JSON, SVG and draw.io as text, side by side or as the preview only, and on which side the preview stands. The pages of PDF, Word and draw.io files follow the program, or are always light or always dark. For any other extension, such as `.log`, choose the word wrap and the language of the colours. In an open file, the moon and `Ctrl+Shift+M` change only that one, and a tab that comes back is as you left it.
 
-Your texts **save themselves**, as long as the disk in the bar of the tabs is on: a second after you stop typing, when you go to another program, when you close, and when Windows shuts down. It never overwrites what another program changed: the status bar tells you, and `Ctrl+S` lets you choose. A text that never had a place is kept as a draft, named after its first line: find it in **File > Open Recent**, and press `Ctrl+S` to put it where you want.
-
-### Four menus, no more
-
-<p align="center">
-  <img src="docs/images/menu.webp" alt="The File menu"><br>
-  <sub>The File menu.</sub>
-</p>
-
-The rest is in the status bar: click the encoding, the line endings or the language of the file to change them. The globe changes the language of LUCID-TEXT.
-
-It starts in the language of your computer, or in English when it does not know that one. The globe, or **View > Language**, has 35: the 24 languages of the European Union, Albanian, Belarusian, Catalan, Icelandic, Korean, Macedonian, Norwegian, Russian, Serbian, Turkish and Ukrainian. English and French are written by hand; the others are translated by AI and not yet read by native speakers. A correction is one line in [`crates/win/languages`](crates/win/languages).
+</details>
 
 ### Themes
 
+**Four moods, and real glass.**
+
+LUCID-TEXT, Light, Dark, Black. On Windows 11, add Mica, Acrylic or HyperGlass, which bends what is behind the window.
+
 <p align="center">
-  <img src="docs/images/themes.webp" alt="The same window in the themes LUCID-TEXT, Light, Dark and Black"><br>
-  <sub>LUCID-TEXT, Light, Dark and Black.</sub>
+  <img src="docs/images/themes.webp" alt="The same window in the themes LUCID-TEXT, Light, Dark and Black" width="100%">
 </p>
+
+<p align="center">
+  <img src="docs/images/glass.webp" alt="LUCID-TEXT with HyperGlass, half in the theme LUCID-TEXT and half in Light, over a striped picture" width="100%">
+</p>
+
+<details>
+<summary>All the details</summary>
 
 **View > Theme** changes the colours at once. LUCID-TEXT is the first one. In Light, documents and diagrams open on white.
 
 On Windows 11, a material can show behind the bars of each theme: Mica, Acrylic, or HyperGlass, the glass of [rustyfiles](https://github.com/gelenmedya/rustyfiles), which bends and blurs what is behind the window. The text always has a solid ground.
 
+</details>
+
+### The typing effect
+
+**Letters that land softly.**
+
+What you type fades in, and the caret glides. It never slows you down: it is only a drawing.
+
 <p align="center">
-  <img src="docs/images/glass.webp" alt="LUCID-TEXT with HyperGlass, half in the theme LUCID-TEXT and half in Light, over a striped picture"><br>
-  <sub>HyperGlass behind the bars.</sub>
+  <img src="docs/images/typing.webp" alt="Letters that appear while they are typed" width="592">
 </p>
+
+<details>
+<summary>All the details</summary>
+
+What you type fades in, what you erase fades out, and the caret glides between them. It is only a drawing: a letter is in the text as soon as you press the key. The effect comes from the SSH terminal of [RUSTY-RDC](https://github.com/SimplementJohn/RUSTY-RDC). It stops when animations are off in your system, and the View menu turns it off.
+
+</details>
+
+### Saving
+
+**Close without a second thought. Nothing is lost.**
+
+Texts save themselves, also those you never named. A file is never left half written.
+
+<p align="center">
+  <img src="docs/images/tabs.webp" alt="The bar of the tabs with its two buttons" width="100%">
+</p>
+
+<details>
+<summary>All the details</summary>
+
+The new text is written beside the old file and takes its place only once it is complete. If another program changed the file meanwhile, LUCID-TEXT asks instead of overwriting it. If the encoding of the file lacks one of your characters, it says which one, and proposes UTF-8.
+
+Your texts **save themselves**, as long as the disk in the bar of the tabs is on: a second after you stop typing, when you go to another program, when you close, and when Windows shuts down. It never overwrites what another program changed: the status bar tells you, and `Ctrl+S` lets you choose. A text that never had a place is kept as a draft, named after its first line: find it in **File > Open Recent**, and press `Ctrl+S` to put it where you want.
+
+Two buttons at the right of the bar, both on at first. With the ghost, **Do not keep tabs**, each start is a clean one. Turn it off, and your tabs come back as you left them. With the disk, [**Automatic saving**](#saving), no text is lost either way. For a shared computer, turn the disk off and leave the ghost on: then nothing is remembered, neither texts nor names of files, and a text that never had a file is gone when you close. Two limits: Windows has its own list of recent files, which LUCID-TEXT does not touch, and it asks nothing when it shuts down.
+
+</details>
+
+### Four menus, no more
+
+**Nothing to learn. 35 languages.**
+
+LUCID-TEXT speaks yours from the first start.
+
+<p align="center">
+  <img src="docs/images/menu.webp" alt="The File menu" width="100%">
+</p>
+
+<details>
+<summary>All the details</summary>
+
+The rest is in the status bar: click the encoding, the line endings or the language of the file to change them. The globe changes the language of LUCID-TEXT.
+
+It starts in the language of your computer, or in English when it does not know that one. The globe, or **View > Language**, has 35: the 24 languages of the European Union, Albanian, Belarusian, Catalan, Icelandic, Korean, Macedonian, Norwegian, Russian, Serbian, Turkish and Ukrainian. English and French are written by hand; the others are translated by AI and not yet read by native speakers. A correction is one line in [`crates/win/languages`](crates/win/languages).
+
+</details>
 
 ### In rustyfiles
 
-LUCID-TEXT can also be an add-on of the file manager [rustyfiles](https://github.com/gelenmedya/rustyfiles), once it is in its add-on store. It then takes the colours, accent, font, text size, window material and language of rustyfiles and follows them while it runs. rustyfiles installs it, updates it and removes it: LUCID-TEXT looks for no update there and opens no connection. Another theme is still yours to choose. The files `addon-x64.zip` and `addon-arm64.zip` of a release are for this store.
+**At home in your file manager.**
+
+As an add-on, it takes the look of rustyfiles, live.
 
 <p align="center">
-  <img src="docs/images/rustyfiles.webp" alt="LUCID-TEXT as an add-on, half in a dark and half in a light look of rustyfiles"><br>
-  <sub>The look of rustyfiles, changed while LUCID-TEXT runs.</sub>
+  <img src="docs/images/rustyfiles.webp" alt="LUCID-TEXT as an add-on, half in a dark and half in a light look of rustyfiles" width="100%">
 </p>
 
+<details>
+<summary>All the details</summary>
+
+LUCID-TEXT can also be an add-on of the file manager [rustyfiles](https://github.com/gelenmedya/rustyfiles), once it is in its add-on store. It then takes the colours, accent, font, text size, window material and language of rustyfiles and follows them while it runs. rustyfiles installs it, updates it and removes it: LUCID-TEXT looks for no update there and opens no connection. Another theme is still yours to choose. The files `addon-x64.zip` and `addon-arm64.zip` of a release are for this store.
+
+</details>
+
+### For your code
+
+| | |
+|---|---|
+| **Fast** | A frame costs the same for ten lines or a million: only what you see is drawn. Files are read in the background |
+| **Any text** | UTF-8, UTF-16 and Windows-1252, with LF or CRLF. Each file keeps what it has. A file that is not text is shown as bytes |
+| **Code** | Colours for many languages, several carets, search and replace with regular expressions |
+| **Quiet** | No account, no telemetry, no plugin. The only connection is the check for updates |
+
 ## Shortcuts
+| `Ctrl+,` | Settings |
+| `Space` | Stop a moving GIF, or let it go on |
 
 | File and tabs | |
 |---|---|
@@ -335,7 +423,6 @@ The only connection is the check for updates, to GitHub. No telemetry.
 - Text sits on a grid of equal cells: Arabic and other joined scripts do not look right.
 - The preview stops at 16 MB of Markdown, and its text is selected one block at a time, while you write in it.
 - A draw.io file is drawn by LUCID-TEXT itself, with the libraries of draw.io. A rare shape can be missing and is then a box, and a picture on the web is not loaded.
-- A moving GIF shows its first picture.
 - Word and PDF files are only read. A `.docx` is laid out by LUCID-TEXT itself, so a line or a page can end elsewhere than in Word. Pictures in EMF or WMF are a frame with their name, equations are plain text, and an old `.doc` does not open.
 - The JSON table stops at 64 MB and at 500 columns, and is only read: the text is changed in the text.
 - Colours follow patterns and do not understand the code: unusual code can be coloured wrongly.

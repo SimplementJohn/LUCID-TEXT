@@ -166,15 +166,28 @@ pub fn whole(bytes: &[u8]) -> Option<Loaded> {
 /// `side`: the most pixels it keeps.
 fn load_pixels(bytes: &[u8], side: u32) -> Option<Loaded> {
     let mut reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format().ok()?;
-    let mut limits = Limits::default();
-    limits.max_image_width = Some(LARGEST_SIDE);
-    limits.max_image_height = Some(LARGEST_SIDE);
-    limits.max_alloc = Some(LARGEST_DECODED);
-    reader.limits(limits);
+    reader.limits(limits());
     let mut decoder = reader.into_decoder().ok()?;
     let orientation = decoder.orientation().ok()?;
     let mut image = DynamicImage::from_decoder(decoder).ok()?;
     image.apply_orientation(orientation);
+    shown(image, side)
+}
+
+pub fn limits() -> Limits {
+    let mut limits = Limits::default();
+    limits.max_image_width = Some(LARGEST_SIDE);
+    limits.max_image_height = Some(LARGEST_SIDE);
+    limits.max_alloc = Some(LARGEST_DECODED);
+    limits
+}
+
+/// Slow. A picture of a film: like [`whole`], but without the large copy of a small one, which each of them would have.
+pub fn one_of_many(pixels: RgbaImage) -> Option<Loaded> {
+    shown(pixels.into(), WHOLE_SIDE)
+}
+
+fn shown(mut image: DynamicImage, side: u32) -> Option<Loaded> {
     let (width, height) = (image.width(), image.height());
     if width == 0 || height == 0 {
         return None;

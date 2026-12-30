@@ -57,8 +57,36 @@ pub enum Command {
     /// `None`: a solid window.
     Material(Option<ui_kit::host::Material>),
     ShowTongues,
+    ShowSettings,
+    /// The colours of the texts with this extension. `None`: found out by the program.
+    SpeakAlways(String, Option<syntax::Language>),
     /// The language of the program. `None`: the one of the system.
     Tongue(Option<win::i18n::Language>),
+}
+
+impl Command {
+    /// It changes nothing of a text: the page of the settings stays open.
+    pub fn is_setting(&self) -> bool {
+        matches!(
+            self,
+            Self::Wrap
+                | Self::Ink
+                | Self::LargerText
+                | Self::SmallerText
+                | Self::NormalText
+                | Self::CheckUpdates
+                | Self::AutomaticUpdates
+                | Self::PostponeUpdate(_)
+                | Self::HideNotice
+                | Self::SaveByItself
+                | Self::Theme(_)
+                | Self::Material(_)
+                | Self::ShowTongues
+                | Self::Tongue(_)
+                | Self::ShowSettings
+                | Self::SpeakAlways(..)
+        )
+    }
 }
 
 /// A key or the menu asks for a command.
@@ -66,7 +94,7 @@ pub enum Command {
 #[action(namespace = lucid, no_json)]
 pub struct Run(pub Command);
 
-const KEYS: [(&str, Command); 19] = [
+const KEYS: [(&str, Command); 20] = [
     ("ctrl-n", Command::New),
     ("ctrl-t", Command::New),
     ("ctrl-o", Command::Open),
@@ -76,6 +104,7 @@ const KEYS: [(&str, Command); 19] = [
     ("ctrl-f4", Command::CloseTab),
     ("ctrl-shift-t", Command::ReopenTab),
     ("ctrl-q", Command::Quit),
+    ("ctrl-,", Command::ShowSettings),
     ("ctrl-tab", Command::NextTab),
     ("ctrl-pagedown", Command::NextTab),
     ("ctrl-shift-tab", Command::PreviousTab),

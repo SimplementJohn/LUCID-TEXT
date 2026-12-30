@@ -130,6 +130,13 @@ impl Workspace {
                     this.run(Command::ShowTongues, window, cx);
                 }),
             );
+        let is_open = self.settings.is_some();
+        let settings = word("settings-button")
+            .debug_selector(|| "settings-button".into())
+            .aria_label(tr("Paramètres", "Settings"))
+            .child(gear(if is_open { theme::accent() } else { theme::status_text() }))
+            .tooltip(|_, cx| hint_view(tr("Paramètres", "Settings").into(), Some("Ctrl+,".into()), cx))
+            .on_click(cx.listener(|this, _, window, cx| this.run(Command::ShowSettings, window, cx)));
         div()
             .flex_none()
             .h(px(24.))
@@ -160,6 +167,7 @@ impl Workspace {
                     .children(preview)
                     .children(lists)
                     .child(tongue)
+                    .child(settings)
                     .child(version),
             )
     }
@@ -252,6 +260,38 @@ fn globe() -> impl IntoElement {
                 .h(px(1.))
                 .bg(theme::status_text()),
         )
+}
+
+/// A ring with teeth.
+fn gear(color: Rgba) -> impl IntoElement {
+    canvas(
+        |_, _, _| (),
+        move |bounds, (), window, _| {
+            const STEPS: usize = 64;
+            let at = |step: usize, radius: f32| {
+                let (sin, cos) = (step as f32 * std::f32::consts::TAU / STEPS as f32).sin_cos();
+                bounds.center() + point(px(radius * cos), px(radius * sin))
+            };
+            let mut path = PathBuilder::stroke(px(1.2));
+            // Eight teeth, each as wide as the gap after it.
+            let outer = |step: usize| if (step / 4).is_multiple_of(2) { 6.2 } else { 4.6 };
+            path.move_to(at(0, outer(0)));
+            for step in 1..STEPS {
+                path.line_to(at(step, outer(step)));
+            }
+            path.close();
+            path.move_to(at(0, 2.));
+            for step in 1..STEPS {
+                path.line_to(at(step, 2.));
+            }
+            path.close();
+            if let Ok(path) = path.build() {
+                window.paint_path(path, color);
+            }
+        },
+    )
+    .flex_none()
+    .size(px(14.))
 }
 
 fn word(id: &'static str) -> Stateful<Div> {

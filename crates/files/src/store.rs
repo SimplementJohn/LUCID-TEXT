@@ -1,6 +1,7 @@
 //! What the program remembers between two starts, as JSON in the folder of its settings.
 
 use std::{
+    collections::BTreeMap,
     env,
     fs::{self, File},
     io::{self, Write},
@@ -64,6 +65,35 @@ pub enum Side {
     Above,
 }
 
+/// What a tab shows of its file.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum View {
+    #[default]
+    Text,
+    /// The text and its preview.
+    Side,
+    Preview,
+}
+
+/// How the files of one kind open. `None`: as the program does without being told.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Opening {
+    pub view: Option<View>,
+    pub side: Option<Side>,
+    /// Pages as on paper, or in dark colours.
+    pub light: Option<bool>,
+}
+
+/// How the texts with one extension open.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Rule {
+    pub wrap: Option<bool>,
+    /// The name of a language for the colours.
+    pub language: Option<String>,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Preferences {
@@ -76,11 +106,12 @@ pub struct Preferences {
     /// The typing effect.
     pub ink: bool,
     pub automatic_updates: bool,
+    /// For the kinds that say nothing else.
     pub preview_side: Side,
-    /// Diagrams in the colours of their file, on white.
-    pub light_diagrams: bool,
-    /// The pages of documents as on paper.
-    pub light_pages: bool,
+    /// By the code of the kind.
+    pub openings: BTreeMap<String, Opening>,
+    /// By the extension, in small letters and without its dot.
+    pub extensions: BTreeMap<String, Rule>,
     /// The code of the one that was chosen. `None`: the one of the system.
     pub language: Option<String>,
     /// The code of the one that was chosen. `None`: the first one.
@@ -101,8 +132,8 @@ impl Default for Preferences {
             ink: true,
             automatic_updates: true,
             preview_side: Side::Right,
-            light_diagrams: false,
-            light_pages: false,
+            openings: BTreeMap::new(),
+            extensions: BTreeMap::new(),
             language: None,
             theme: None,
             material: None,
@@ -212,7 +243,15 @@ impl Store {
         let _lock = self.lock();
         let given = self.read(PREFERENCES).and_then(|mut file| file.remove("preferences"));
         let is_told = given.as_ref().is_some_and(|given| given["forget_tabs"].is_boolean());
+        let old = |name: &str| given.as_ref().is_some_and(|given| given[name] == true);
+        // Until 0.15 there was one choice for all documents, and one for diagrams.
+        let (light_pages, light_diagrams) = (old("light_pages"), old("light_diagrams"));
         let mut preferences: Preferences = given.map(lenient).unwrap_or_default();
+        for (is_light, kind) in [(light_pages, "pdf"), (light_pages, "docx"), (light_diagrams, "drawio")] {
+            if is_light {
+                preferences.openings.entry(kind.to_owned()).or_default().light = Some(true);
+            }
+        }
         // The file is lost or damaged, but tabs were kept: a default must not erase them.
         if !is_told && [SESSION, PREVIOUS].iter().any(|name| self.folder.join(name).exists()) {
             preferences.forget_tabs = false;

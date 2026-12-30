@@ -4,7 +4,7 @@
 
 # LUCID-TEXT
 
-**Un éditeur de texte très rapide, en Rust. Il montre aussi vos fichiers Markdown, Word, PDF, draw.io, JSON et vos images.**
+**Ouvrez n’importe quoi. Lisez-le comme il a été pensé. Écrivez sans attendre.**
 
 [![Test](https://github.com/SimplementJohn/LUCID-TEXT/actions/workflows/test.yml/badge.svg)](https://github.com/SimplementJohn/LUCID-TEXT/actions/workflows/test.yml)
 [![Release](https://img.shields.io/github/v/release/SimplementJohn/LUCID-TEXT?color=f9ae58)](https://github.com/SimplementJohn/LUCID-TEXT/releases/latest)
@@ -18,31 +18,30 @@
 
 [Installer](#installer) · [Fonctions](#fonctions) · [Raccourcis](#raccourcis) · [Mises à jour](#mises-à-jour) · [Limites](#limites) · [Compiler](#compiler) · [English](README.md)
 
-<a href="https://github.com/SimplementJohn/LUCID-TEXT/releases/latest"><img src="docs/images/hero.webp" alt="Trois fenêtres de LUCID-TEXT : un fichier Markdown avec son aperçu, un tableau JSON et un schéma draw.io" width="100%"></a><br>
-<sub>Un fichier Markdown et son aperçu. Derrière : un fichier JSON en tableau, et un schéma draw.io.</sub>
+<a href="https://github.com/SimplementJohn/LUCID-TEXT/releases/latest"><img src="docs/images/hero.webp" alt="Trois fenêtres de LUCID-TEXT : un fichier Markdown et son aperçu, un tableau JSON et un schéma draw.io" width="100%"></a>
 
 </div>
 
-Parfois il faut un bloc-notes tout de suite, parfois on lit un long `.md`. LUCID-TEXT fait les deux dans une petite fenêtre, avec quatre menus : Fichier, Édition, Affichage, Aide.
+Un bloc-notes léger comme une feuille, et un lecteur pour presque tout ce qui traîne sur votre bureau. Texte, code, Markdown, Word, PDF, draw.io, JSON, SVG, images, GIF : **une petite fenêtre, quatre menus, aucun compte.**
 
-## En un coup d'œil
+## Une fenêtre, tous les fichiers
 
-Ouvrez un fichier, voyez ce qu'il est. Le trait orange sépare les deux aspects d'une page : sombre comme le programme, ou blanche comme une feuille. **La lune** passe de l'un à l'autre.
+Double-cliquez. Il est là, tel qu’il est, dans les couleurs que vous avez choisies.
+
+<p align="center">
+  <img src="docs/images/show.webp" alt="La même fenêtre avec des fichiers Markdown, Word, PDF, draw.io, JSON et SVG, l’un après l’autre" width="900">
+</p>
 
 <table>
 <tr>
-<td width="50%" align="center"><a href="#fichiers-word-et-pdf"><img src="docs/images/docx.webp" alt="Word: Pages, tableaux, graphiques, sommaire à cliquer"></a><br><b>Word</b><br><sub>Pages, tableaux, graphiques, sommaire à cliquer</sub></td>
-<td width="50%" align="center"><a href="#fichiers-word-et-pdf"><img src="docs/images/pdf.webp" alt="PDF: Recherche, copie, liens et sommaire"></a><br><b>PDF</b><br><sub>Recherche, copie, liens et sommaire</sub></td>
-</tr>
-<tr>
-<td width="50%" align="center"><a href="#un-fichier-drawio-en-schéma"><img src="docs/images/drawio.webp" alt="draw.io: Les vraies formes, toutes les pages"></a><br><b>draw.io</b><br><sub>Les vraies formes, toutes les pages</sub></td>
-<td width="50%" align="center"><a href="#un-fichier-json-en-tableau"><img src="docs/images/json.webp" alt="JSON: Un tableau, une couleur par colonne"></a><br><b>JSON</b><br><sub>Un tableau, une couleur par colonne</sub></td>
-</tr>
-<tr>
-<td width="50%" align="center"><a href="#images-et-svg"><img src="docs/images/svg.webp" alt="SVG et images: Redessiné pendant que vous écrivez"></a><br><b>SVG et images</b><br><sub>Redessiné pendant que vous écrivez</sub></td>
-<td width="50%" align="center"><a href="#markdown-à-côté-du-texte"><img src="docs/images/write.webp" alt="Markdown: Écrivez dans le texte, ou dans l'aperçu lui-même"></a><br><b>Markdown</b><br><sub>Écrivez dans le texte, ou dans l'aperçu lui-même</sub></td>
+<td width="25%" align="center"><h3>0,4 s</h3><sub>jusqu’à la première image</sub></td>
+<td width="25%" align="center"><h3>0,13 s</h3><sub>pour lire un fichier de 100 Mo</sub></td>
+<td width="25%" align="center"><h3>0,3 ms</h3><sub>pour y taper une lettre</sub></td>
+<td width="25%" align="center"><h3>0</h3><sub>compte, pisteur, extension</sub></td>
 </tr>
 </table>
+
+<sub>Mesuré sur l’ordinateur Windows 11 du mainteneur, avec la version publiée. Le démarrage est surtout celui du pilote graphique.</sub>
 
 > [!NOTE]
 > LUCID-TEXT est un projet indépendant, sans lien avec Sublime HQ. Il ne contient aucun fichier, icône ou code du programme Sublime Text. Toutes les images montrent des textes inventés.
@@ -79,35 +78,22 @@ Le programme n'a pas de signature Authenticode : Windows peut afficher « Window
 
 ## Fonctions
 
-| | |
-|---|---|
-| **Rapide** | Une image coûte autant pour dix lignes que pour un million : seul ce que vous voyez est dessiné. Les fichiers sont lus en arrière-plan |
-| **Tout texte** | UTF-8, UTF-16 et Windows-1252, en LF ou CRLF. Chaque fichier garde les siens. Un fichier qui n'est pas du texte est montré en octets |
-| **Images** | Les fichiers [PNG, JPEG, ICO, SVG](#images-et-svg) et [draw.io](#un-fichier-drawio-en-schéma) sont montrés tels qu'ils sont |
-| **Documents** | Les fichiers [Word et PDF](#fichiers-word-et-pdf) avec leurs pages et leur sommaire, en sombre ou sur blanc |
-| **Markdown** | [Aperçu](#markdown-à-côté-du-texte) à côté du texte, seul, ou pas du tout |
-| **Onglets** | Ils [reviennent](#des-onglets-qui-reviennent-ou-pas), avec les textes jamais enregistrés. Ou chaque lancement est propre : un bouton |
-| **Enregistrer** | `Ctrl+S`, tout de suite et sans question, [et jamais une moitié de fichier](#enregistrer) |
-| **Écrire** | Les lettres [apparaissent en douceur](#leffet-décriture), et le curseur glisse |
-| **Code** | Des couleurs pour de nombreux langages, plusieurs curseurs, recherche et remplacement avec expressions régulières |
-| **Thèmes** | [Quatre](#thèmes), du blanc au noir |
-| **Discret** | Ni compte, ni télémétrie, ni extension. 35 langues, comme votre système |
-
-Mesuré sur le PC Windows 11 du mainteneur, avec la version finale :
-
-| | |
-|---|---|
-| Du lancement à la première image | environ 0,4 s, surtout pour ouvrir le pilote graphique |
-| Lire un fichier texte de 100 Mo | 0,13 s |
-| Y taper une lettre, changement et dessin | 0,3 ms |
-| L'enregistrer | 0,16 s |
-
 ### Markdown à côté du texte
 
+**Écrivez à gauche. Voyez à droite. Ou écrivez dans l’aperçu même.**
+
+`Ctrl+Maj+M`, et la page apparaît à côté de vos mots. Tableaux, tâches, code en couleurs : tout est en direct.
+
 <p align="center">
-  <img src="docs/images/markdown.webp" alt="Un texte Markdown et son aperçu côte à côte"><br>
-  <sub>Le texte à gauche, son aperçu à droite.</sub>
+  <img src="docs/images/markdown.webp" alt="Un texte Markdown et son aperçu côte à côte" width="100%">
 </p>
+
+<p align="center">
+  <img src="docs/images/write.webp" alt="Un texte Markdown, son aperçu dessous, et un bloc en cours d’écriture dans l’aperçu" width="100%">
+</p>
+
+<details>
+<summary>Tous les détails</summary>
 
 `Ctrl+Maj+M` passe du texte aux deux côte à côte, puis à l'aperçu seul, et revient. Les deux côtés défilent ensemble. Les tableaux, les listes de tâches et les blocs de code en couleurs sont montrés, ainsi que les images de votre ordinateur. Une image du web n'est pas chargée : son serveur saurait que vous avez ouvert le texte.
 
@@ -115,112 +101,212 @@ Cliquez un bloc de l'aperçu pour **y écrire** : son Markdown s'affiche à sa p
 
 Glissez la poignée en haut de l'aperçu pour le placer **à droite, dessous, à gauche ou dessus** : la place qu'il prendra est montrée. Un clic sur la poignée passe de droite à dessous.
 
-<p align="center">
-  <img src="docs/images/write.webp" alt="Un texte Markdown avec son aperçu dessous, et un bloc en cours d'écriture dans l'aperçu"><br>
-  <sub>L'aperçu sous le texte, et un bloc en cours d'écriture.</sub>
-</p>
-
-### Un fichier draw.io en schéma
-
-<p align="center">
-  <img src="docs/images/drawio.webp" alt="Un schéma réseau draw.io affiché dans l'éditeur"><br>
-  <sub>Un fichier <code>.drawio</code>. À gauche du trait : les couleurs du programme. À droite : celles du fichier.</sub>
-</p>
-
-Un fichier `.drawio` s'ouvre en schéma, avec toutes ses pages, et avec les formes et les images de draw.io lui-même : appareils réseau, nuages, baies. Glissez pour vous déplacer, aussi avec la molette enfoncée, `Ctrl` et la molette pour zoomer, double-clic pour tout voir. Il prend les couleurs sombres du programme ; la lune en haut rend celles du fichier, sur blanc. `Ctrl+Maj+M` passe à son XML et revient. Le schéma se lit seulement : pour le changer, utilisez draw.io.
-
-### Images et SVG
-
-<p align="center">
-  <img src="docs/images/svg.webp" alt="Un texte SVG et son dessin côte à côte, sur un damier clair"><br>
-  <sub>Un texte SVG, et ce qu'il dessine.</sub>
-</p>
-
-Les fichiers PNG, JPEG, GIF, BMP, WebP et ICO s'ouvrent en image, une icône avec chacune de ses tailles. Ce qui est transparent laisse voir un damier clair. La molette zoome, un glissement déplace, un double-clic montre tout.
-
-`Ctrl+Maj+M` sur un fichier SVG montre son dessin à côté du texte, redessiné pendant que vous écrivez, et net même de très près.
-
-Une image se lit seulement, et `Ctrl+Maj+M` montre ses octets.
+</details>
 
 ### Fichiers Word et PDF
 
+**Sombres le soir, blancs comme une feuille : un clic sur la lune.**
+
+De vraies pages, un sommaire à cliquer, des liens, la copie. Aucune suite bureautique à attendre.
+
 <p align="center">
-  <img src="docs/images/docx.webp" alt="Un document Word, moitié dans le thème sombre, moitié sur blanc, avec son sommaire sur le côté"><br>
-  <sub>Un fichier <code>.docx</code>, avec son sommaire. À gauche du trait : sombre. À droite : comme sur papier.</sub>
+  <img src="docs/images/docx.webp" alt="Un document Word, moitié sombre et moitié sur blanc, avec son sommaire sur le côté" width="100%">
 </p>
+
+<p align="center">
+  <img src="docs/images/pdf.webp" alt="Un PDF, moitié sombre et moitié sur blanc" width="100%">
+</p>
+
+<details>
+<summary>Tous les détails</summary>
 
 Un fichier `.docx` ou `.pdf` s'ouvre avec ses pages l'une sous l'autre, pour être lu. Les titres sont sur le côté : cliquez-en un pour y aller. Les liens marchent aussi, même ceux d'un sommaire dans la page.
 
 Les pages prennent les couleurs sombres du programme, et la lune en haut en fait des feuilles blanches, comme dans le fichier. La molette fait défiler, `Ctrl` et la molette zoome, `Début` et `Fin` vont à la première et à la dernière page. Sélectionnez un texte à la souris et copiez-le avec `Ctrl+C`. Dans un PDF, `Ctrl+F` cherche, `Alt+Gauche` revient après un lien, et un mot de passe est demandé si le fichier en a un.
 
-### Un fichier JSON en tableau
+</details>
+
+### Un fichier draw.io en schéma
+
+**Vos plans réseau, sans navigateur.**
+
+Les vraies formes et images de draw.io, toutes les pages, un zoom toujours net. Et il porte votre thème.
 
 <p align="center">
-  <img src="docs/images/json.webp" alt="Un fichier JSON avec son tableau dessous, une couleur par colonne"><br>
-  <sub>Un fichier JSON, et son tableau avec une couleur par colonne.</sub>
+  <img src="docs/images/drawio.webp" alt="Un schéma réseau draw.io, moitié dans les couleurs du programme et moitié dans celles du fichier" width="100%">
 </p>
+
+<details>
+<summary>Tous les détails</summary>
+
+Un fichier `.drawio` s'ouvre en schéma, avec toutes ses pages, et avec les formes et les images de draw.io lui-même : appareils réseau, nuages, baies. Glissez pour vous déplacer, aussi avec la molette enfoncée, `Ctrl` et la molette pour zoomer, double-clic pour tout voir. Il prend les couleurs sombres du programme ; la lune en haut rend celles du fichier, sur blanc. `Ctrl+Maj+M` passe à son XML et revient. Le schéma se lit seulement : pour le changer, utilisez draw.io.
+
+</details>
+
+### Un fichier JSON en tableau
+
+**Les accolades deviennent des colonnes.**
+
+Une couleur par colonne. Cliquez une valeur, et vous êtes à sa place dans le texte.
+
+<p align="center">
+  <img src="docs/images/json.webp" alt="Un fichier JSON et son tableau dessous, une couleur par colonne" width="100%">
+</p>
+
+<details>
+<summary>Tous les détails</summary>
 
 `Ctrl+Maj+M` sur un fichier JSON montre un tableau : une ligne par élément, une colonne par nom. Cliquez une valeur pour y aller dans le texte, ou une valeur qui en contient d'autres pour ouvrir son propre tableau. Le retour est en haut, ou avec `Retour arrière`. Les commentaires, les virgules en trop et une valeur par ligne (`.jsonl`) sont lus aussi.
 
-### L'effet d'écriture
+</details>
+
+### Images, SVG et GIF
+
+**Un SVG redessiné pendant que vous l’écrivez.**
+
+PNG, JPEG, WebP, BMP, icônes dans toutes leurs tailles, et des GIF qui bougent.
 
 <p align="center">
-  <img src="docs/images/typing.webp" width="592" alt="Des lettres qui apparaissent pendant la frappe"><br>
-  <sub>Enregistré dans le programme.</sub>
+  <img src="docs/images/svg.webp" alt="Un texte SVG et son dessin côte à côte, sur un damier clair" width="100%">
 </p>
 
-Ce que vous tapez apparaît en douceur, ce que vous effacez s'en va de même, et le curseur glisse. Ce n'est qu'un dessin : une lettre est dans le texte dès que la touche est pressée. L'effet vient du terminal SSH de [RUSTY-RDC](https://github.com/SimplementJohn/RUSTY-RDC). Il s'arrête quand les animations sont désactivées dans votre système, et le menu Affichage le coupe.
+<details>
+<summary>Tous les détails</summary>
 
-### Des onglets qui reviennent, ou pas
+Les fichiers PNG, JPEG, GIF, BMP, WebP et ICO s'ouvrent en image, une icône avec chacune de ses tailles. Ce qui est transparent laisse voir un damier clair. La molette zoome, un glissement déplace, un double-clic montre tout.
+
+`Ctrl+Maj+M` sur un fichier SVG montre son dessin à côté du texte, redessiné pendant que vous écrivez, et net même de très près.
+
+Un GIF animé est joué, autant de fois que son fichier le dit. `Espace` ou le bouton en haut l'arrête et le relance.
+
+Une image se lit seulement, et `Ctrl+Maj+M` montre ses octets.
+
+</details>
+
+### Paramètres
+
+**Chaque type de fichier s’ouvre à votre façon.**
+
+Les PDF toujours sur blanc ? Le Markdown toujours côte à côte ? Choisissez une fois. `Ctrl+,`, et c’est appliqué aussitôt.
 
 <p align="center">
-  <img src="docs/images/tabs.webp" alt="La barre des onglets avec son bouton"><br>
-  <sub>La barre des onglets. Le bouton décide s’ils sont gardés.</sub>
+  <img src="docs/images/settings.webp" alt="La page des paramètres, avec la façon d’ouvrir chaque type de fichier" width="100%">
 </p>
 
-Deux boutons à droite de la barre, activés au départ. Avec le fantôme, **Ne pas garder les onglets**, chaque lancement est propre. Éteignez-le, et vos onglets reviennent comme vous les avez laissés. Avec la disquette, l'[**enregistrement automatique**](#enregistrer), aucun texte n'est perdu dans les deux cas. Sur un ordinateur partagé, éteignez la disquette et laissez le fantôme : rien n'est alors retenu, ni texte ni nom de fichier, et un texte qui n'a jamais eu de fichier disparaît à la fermeture. Deux limites : Windows tient sa propre liste de fichiers récents, que LUCID-TEXT ne touche pas, et rien n'est demandé quand Windows s'arrête.
+<details>
+<summary>Tous les détails</summary>
 
-### Enregistrer
+`Ctrl+,` ou la roue dentée de la barre d'état les ouvre, avec une recherche en haut. Un choix compte tout de suite.
 
-Le nouveau texte est écrit à côté de l'ancien fichier et ne prend sa place qu'une fois complet. Si un autre programme a changé le fichier entre-temps, LUCID-TEXT demande au lieu de l'écraser. Si l'encodage du fichier n'a pas l'un de vos caractères, il dit lequel et propose l'UTF-8.
+**Types de fichiers** dit comment s'ouvre chacun : Markdown, JSON, SVG et draw.io en texte, côte à côte ou en aperçu seul, et de quel côté va l'aperçu. Les pages des fichiers PDF, Word et draw.io suivent le programme, ou restent toujours claires ou toujours sombres. Pour toute autre extension, comme `.log`, choisissez le retour à la ligne et le langage des couleurs. Dans un fichier ouvert, la lune et `Ctrl+Maj+M` ne changent que lui, et un onglet qui revient est comme vous l'avez laissé.
 
-Vos textes **s'enregistrent seuls**, tant que la disquette de la barre des onglets est activée : une seconde après la frappe, quand vous passez à un autre programme, à la fermeture, et quand Windows s'arrête. Ce qu'un autre programme a changé n'est jamais écrasé : la barre d'état le dit, et `Ctrl+S` laisse choisir. Un texte sans emplacement est gardé en brouillon, nommé d'après sa première ligne : il est dans **Fichier > Récents**, et `Ctrl+S` le range où vous voulez.
-
-### Quatre menus, pas plus
-
-<p align="center">
-  <img src="docs/images/menu.webp" alt="Le menu Fichier"><br>
-  <sub>Le menu Fichier.</sub>
-</p>
-
-Le reste est dans la barre d'état : cliquez l'encodage, les fins de ligne ou le langage du fichier pour les changer. Le globe change la langue de LUCID-TEXT.
-
-Il démarre dans la langue de votre ordinateur, ou en anglais s'il ne la connaît pas. Le globe, ou **Affichage > Langue**, en propose 35 : les 24 langues de l'Union européenne, l'albanais, le biélorusse, le catalan, le coréen, l'islandais, le macédonien, le norvégien, le russe, le serbe, le turc et l'ukrainien. Le français et l'anglais sont écrits à la main ; les autres sont traduits par IA et pas encore relus par des personnes dont c'est la langue. Une correction, c'est une ligne dans [`crates/win/languages`](crates/win/languages).
+</details>
 
 ### Thèmes
 
+**Quatre ambiances, et du vrai verre.**
+
+LUCID-TEXT, Clair, Sombre, Noir. Sous Windows 11, ajoutez Mica, Acrylique ou HyperGlass, qui courbe ce qui est derrière la fenêtre.
+
 <p align="center">
-  <img src="docs/images/themes.webp" alt="La même fenêtre dans les thèmes LUCID-TEXT, Clair, Sombre et Noir"><br>
-  <sub>LUCID-TEXT, Clair, Sombre et Noir.</sub>
+  <img src="docs/images/themes.webp" alt="La même fenêtre dans les thèmes LUCID-TEXT, Clair, Sombre et Noir" width="100%">
 </p>
+
+<p align="center">
+  <img src="docs/images/glass.webp" alt="LUCID-TEXT avec HyperGlass, moitié dans le thème LUCID-TEXT et moitié en Clair, devant une image rayée" width="100%">
+</p>
+
+<details>
+<summary>Tous les détails</summary>
 
 **Affichage > Thème** change les couleurs tout de suite. LUCID-TEXT est celui du départ. En Clair, les documents et les schémas s'ouvrent sur blanc.
 
 Sous Windows 11, une matière peut se voir derrière les barres de chaque thème : Mica, Acrylique, ou HyperGlass, le verre de [rustyfiles](https://github.com/gelenmedya/rustyfiles), qui courbe et floute ce qui est derrière la fenêtre. Le texte garde toujours un fond uni.
 
+</details>
+
+### L'effet d'écriture
+
+**Des lettres qui se posent en douceur.**
+
+Ce que vous tapez apparaît en fondu, et le curseur glisse. Rien ne vous ralentit : ce n’est qu’un dessin.
+
 <p align="center">
-  <img src="docs/images/glass.webp" alt="LUCID-TEXT avec HyperGlass, moitié dans le thème LUCID-TEXT et moitié en Clair, devant une image rayée"><br>
-  <sub>HyperGlass derrière les barres.</sub>
+  <img src="docs/images/typing.webp" alt="Des lettres qui apparaissent pendant la frappe" width="592">
 </p>
+
+<details>
+<summary>Tous les détails</summary>
+
+Ce que vous tapez apparaît en douceur, ce que vous effacez s'en va de même, et le curseur glisse. Ce n'est qu'un dessin : une lettre est dans le texte dès que la touche est pressée. L'effet vient du terminal SSH de [RUSTY-RDC](https://github.com/SimplementJohn/RUSTY-RDC). Il s'arrête quand les animations sont désactivées dans votre système, et le menu Affichage le coupe.
+
+</details>
+
+### Enregistrer
+
+**Fermez sans y penser. Rien n’est perdu.**
+
+Les textes s’enregistrent seuls, même ceux que vous n’avez jamais nommés. Un fichier n’est jamais laissé à moitié écrit.
+
+<p align="center">
+  <img src="docs/images/tabs.webp" alt="La barre des onglets avec ses deux boutons" width="100%">
+</p>
+
+<details>
+<summary>Tous les détails</summary>
+
+Le nouveau texte est écrit à côté de l'ancien fichier et ne prend sa place qu'une fois complet. Si un autre programme a changé le fichier entre-temps, LUCID-TEXT demande au lieu de l'écraser. Si l'encodage du fichier n'a pas l'un de vos caractères, il dit lequel et propose l'UTF-8.
+
+Vos textes **s'enregistrent seuls**, tant que la disquette de la barre des onglets est activée : une seconde après la frappe, quand vous passez à un autre programme, à la fermeture, et quand Windows s'arrête. Ce qu'un autre programme a changé n'est jamais écrasé : la barre d'état le dit, et `Ctrl+S` laisse choisir. Un texte sans emplacement est gardé en brouillon, nommé d'après sa première ligne : il est dans **Fichier > Récents**, et `Ctrl+S` le range où vous voulez.
+
+Deux boutons à droite de la barre, activés au départ. Avec le fantôme, **Ne pas garder les onglets**, chaque lancement est propre. Éteignez-le, et vos onglets reviennent comme vous les avez laissés. Avec la disquette, l'[**enregistrement automatique**](#enregistrer), aucun texte n'est perdu dans les deux cas. Sur un ordinateur partagé, éteignez la disquette et laissez le fantôme : rien n'est alors retenu, ni texte ni nom de fichier, et un texte qui n'a jamais eu de fichier disparaît à la fermeture. Deux limites : Windows tient sa propre liste de fichiers récents, que LUCID-TEXT ne touche pas, et rien n'est demandé quand Windows s'arrête.
+
+</details>
+
+### Quatre menus, pas plus
+
+**Rien à apprendre. 35 langues.**
+
+LUCID-TEXT parle la vôtre dès le premier lancement.
+
+<p align="center">
+  <img src="docs/images/menu.webp" alt="Le menu Fichier" width="100%">
+</p>
+
+<details>
+<summary>Tous les détails</summary>
+
+Le reste est dans la barre d'état : cliquez l'encodage, les fins de ligne ou le langage du fichier pour les changer. Le globe change la langue de LUCID-TEXT.
+
+Il démarre dans la langue de votre ordinateur, ou en anglais s'il ne la connaît pas. Le globe, ou **Affichage > Langue**, en propose 35 : les 24 langues de l'Union européenne, l'albanais, le biélorusse, le catalan, le coréen, l'islandais, le macédonien, le norvégien, le russe, le serbe, le turc et l'ukrainien. Le français et l'anglais sont écrits à la main ; les autres sont traduits par IA et pas encore relus par des personnes dont c'est la langue. Une correction, c'est une ligne dans [`crates/win/languages`](crates/win/languages).
+
+</details>
 
 ### Dans rustyfiles
 
-LUCID-TEXT peut aussi être un module du gestionnaire de fichiers [rustyfiles](https://github.com/gelenmedya/rustyfiles), dès qu'il est dans sa boutique. Il prend alors ses couleurs, son accent, sa police, la taille de ses textes, la matière de ses fenêtres et sa langue, et les suit en direct. rustyfiles l'installe, le met à jour et le retire : LUCID-TEXT n'y cherche aucune mise à jour et n'ouvre aucune connexion. Un autre thème reste possible. Les fichiers `addon-x64.zip` et `addon-arm64.zip` d'une version sont pour cette boutique.
+**Chez lui dans votre gestionnaire de fichiers.**
+
+En module, il prend l’apparence de rustyfiles, en direct.
 
 <p align="center">
-  <img src="docs/images/rustyfiles.webp" alt="LUCID-TEXT en module, moitié dans une apparence sombre et moitié dans une apparence claire de rustyfiles"><br>
-  <sub>L'apparence de rustyfiles, changée pendant que LUCID-TEXT tourne.</sub>
+  <img src="docs/images/rustyfiles.webp" alt="LUCID-TEXT en module, moitié dans une apparence sombre et moitié dans une apparence claire de rustyfiles" width="100%">
 </p>
+
+<details>
+<summary>Tous les détails</summary>
+
+LUCID-TEXT peut aussi être un module du gestionnaire de fichiers [rustyfiles](https://github.com/gelenmedya/rustyfiles), dès qu'il est dans sa boutique. Il prend alors ses couleurs, son accent, sa police, la taille de ses textes, la matière de ses fenêtres et sa langue, et les suit en direct. rustyfiles l'installe, le met à jour et le retire : LUCID-TEXT n'y cherche aucune mise à jour et n'ouvre aucune connexion. Un autre thème reste possible. Les fichiers `addon-x64.zip` et `addon-arm64.zip` d'une version sont pour cette boutique.
+
+</details>
+
+### Pour votre code
+
+| | |
+|---|---|
+| **Rapide** | Une image coûte autant pour dix lignes que pour un million : seul ce que vous voyez est dessiné. Les fichiers sont lus en arrière-plan |
+| **Tout texte** | UTF-8, UTF-16 et Windows-1252, en LF ou CRLF. Chaque fichier garde ce qu'il a. Un fichier qui n'est pas du texte est montré en octets |
+| **Code** | Des couleurs pour beaucoup de langages, plusieurs curseurs, recherche et remplacement par expressions régulières |
+| **Discret** | Aucun compte, aucune télémétrie, aucune extension. La seule connexion est la recherche de mises à jour |
 
 ## Raccourcis
 
@@ -231,6 +317,8 @@ LUCID-TEXT peut aussi être un module du gestionnaire de fichiers [rustyfiles](h
 | `Ctrl+W`, `Ctrl+Maj+T` | Fermer l'onglet, rouvrir l'onglet fermé |
 | `Ctrl+Tab`, `Ctrl+Maj+Tab` | Onglet suivant, précédent |
 | `Ctrl+Maj+M` | Texte, côte à côte, aperçu (un tableau pour du JSON, un dessin pour draw.io et SVG) |
+| `Ctrl+,` | Paramètres |
+| `Espace` | Arrêter un GIF animé, ou le relancer |
 | `Alt+Z` | Retour à la ligne |
 | `Ctrl++`, `Ctrl+-`, `Ctrl+0` | Agrandir, réduire, taille normale |
 | `Ctrl+F`, `F3`, `Maj+F3` | Rechercher, suivant, précédent |
@@ -272,7 +360,6 @@ La seule connexion est la recherche de mises à jour, vers GitHub. Aucune télé
 - Une ligne de plus de 4 096 octets n'a pas de couleurs. PowerShell n'en a pas encore non plus.
 - Le texte suit une grille de cases égales : l'arabe et les autres écritures liées s'affichent mal.
 - Un fichier draw.io est dessiné par LUCID-TEXT lui-même, avec les bibliothèques de draw.io. Une forme rare peut manquer et devient alors un rectangle, et une image du web n'est pas chargée.
-- Un GIF animé montre sa première image.
 - Les fichiers Word et PDF se lisent seulement. Un `.docx` est mis en page par LUCID-TEXT lui-même : une ligne ou une page peut finir ailleurs que dans Word. Les images EMF ou WMF deviennent un cadre avec leur nom, les équations sont en texte simple, et un ancien `.doc` ne s'ouvre pas.
 - Le tableau JSON s'arrête à 64 Mo et à 500 colonnes, et se lit seulement : le texte se change dans le texte.
 - L'aperçu s'arrête à 16 Mo de Markdown, et son texte se sélectionne un bloc à la fois, quand vous y écrivez.

@@ -58,10 +58,20 @@ fn nearest(x: f32, y: f32) -> Side {
 }
 
 impl Workspace {
+    /// Where the preview of the tab is.
+    pub fn side(&self, cx: &App) -> Side {
+        let kind = self.active().and_then(|document| document.kind(cx));
+        kind.and_then(|kind| self.opening(kind).side)
+            .unwrap_or(self.preferences.preview_side)
+    }
+
     fn move_preview(&mut self, side: Side, cx: &mut Context<Self>) {
         self.landing = None;
-        if self.preferences.preview_side != side {
-            self.preferences.preview_side = side;
+        if self.side(cx) != side {
+            match self.active().and_then(|document| document.kind(cx)) {
+                Some(kind) => self.preferences.openings.entry(kind.code().into()).or_default().side = Some(side),
+                None => self.preferences.preview_side = side,
+            }
             self.save_preferences(cx);
         }
         cx.notify();
@@ -95,7 +105,7 @@ impl Workspace {
                 })
                 .on_drag(Moved, |_, _, _, cx| cx.new(|_| Ghost))
                 .on_click(cx.listener(|this, _, _, cx| {
-                    let next = match this.preferences.preview_side {
+                    let next = match this.side(cx) {
                         Side::Below => Side::Right,
                         _ => Side::Below,
                     };

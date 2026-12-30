@@ -7,6 +7,7 @@ mod document;
 mod docx;
 mod drawio;
 mod dusk;
+mod film;
 mod hex;
 mod html;
 mod json;

@@ -38,6 +38,43 @@ def framed(picture: Image.Image) -> Image.Image:
     return Image.alpha_composite(result, top)
 
 
+def lit(size: tuple[int, int], glows: list[tuple[float, float, float, tuple[int, int, int]]]) -> Image.Image:
+    """A night sky with soft lights: x, y and radius as parts of the size, and a colour."""
+    width, height = size
+    # Drawn small: nobody sees it in something so soft, and it is quick.
+    small = Image.new("RGB", (width // 8, height // 8), (17, 20, 27))
+    for x, y, radius, colour in glows:
+        light = Image.new("L", small.size)
+        x, y, radius = x * small.width, y * small.height, radius * small.width
+        ImageDraw.Draw(light).ellipse((x - radius, y - radius, x + radius, y + radius), fill=150)
+        light = light.filter(ImageFilter.GaussianBlur(radius * 0.55))
+        small.paste(Image.new("RGB", small.size, colour), (0, 0), light)
+    result = small.resize(size, Image.BICUBIC).convert("RGBA")
+    # Without some grain, so few dark colours show as steps.
+    grain = Image.effect_noise(size, 9).point(lambda value: 255 if value > 128 else 0)
+    result.alpha_composite(Image.merge("RGBA", [grain, grain, grain, Image.new("L", size, 5)]))
+    return result
+
+
+def rounded(picture: Image.Image, radius: int) -> Image.Image:
+    mask = Image.new("L", (picture.width * 4, picture.height * 4))
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, mask.width - 1, mask.height - 1), radius * 4, fill=255)
+    result = picture.convert("RGBA")
+    result.putalpha(mask.resize(picture.size, Image.LANCZOS))
+    return result
+
+
+ORANGE, BLUE, VIOLET, GREEN = (240, 120, 40), (40, 110, 190), (120, 70, 190), (40, 140, 110)
+
+
+def staged(picture: Image.Image, first: tuple[int, int, int], second: tuple[int, int, int], room: int = 72) -> Image.Image:
+    """The window on a stage with two lights."""
+    size = (picture.width + 2 * room, picture.height + 2 * room)
+    result = lit(size, [(0.08, 0.05, 0.3, first), (0.95, 0.95, 0.34, second)])
+    result.alpha_composite(framed(picture), (room - ROOM, room - ROOM))
+    return rounded(result, 24)
+
+
 def halves(dark: Image.Image, light: Image.Image) -> Image.Image:
     """Dark on the left of a slanted line, light on the right."""
     width, height = dark.size
@@ -52,14 +89,29 @@ def halves(dark: Image.Image, light: Image.Image) -> Image.Image:
 
 
 def hero(front: Image.Image, left: Image.Image, right: Image.Image) -> Image.Image:
-    size = (1640, 940)
-    result = Image.new("RGBA", size)
-    for picture, scale, at in ((left, 0.8, (0, 20)), (right, 0.8, (size[0] - 878, 20)), (front, 1, None)):
+    size = (1760, 1060)
+    result = lit(size, [(0.12, 0.1, 0.26, ORANGE), (0.9, 0.2, 0.26, VIOLET), (0.6, 1.0, 0.3, BLUE)])
+    for picture, scale, at in ((left, 0.82, (40, 50)), (right, 0.82, (-40, 50)), (front, 1.08, None)):
         picture = framed(picture)
         picture = picture.resize((round(picture.width * scale), round(picture.height * scale)), Image.LANCZOS)
-        place = at or ((size[0] - picture.width) // 2, size[1] - picture.height)
-        result.alpha_composite(picture, (min(place[0], size[0] - picture.width), place[1]))
-    return result
+        x, y = at or ((size[0] - picture.width) // 2, size[1] - picture.height - 24)
+        result.alpha_composite(picture, (x if x >= 0 else size[0] - picture.width + x, y))
+    return rounded(result, 28)
+
+
+def show(pictures: list[Image.Image]) -> None:
+    """One window that becomes the next kind of file, again and again."""
+    pictures = [picture.convert("RGB").resize((900, round(picture.height * 900 / picture.width)), Image.LANCZOS) for picture in pictures]
+    frames, lengths = [], []
+    for picture, following in zip(pictures, pictures[1:] + pictures[:1]):
+        frames.append(picture)
+        lengths.append(2000)
+        for step in range(1, 7):
+            frames.append(Image.blend(picture, following, step / 7))
+            lengths.append(45)
+    frames[0].save(
+        IMAGES / "show.webp", save_all=True, append_images=frames[1:], duration=lengths, loop=0, quality=80, method=6
+    )
 
 
 def bands(pictures: list[Image.Image]) -> Image.Image:
@@ -102,16 +154,31 @@ def main() -> None:
         picture.save(IMAGES / f"{name}.webp", quality=92, method=6)
 
     save("hero", hero(shot["side"], shot["json"], shot["drawio"]))
+    show([shot[name] for name in ("side", "docx", "pdf-light", "drawio", "json", "svg")])
+    lights = {
+        "docx": (BLUE, VIOLET),
+        "pdf": (ORANGE, VIOLET),
+        "drawio": (GREEN, BLUE),
+        "rusty": (VIOLET, BLUE),
+        "glass": (ORANGE, BLUE),
+    }
     for name in ("docx", "pdf", "drawio"):
-        save(name, framed(halves(shot[name], shot[f"{name}-light"])))
-    save("rustyfiles", framed(halves(shot["rusty-dark"], shot["rusty-light"])))
-    save("glass", framed(halves(shot["glass-dark"], shot["glass-light"])))
-    for name, source in (("markdown", "side"), ("write", "write"), ("json", "json"), ("svg", "svg"), ("setup", "setup")):
-        save(name, framed(shot[source]))
-    save("themes", framed(bands([shot[f"theme-{name}"] for name in ("lucid-text", "light", "dark", "black")])))
-    save("menu", framed(shot["menu"].crop((0, 0, 640, 300))))
-    save("tabs", framed(shot["json"].crop((0, 0, 1080, 110))))
-    save("update", framed(shot["update"].crop((0, 0, 1080, 230))))
+        save(name, staged(halves(shot[name], shot[f"{name}-light"]), *lights[name]))
+    save("rustyfiles", staged(halves(shot["rusty-dark"], shot["rusty-light"]), *lights["rusty"]))
+    save("glass", staged(halves(shot["glass-dark"], shot["glass-light"]), *lights["glass"]))
+    for name, source, first, second in (
+        ("markdown", "side", ORANGE, BLUE),
+        ("write", "write", VIOLET, ORANGE),
+        ("json", "json", GREEN, ORANGE),
+        ("svg", "svg", BLUE, GREEN),
+        ("setup", "setup", ORANGE, BLUE),
+        ("settings", "files", VIOLET, BLUE),
+    ):
+        save(name, staged(shot[source], first, second))
+    save("themes", staged(bands([shot[f"theme-{name}"] for name in ("lucid-text", "light", "dark", "black")]), ORANGE, VIOLET))
+    save("menu", staged(shot["menu"].crop((0, 0, 640, 300)), BLUE, ORANGE, 40))
+    save("tabs", staged(shot["json"].crop((0, 0, 1080, 110)), ORANGE, BLUE, 40))
+    save("update", staged(shot["update"].crop((0, 0, 1080, 230)), GREEN, ORANGE, 40))
     typing(folder / "t")
 
 

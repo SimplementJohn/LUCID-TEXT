@@ -855,11 +855,7 @@ fn the_preview_goes_to_another_side(cx: &mut TestAppContext) {
     let mut bench = start(folder, &["a.md"], cx);
     bench.keys("ctrl-shift-m");
     bench.settle();
-    let side = |bench: &mut Bench| {
-        bench
-            .workspace
-            .read_with(bench.cx, |workspace, _| workspace.preferences.preview_side)
-    };
+    let side = |bench: &mut Bench| bench.workspace.read_with(bench.cx, |workspace, cx| workspace.side(cx));
     let handle = bench.cx.debug_bounds("move-preview").expect("a handle").center();
     let size = bench.cx.update(|window, _| window.viewport_size());
     let none = gpui_kit::Modifiers::none();
@@ -913,11 +909,12 @@ fn a_drawio_file_opens_as_its_drawing(cx: &mut TestAppContext) {
         })
     };
     assert_eq!(state(&mut bench), (View::Preview, true, false));
-    // Dark as the program, until the moon is clicked. Then the next one is light too.
+    // Dark as the program, until the moon is clicked. It is for this tab only.
     let is_light = |bench: &mut Bench| {
-        bench
-            .workspace
-            .read_with(bench.cx, |workspace, _| workspace.preferences.light_diagrams)
+        bench.workspace.read_with(bench.cx, |workspace, _| {
+            assert!(workspace.preferences.openings.is_empty());
+            workspace.active().unwrap().light == Some(true)
+        })
     };
     assert!(!is_light(&mut bench));
     let moon = bench.cx.debug_bounds("moon").unwrap().center();
@@ -942,22 +939,13 @@ fn a_pdf_file_opens_as_its_pages(cx: &mut TestAppContext) {
     let state = |bench: &mut Bench| {
         bench.workspace.read_with(bench.cx, |workspace, _| {
             let document = workspace.active().unwrap();
-            (
-                document.view,
-                document.pages.is_some(),
-                workspace.preferences.light_pages,
-            )
+            (document.view, document.pages.is_some(), document.light)
         })
     };
-    assert_eq!(state(&mut bench), (View::Preview, true, false));
-    // One choice for all pages, apart from the one for diagrams.
+    assert_eq!(state(&mut bench), (View::Preview, true, None));
     let moon = bench.cx.debug_bounds("moon").unwrap().center();
     bench.cx.simulate_click(moon, gpui_kit::Modifiers::none());
-    assert_eq!(state(&mut bench), (View::Preview, true, true));
-    let diagrams = bench
-        .workspace
-        .read_with(bench.cx, |workspace, _| workspace.preferences.light_diagrams);
-    assert!(!diagrams);
+    assert_eq!(state(&mut bench), (View::Preview, true, Some(true)));
 }
 
 #[gpui_kit::test]
@@ -1138,4 +1126,173 @@ fn the_chosen_theme_is_kept(cx: &mut TestAppContext) {
     bench.command(Command::Material(None));
     bench.settle();
     assert_eq!(store.preferences().material, None);
+}
+
+impl Bench<'_> {
+    fn click(&mut self, selector: &'static str) {
+        let at = self
+            .cx
+            .debug_bounds(selector)
+            .unwrap_or_else(|| panic!("no {selector}"));
+        self.cx.simulate_click(at.center(), gpui_kit::Modifiers::none());
+        self.cx.run_until_parked();
+    }
+
+    fn has_settings(&mut self) -> bool {
+        self.workspace
+            .read_with(self.cx, |workspace, _| workspace.settings.is_some())
+    }
+
+    fn view(&mut self) -> View {
+        self.workspace
+            .read_with(self.cx, |workspace, _| workspace.active().unwrap().view)
+    }
+
+    fn open(&mut self, name: &str) {
+        let (workspace, path) = (self.workspace.clone(), self.path(name));
+        self.cx
+            .update(|window, cx| workspace.update(cx, |workspace, cx| workspace.open_files(vec![path], window, cx)));
+        self.settle();
+    }
+}
+
+#[gpui_kit::test]
+fn each_kind_of_file_opens_as_the_user_chose(cx: &mut TestAppContext) {
+    use crate::document::Kind;
+    let folder = tempfile::tempdir().unwrap();
+    for (name, bytes) in [
+        ("a.md", b"# one".as_slice()),
+        ("b.md", b"# two"),
+        ("a.json", b"[{\"a\":1}]"),
+        ("a.pdf", crate::demo::PDF),
+        ("a.drawio", crate::demo::DIAGRAM.as_bytes()),
+    ] {
+        fs::write(folder.path().join(name), bytes).unwrap();
+    }
+    let mut bench = start(folder, &["a.md"], cx);
+    let store = Store::at(bench.path("store"));
+    assert_eq!(bench.view(), View::Text);
+    bench.keys("ctrl-,");
+    bench.click("page-Files");
+    // Side by side, and below.
+    bench.click("markdown-view-1");
+    bench.click("markdown-side-2");
+    bench.keys("escape");
+    assert!(!bench.has_settings());
+    // The one that is open stays as it is.
+    assert_eq!(bench.view(), View::Text);
+    bench.open("b.md");
+    assert_eq!(bench.view(), View::Side);
+    assert_eq!(
+        bench.workspace.read_with(bench.cx, |workspace, cx| workspace.side(cx)),
+        files::Side::Below
+    );
+    bench.open("a.json");
+    assert_eq!(bench.view(), View::Text);
+
+    // A PDF on white, always. A diagram as before.
+    bench.command(Command::ShowSettings);
+    bench.click("page-Files");
+    let workspace = bench.workspace.clone();
+    workspace.update(bench.cx, |workspace, cx| {
+        workspace.change_opening(Kind::Pdf, cx, |opening| opening.light = Some(true));
+    });
+    bench.open("a.pdf");
+    assert!(!bench.has_settings());
+    let is_light = |bench: &mut Bench| {
+        bench
+            .workspace
+            .read_with(bench.cx, |workspace, cx| workspace.is_light(workspace.active, cx))
+    };
+    assert!(is_light(&mut bench));
+    bench.click("moon");
+    assert!(!is_light(&mut bench));
+    bench.open("a.drawio");
+    assert!(!is_light(&mut bench));
+    bench.settle();
+    let kept = store.preferences().openings;
+    assert_eq!(kept["pdf"].light, Some(true));
+    assert_eq!(kept["markdown"].view, Some(View::Side));
+}
+
+#[gpui_kit::test]
+fn a_kept_tab_comes_back_as_it_was_and_not_as_new_ones_open(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    fs::write(folder.path().join("a.md"), "# one").unwrap();
+    let mut bench = start(folder, &["a.md"], cx);
+    let workspace = bench.workspace.clone();
+    workspace.update(bench.cx, |workspace, cx| {
+        workspace.change_opening(crate::document::Kind::Markdown, cx, |opening| {
+            opening.view = Some(View::Preview);
+        });
+    });
+    bench.settle();
+    assert!(bench.closes());
+    let folder = bench.folder;
+    let mut bench = start(folder, &[], cx);
+    assert_eq!(bench.view(), View::Text);
+}
+
+#[gpui_kit::test]
+fn an_extension_has_its_own_wrap_and_colours(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    fs::write(folder.path().join("a.log"), "one").unwrap();
+    let mut bench = start(folder, &["a.log"], cx);
+    let store = Store::at(bench.path("store"));
+    let language = |bench: &mut Bench| {
+        bench.workspace.read_with(bench.cx, |workspace, cx| {
+            let editor = workspace.editor().unwrap();
+            editor.read(cx).language().name().to_owned()
+        })
+    };
+    let before = language(&mut bench);
+    bench.keys("ctrl-,");
+    bench.click("page-Files");
+    let workspace = bench.workspace.clone();
+    let ini = syntax::Language::named("INI").unwrap();
+    bench.command(Command::SpeakAlways("log".to_owned(), Some(ini)));
+    assert_eq!(language(&mut bench), "INI");
+    assert!(bench.has_settings());
+    workspace.update(bench.cx, |workspace, cx| {
+        workspace.change_rule("log", cx, |rule| rule.wrap = Some(true));
+    });
+    // Alt+Z changes what decides about this file.
+    bench.keys("escape alt-z");
+    bench.settle();
+    let kept = store.preferences();
+    assert_eq!((kept.extensions["log"].wrap, kept.wrap), (Some(false), false));
+    bench.command(Command::SpeakAlways("log".to_owned(), None));
+    assert_eq!(language(&mut bench), before);
+}
+
+#[gpui_kit::test]
+fn the_page_of_the_settings_changes_them_at_once(cx: &mut TestAppContext) {
+    let mut bench = start(tempfile::tempdir().unwrap(), &[], cx);
+    let store = Store::at(bench.path("store"));
+    bench.write("text");
+    bench.click("settings-button");
+    assert!(bench.has_settings());
+    // What is typed goes to the search, never to the text behind.
+    let was_saving = store.preferences().auto_save;
+    // This word is in the French and the English name.
+    bench.write("automati");
+    assert!(bench.cx.debug_bounds("wrap").is_none());
+    bench.click("saves");
+    bench.settle();
+    assert_eq!(store.preferences().auto_save, !was_saving);
+    bench.click("page-Writing");
+    let was_forgetting = store.preferences().forget_tabs;
+    bench.click("keeps");
+    bench.click("wrap");
+    bench.click("page-Look");
+    bench.click("ink");
+    bench.click("larger");
+    bench.settle();
+    let kept = store.preferences();
+    assert_eq!((kept.wrap, kept.ink, kept.forget_tabs), (true, false, !was_forgetting));
+    assert_eq!(kept.text_size, Preferences::default().text_size + 1.);
+    // Ctrl+W closes the page and not the tab behind it.
+    bench.keys("ctrl-w");
+    assert!(!bench.has_settings());
+    assert_eq!(bench.texts(), ["text"]);
 }

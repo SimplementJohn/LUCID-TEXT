@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use buffer::Rope;
 use editor::Editor;
+pub use files::View;
 use files::{Encoding, LineEnding, Stamp};
 use gpui_kit::*;
 use preview::{DiagramView, DocxView, HexView, PagesView, Preview, TableView, is_docx, is_picture};
@@ -11,29 +12,73 @@ use ui_kit::tr;
 
 use crate::notice::{Notice, Refusal};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub enum View {
-    #[default]
-    Text,
-    Side,
-    Preview,
+pub fn next_view(view: View) -> View {
+    match view {
+        View::Text => View::Side,
+        View::Side => View::Preview,
+        View::Preview => View::Text,
+    }
 }
 
-impl View {
-    pub fn next(self) -> Self {
+/// As a kept tab has it.
+pub fn view_from(number: u8) -> View {
+    match number {
+        1 => View::Side,
+        2 => View::Preview,
+        _ => View::Text,
+    }
+}
+
+/// What the user can choose how to open.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Markdown,
+    Json,
+    Svg,
+    Diagram,
+    Pdf,
+    Word,
+}
+
+impl Kind {
+    pub const ALL: [Self; 6] = [
+        Self::Markdown,
+        Self::Json,
+        Self::Svg,
+        Self::Diagram,
+        Self::Pdf,
+        Self::Word,
+    ];
+
+    /// For the preferences.
+    pub fn code(self) -> &'static str {
         match self {
-            Self::Text => Self::Side,
-            Self::Side => Self::Preview,
-            Self::Preview => Self::Text,
+            Self::Markdown => "markdown",
+            Self::Json => "json",
+            Self::Svg => "svg",
+            Self::Diagram => "drawio",
+            Self::Pdf => "pdf",
+            Self::Word => "docx",
         }
     }
 
-    pub fn from_number(number: u8) -> Self {
-        match number {
-            1 => Self::Side,
-            2 => Self::Preview,
-            _ => Self::Text,
+    /// Without being told.
+    pub fn view(self) -> View {
+        match self {
+            Self::Markdown | Self::Json | Self::Svg => View::Text,
+            // Nobody opens a diagram to read its XML.
+            Self::Diagram | Self::Pdf | Self::Word => View::Preview,
         }
+    }
+
+    /// It has a text, which the preview can stand beside.
+    pub fn is_text(self) -> bool {
+        !matches!(self, Self::Pdf | Self::Word)
+    }
+
+    /// Its pages can be light or dark.
+    pub fn has_light(self) -> bool {
+        matches!(self, Self::Diagram | Self::Pdf | Self::Word)
     }
 }
 
@@ -59,6 +104,8 @@ pub struct Document {
     /// What the file was when it was last read or written. `None`: it was not there.
     pub stamp: Option<Stamp>,
     pub view: View,
+    /// What the moon over its pages was told. It counts for this tab only.
+    pub light: Option<bool>,
     /// Made when it is first shown.
     pub preview: Option<Entity<Preview>>,
     /// The preview of a JSON text.
@@ -86,6 +133,25 @@ impl Document {
         match &self.body {
             Body::Text(editor) => Some(editor),
             Body::Bytes(_) => None,
+        }
+    }
+
+    /// `None`: a text without a preview of its own, a picture, or bytes.
+    pub fn kind(&self, cx: &App) -> Option<Kind> {
+        let Some(editor) = self.editor() else {
+            return match self.is_docx {
+                true => Some(Kind::Word),
+                false => self.has_pages(cx).then_some(Kind::Pdf),
+            };
+        };
+        if self.is_svg(cx) {
+            Some(Kind::Svg)
+        } else if self.is_diagram(cx) {
+            Some(Kind::Diagram)
+        } else if self.is_json(cx) {
+            Some(Kind::Json)
+        } else {
+            editor.read(cx).language().is_markdown().then_some(Kind::Markdown)
         }
     }
 

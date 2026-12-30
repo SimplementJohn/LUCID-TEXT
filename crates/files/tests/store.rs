@@ -138,8 +138,23 @@ fn preferences_come_back_field_by_field() {
         ink: false,
         automatic_updates: false,
         preview_side: files::Side::Below,
-        light_diagrams: true,
-        light_pages: true,
+        openings: [(
+            "markdown".to_owned(),
+            files::Opening {
+                view: Some(files::View::Side),
+                side: Some(files::Side::Left),
+                light: None,
+            },
+        )]
+        .into(),
+        extensions: [(
+            "log".to_owned(),
+            files::Rule {
+                wrap: Some(true),
+                language: Some("INI".to_owned()),
+            },
+        )]
+        .into(),
         language: Some("ko".to_owned()),
         theme: Some("light".to_owned()),
         material: Some("glass".to_owned()),
@@ -156,6 +171,13 @@ fn preferences_come_back_field_by_field() {
         forget_tabs: false,
         ..Preferences::default()
     };
+    // The choices of 0.15.
+    let light = read(r#"{"light_pages":true,"light_diagrams":false}"#).openings;
+    let kinds: Vec<_> = light
+        .iter()
+        .map(|(kind, opening)| (kind.as_str(), opening.light))
+        .collect();
+    assert_eq!(kinds, [("docx", Some(true)), ("pdf", Some(true))]);
     assert_eq!(
         read(r#"{"forget_tabs":false,"text_size":"big","window":[1],"ink":3,"new":{}}"#),
         expected

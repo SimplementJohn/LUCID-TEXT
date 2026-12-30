@@ -4,7 +4,7 @@ Où en est LUCID-TEXT, jour par jour. Le plus récent en premier. Les règles de
 
 ## Où on en est
 
-- **Version publiée** : 0.15.0.
+- **Version publiée** : 0.16.0.
 - **Ensuite, dans l'ordre** (détail dans `ROADMAP.md`) :
   1. [ ] Essayer sur Windows 10, un PC ARM et un vrai bureau Linux
   2. [ ] Mesurer les chiffres du README sur de vrais ordinateurs
@@ -16,6 +16,11 @@ Où en est LUCID-TEXT, jour par jour. Le plus récent en premier. Les règles de
 
 ## 2026-12-30
 
+- Version 0.16.0 : un GIF animé est joué, autant de fois que son fichier le dit, avec un bouton et `Espace` pour l'arrêter. Rien ne tourne quand son onglet est caché.
+- Version 0.16.0 : une page de paramètres, avec `Ctrl+,`, le menu Édition ou la roue dentée de la barre d'état. Chaque type de fichier a sa façon de s'ouvrir : texte, côte à côte ou aperçu seul, côté de l'aperçu, pages claires ou sombres. Une autre extension peut avoir son retour à la ligne et son langage.
+- Changé dans la 0.16.0 : la lune ne change plus que le fichier ouvert. Le choix fait avant est repris pour les PDF, Word et draw.io.
+- README refait en français et en anglais : une grande image par fonction, les détails repliés, une image animée qui passe d'un type de fichier à l'autre.
+- Version 0.16.0, essayé dans une vraie fenêtre : un GIF joué puis arrêté avec `Espace`, un PDF toujours sur blanc, un Markdown côte à côte, la page en clair, en sombre et en allemand. Démarrage mesuré avec la 0.15.0 : 0,61 s avant et après. Un GIF joue aussi quand les animations de Windows sont coupées.
 - Version 0.15.0 publiée. Démarrage mesuré avec la 0.14.0 sur le même Windows 11, lancement du processus compris : 0,65 s avant, 0,66 s après, pareil avec HyperGlass.
 - Mise à jour réelle de la 0.14.0 à la 0.15.0 : en place en 10 s, redémarrée, empreinte de la version publiée.
 - Zip publié de la 0.15.0 essayé dans une copie à part de rustyfiles 1.3.5 : installer, ouvrir deux fois, thème changé, mise à jour et retrait pendant qu'il tourne. Bon. Pas essayé ainsi : HyperGlass.
