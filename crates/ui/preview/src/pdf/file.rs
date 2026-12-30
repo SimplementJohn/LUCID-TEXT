@@ -130,6 +130,46 @@ impl Paper {
         xref.get(xref.root_id())
     }
 
+    /// What the author of a protected file allows. The library knows it, but does not tell.
+    pub fn may_print(&self) -> bool {
+        /// The third bit of the rights.
+        const PRINT: i64 = 4;
+        self.rights().is_none_or(|rights| rights & PRINT != 0)
+    }
+
+    /// `None`: the file is not protected.
+    pub fn rights(&self) -> Option<i64> {
+        let bytes: &[u8] = self.pdf.data().as_ref();
+        let key = b"/Encrypt";
+        // The last one counts: a file may have been changed by adding to its end.
+        // Not the longer names that begin like it.
+        let is_key = |part: &[u8]| part.starts_with(key) && !part[key.len()].is_ascii_alphabetic();
+        let at = bytes.windows(key.len() + 1).rposition(is_key)?;
+        let after = &bytes[at + key.len()..];
+        let text = |bytes: &[u8]| -> String { bytes.iter().map(|byte| char::from(*byte)).collect() };
+        let start = text(&after[..after.len().min(64)]);
+        if start.trim_start().starts_with("<<") {
+            // Written right here, among names and scrambled bytes.
+            let inside = text(&after[..after.len().min(4_096)]);
+            inside.match_indices("/P").find_map(|(at, _)| {
+                let rest = inside[at + 2..].trim_start();
+                let end = rest.find(|letter: char| !letter.is_ascii_digit() && letter != '-');
+                rest[..end.unwrap_or(rest.len())].parse().ok()
+            })
+        } else {
+            let mut words = start.split_ascii_whitespace();
+            let numbers = (words.next().map(str::parse), words.next().map(str::parse));
+            let (Some(Ok(number)), Some(Ok(generation))) = numbers else {
+                return None;
+            };
+            let rights = self
+                .pdf
+                .xref()
+                .get::<Dict<'_>>(ObjectIdentifier::new(number, generation));
+            rights.and_then(|rights| rights.get::<i64>(b"P".as_slice()))
+        }
+    }
+
     /// From the points of the page to the pixels of [`Self::pages`].
     pub fn to_pixels(page: &Page) -> Affine {
         Affine::scale(f64::from(POINT)) * page.initial_transform(true).to_kurbo()

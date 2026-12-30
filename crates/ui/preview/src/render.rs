@@ -9,6 +9,7 @@ use ui_kit::{fonts, theme, tr};
 
 use crate::address::Address;
 use crate::document::{Alert, Align, CODE_END, Code, Frame, Leaf, Marker, Picture, Piece, Table, Words};
+use crate::find::light;
 use crate::part::Caret;
 use crate::view::{Preview, PreviewEvent, Seen};
 
@@ -20,7 +21,7 @@ const MARGIN: f32 = 26.;
 /// At both sides of a cell, in the size of the text.
 pub const CELL_PADDING: f32 = 0.75;
 /// In the size of the text. Shorter columns keep their width when the others have to give way.
-const SHORT_COLUMN: f32 = 11.;
+pub(crate) const SHORT_COLUMN: f32 = 11.;
 /// Of code, against the text.
 const CODE_SIZE: f32 = 0.92;
 /// Behind the last row, in pixels. A click there goes on with the text.
@@ -45,6 +46,7 @@ impl Preview {
         let document = self.document().clone();
         let em = self.text_size();
         let written = self.part_rows();
+        self.drawn_row = index;
         if written.contains(&index) {
             return match self.part().filter(|_| index == written.start) {
                 Some(part) => page_row(index)
@@ -114,16 +116,8 @@ impl Preview {
         match leaf {
             Leaf::Text(pieces) => self.pieces(pieces, style, cx),
             Leaf::Heading { level, pieces } => {
-                let size = match level {
-                    1 => 2.,
-                    2 => 1.55,
-                    3 => 1.28,
-                    4 => 1.1,
-                    5 => 1.,
-                    _ => 0.92,
-                };
                 let style = Style {
-                    size: em * size,
+                    size: em * heading_size(*level),
                     line_height: 1.3,
                     colour: match level {
                         1..=3 => theme::tab_text_active().into(),
@@ -144,22 +138,13 @@ impl Preview {
                     .child(self.pieces(pieces, style, cx))
                     .into_any_element()
             }
-            Leaf::AlertTitle(alert) => {
-                let title = match alert {
-                    Alert::Note => tr("Note", "Note"),
-                    Alert::Tip => tr("Astuce", "Tip"),
-                    Alert::Important => tr("Important", "Important"),
-                    Alert::Warning => tr("Avertissement", "Warning"),
-                    Alert::Caution => tr("Attention", "Caution"),
-                };
-                div()
-                    .text_size(px(em))
-                    .line_height(relative(style.line_height))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(alert_colour(*alert))
-                    .child(title)
-                    .into_any_element()
-            }
+            Leaf::AlertTitle(alert) => div()
+                .text_size(px(em))
+                .line_height(relative(style.line_height))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(alert_colour(*alert))
+                .child(alert_title(*alert))
+                .into_any_element(),
             Leaf::Code { code, lines } => self.code(code, lines.clone(), em, cx),
             Leaf::Cells {
                 table,
@@ -178,7 +163,15 @@ impl Preview {
                 .text_size(px(em * 0.82))
                 .line_height(relative(1.5))
                 .text_color(theme::faint_text())
-                .child(SharedString::from(text.clone()))
+                .child(
+                    StyledText::new(text.clone()).with_highlights(self.marks(0).into_iter().map(|(range, colour)| {
+                        let mark = HighlightStyle {
+                            background_color: Some(colour),
+                            ..Default::default()
+                        };
+                        (range, mark)
+                    })),
+                )
                 .into_any_element(),
             Leaf::Rule => div()
                 .w_full()
@@ -307,7 +300,7 @@ impl Preview {
                 runs.push(run);
             }
         }
-        let text = StyledText::new(words.text.clone()).with_runs(runs);
+        let text = StyledText::new(words.text.clone()).with_runs(light(runs, &self.marks(index)));
         let holder = pressable(&text, before.to_owned(), words.text.clone(), cx)
             .w_full()
             .text_size(px(style.size))
@@ -393,7 +386,7 @@ impl Preview {
         }
         let size = em * CODE_SIZE;
         let before = code.lines[..lines.start].concat();
-        let shown = StyledText::new(text.clone()).with_runs(runs);
+        let shown = StyledText::new(text.clone()).with_runs(light(runs, &self.marks(0)));
         pressable(&shown, before, text, cx)
             .relative()
             .w_full()
@@ -653,7 +646,29 @@ fn frame_icon(em: f32) -> impl IntoElement {
     .size(size)
 }
 
-fn alert_colour(alert: Alert) -> Rgba {
+/// In the size of the text.
+pub(crate) fn heading_size(level: u8) -> f32 {
+    match level {
+        1 => 2.,
+        2 => 1.55,
+        3 => 1.28,
+        4 => 1.1,
+        5 => 1.,
+        _ => 0.92,
+    }
+}
+
+pub(crate) fn alert_title(alert: Alert) -> &'static str {
+    match alert {
+        Alert::Note => tr("Note", "Note"),
+        Alert::Tip => tr("Astuce", "Tip"),
+        Alert::Important => tr("Important", "Important"),
+        Alert::Warning => tr("Avertissement", "Warning"),
+        Alert::Caution => tr("Attention", "Caution"),
+    }
+}
+
+pub(crate) fn alert_colour(alert: Alert) -> Rgba {
     match alert {
         Alert::Note => theme::code_link(),
         Alert::Tip => theme::success(),
@@ -663,7 +678,7 @@ fn alert_colour(alert: Alert) -> Rgba {
     }
 }
 
-fn colour_of(kind: Kind) -> Hsla {
+pub(crate) fn colour_of(kind: Kind) -> Hsla {
     match kind {
         Kind::Comment | Kind::Quote => theme::code_comment(),
         Kind::String | Kind::Code => theme::code_string(),

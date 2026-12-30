@@ -51,6 +51,14 @@ impl Workspace {
                 .child(text)
                 .on_click(cx.listener(|this, _, window, cx| this.run(Command::PostponeUpdate(false), window, cx)))
         });
+        let printing = self.printing_text().map(|text| {
+            div().flex().items_center().gap(px(4.)).child(text).child(
+                word("stop-printing")
+                    .text_color(theme::accent())
+                    .child(tr("Annuler", "Cancel"))
+                    .on_click(cx.listener(|this, _, window, cx| this.run(Command::StopPrinting, window, cx))),
+            )
+        });
         let version = word("version")
             .text_color(theme::faint_text())
             .child(format!("v{}", crate::version()))
@@ -163,6 +171,7 @@ impl Workspace {
                     .flex_none()
                     .gap(px(4.))
                     .items_center()
+                    .children(printing)
                     .children(update)
                     .children(preview)
                     .children(lists)

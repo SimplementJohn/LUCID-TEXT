@@ -447,3 +447,13 @@ fn the_width_follows_the_window_and_the_line_stays(cx: &mut TestAppContext) {
     assert!(before.0 && after.0 && after.1 < before.1);
     assert!((before.2 - after.2).abs() < 1. && (before.3 - after.3).abs() < 1.);
 }
+
+#[test]
+fn a_file_that_must_not_be_printed_is_known() {
+    let may_print = |bytes: &[u8]| Paper::read(Arc::new(bytes.to_vec()), "").unwrap().may_print();
+    assert!(!may_print(include_bytes!("forbidden.pdf")));
+    assert!(may_print(include_bytes!("../../../../app/assets/demo/lamps.pdf")));
+    // This one has its rights in an object of its own.
+    let locked = Paper::read(Arc::new(LOCKED.to_vec()), "lamp").unwrap();
+    assert_eq!(locked.rights(), Some(-4));
+}

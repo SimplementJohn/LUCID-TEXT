@@ -23,6 +23,7 @@ workspace = true
 [target.'cfg(windows)'.dependencies]
 rf-glass.workspace = true
 windows.workspace = true
+windows-numerics.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 libc.workspace = true

@@ -1,5 +1,6 @@
 //! The preview: reads the text in the background, and draws the rows that are visible.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::ops::Range;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -12,10 +13,12 @@ use ropey::{LineType, Rope};
 use ui_kit::{fonts, theme, tr};
 
 use crate::address::Address;
-use crate::document::{Change, Document, Leaf};
+use crate::document::{Change, Document, Leaf, Piece};
+use crate::find::{Finder, Finds, Look, MOST};
 use crate::parse::parse;
 use crate::part::{Caret, Part};
 use crate::pictures::{self, Loaded};
+use crate::print::{self, MarkdownPages, Printable};
 use crate::scroll::{Hold, Scrolled, scroll_bar};
 
 /// From the last change of the text to the start of the work.
@@ -58,6 +61,9 @@ struct Kept {
 /// A Markdown text as it is meant to look.
 pub struct Preview {
     focus: FocusHandle,
+    finder: Option<Finder<Found>>,
+    /// The row that is being laid out.
+    pub(crate) drawn_row: usize,
     list: ListState,
     document: Arc<Document>,
     base: Option<PathBuf>,
@@ -112,6 +118,8 @@ impl Preview {
         .detach();
         Self {
             focus: cx.focus_handle(),
+            finder: None,
+            drawn_row: 0,
             // One more: the room behind the text.
             list: ListState::new(1, ListAlignment::Top, px(OVERDRAW)),
             document: Arc::default(),
@@ -155,6 +163,7 @@ impl Preview {
                 view.source_lines = source_lines;
                 if let Some((document, change)) = read {
                     view.show(document, change);
+                    view.search(false, cx);
                 }
                 if let Some((line, caret)) = view.asked.take() {
                     view.write_at(line, caret, cx);
@@ -459,7 +468,52 @@ impl Preview {
         });
     }
 
-    fn key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+    /// `name`: of the file, below each page.
+    pub fn print(&self, name: String, cx: &App) -> Printable {
+        if self.document.rows.is_empty() {
+            return Err(print::nothing());
+        }
+        Ok(Box::new(MarkdownPages::new(
+            self.document.clone(),
+            self.base().map(PathBuf::from),
+            name,
+            cx.text_system().clone(),
+            cx.svg_renderer(),
+        )))
+    }
+
+    /// What the search says. `None`: it is not open.
+    pub fn find_outcome(&self, cx: &App) -> Option<ui_kit::find::Outcome> {
+        Some(self.find_card()?.read(cx).outcome())
+    }
+
+    pub fn show_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_finder(window, cx);
+    }
+
+    /// What was found in one text of the row that is being laid out.
+    pub(crate) fn marks(&self, part: usize) -> Vec<(Range<usize>, Hsla)> {
+        let Some(finder) = &self.finder else { return Vec::new() };
+        let row = self.drawn_row;
+        let found = finder.within(|one| one.row < row, |one| one.row == row);
+        found
+            .filter(|(one, _)| one.part == part)
+            .map(|(one, is_current)| {
+                let colour = if is_current {
+                    theme::found_current()
+                } else {
+                    theme::found()
+                };
+                (one.range.clone(), colour.into())
+            })
+            .collect()
+    }
+
+    fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        // The rest belongs to the field while somebody types in it.
+        if self.find_key(event, window, cx) || !self.focus.is_focused(window) {
+            return;
+        }
         let key = &event.keystroke;
         if key.modifiers.control || key.modifiers.alt || key.modifiers.platform {
             return;
@@ -602,5 +656,72 @@ impl Render for Preview {
                 window,
                 cx,
             ))
+            .children(self.find_card())
+    }
+}
+
+/// Words in one of the texts of a row.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Found {
+    row: usize,
+    /// Which of its texts, as they are drawn.
+    part: usize,
+    range: Range<usize>,
+}
+
+/// The texts of a row, with the numbers they are drawn with.
+fn texts_of(leaf: &Leaf) -> Vec<(usize, Cow<'_, str>)> {
+    match leaf {
+        Leaf::Text(pieces) | Leaf::Heading { pieces, .. } => {
+            let words = pieces.iter().enumerate().filter_map(|(index, piece)| match piece {
+                Piece::Words(words) => Some((index, Cow::from(&words.text))),
+                Piece::Picture(_) => None,
+            });
+            words.collect()
+        }
+        Leaf::Code { code, lines } => vec![(0, code.lines[lines.clone()].join("\n").into())],
+        Leaf::Cells { cells, .. } => {
+            let cells = cells.iter().enumerate();
+            cells.map(|(index, words)| (index, Cow::from(&words.text))).collect()
+        }
+        Leaf::FrontMatter(text) => vec![(0, Cow::from(&**text))],
+        Leaf::AlertTitle(_) | Leaf::Rule | Leaf::Cut => Vec::new(),
+    }
+}
+
+impl Finds for Preview {
+    type Place = Found;
+
+    fn finder(&self) -> Option<&Finder<Found>> {
+        self.finder.as_ref()
+    }
+
+    fn finder_mut(&mut self) -> &mut Option<Finder<Found>> {
+        &mut self.finder
+    }
+
+    fn look(&self) -> Option<Look<Found>> {
+        let document = self.document.clone();
+        Some(Box::new(move |search| {
+            let rows = document.rows.iter().enumerate();
+            let found = rows.flat_map(|(row, one)| {
+                let texts = texts_of(&one.leaf).into_iter();
+                texts.flat_map(move |(part, text)| {
+                    let found = search.within(&text).map(|range| Found { row, part, range });
+                    found.collect::<Vec<_>>()
+                })
+            });
+            found.take(MOST).collect()
+        }))
+    }
+
+    fn nearest(&self, found: &[Found]) -> usize {
+        let first = self.list.logical_scroll_top().item_ix;
+        let nearest = found.partition_point(|one| one.row < first);
+        if nearest == found.len() { 0 } else { nearest }
+    }
+
+    fn go_to_found(&mut self, found: &Found, _: &mut Context<Self>) {
+        self.list.scroll_to_reveal_item(found.row);
     }
 }

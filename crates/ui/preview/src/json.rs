@@ -295,6 +295,12 @@ impl Json {
         Some(Shown { text, kind })
     }
 
+    /// The value as it is written, with all that is inside.
+    pub fn written(&self, level: &Level, row: usize, column: usize) -> Option<&str> {
+        let (_, node) = self.find(level, row, column)?;
+        self.text.get(node.at.clone())
+    }
+
     /// Where the value is in the text, and the way to its own table if it has one.
     pub fn target(&self, level: &Level, row: usize, column: usize) -> Option<(usize, Option<Vec<Step>>)> {
         let (path, node) = self.find(level, row, column)?;

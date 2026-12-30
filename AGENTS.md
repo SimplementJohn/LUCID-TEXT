@@ -20,6 +20,7 @@ LUCID-TEXT: a very fast text editor in Rust with GPUI, with a Markdown preview b
 | Make the `.deb` and the AppImage, on Linux | `packaging/linux/package.sh target/release/lucid-text <version> <folder>` |
 | CI scripts | `cd .github/scripts && python -m unittest` |
 | Shapes of draw.io, from a checkout of its repository | `python scripts/pack-drawio.py <checkout>` |
+| Print into a PDF file without a question, on Windows | `lucid-text --demo --print-to=out.pdf [file]`, with `--demo=side` for the preview of the file |
 | Icons, after a change of the logo | `python scripts/make-icons.py` |
 | Pictures of the README, from pictures of the window | `python scripts/readme-pictures.py <folder>` |
 | Picture of a window | `powershell -ExecutionPolicy Bypass -File scripts/window-shot.ps1 -Exe <lucid-text.exe> -Out <shot.png> -Arguments "--demo" -WaitSeconds 2` |
@@ -47,7 +48,9 @@ If the repository is on a network drive, set `CARGO_TARGET_DIR` to a local folde
 | Text, selections, undo, search | `crates/buffer` |
 | Encodings, reading, saving, the session, preferences, recent files | `crates/files` |
 | Languages and their colours | `crates/syntax` |
-| Drawing a text, keys, mouse, search bar | `crates/ui/editor`; the typing effect in `ink.rs` |
+| Drawing a text, keys, mouse, its search | `crates/ui/editor`; the typing effect in `ink.rs` |
+| The search card that all views share | `find.rs` in `crates/ui/ui-kit`; what each preview looks through in `find.rs` and `impl Finds` of `crates/ui/preview` |
+| Printing | the pages of each kind of file in `print/` of `crates/ui/preview`; the way to the printer in `crates/win/src/print.rs`; the command in `crates/app/src/printing.rs` |
 | The bar of the tabs | `crates/ui/tabs` |
 | Markdown preview, JSON table, draw.io diagram, pictures, SVG, PDF, Word files (`docx`), hexadecimal view | `crates/ui/preview` |
 | Pages of a PDF: drawing, dark colours, links, search | `pdf/` in `crates/ui/preview` |

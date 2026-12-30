@@ -1296,3 +1296,137 @@ fn the_page_of_the_settings_changes_them_at_once(cx: &mut TestAppContext) {
     assert!(!bench.has_settings());
     assert_eq!(bench.texts(), ["text"]);
 }
+
+impl Bench<'_> {
+    /// What the card says, of whichever view shows it.
+    fn outcome(&mut self) -> Option<(String, bool)> {
+        self.settle();
+        let told = self
+            .workspace
+            .read_with(self.cx, |workspace, cx| workspace.find_outcome(cx))?;
+        Some(told.text())
+    }
+}
+
+#[gpui_kit::test]
+fn words_are_found_in_everything_that_has_some(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    for (name, bytes) in [
+        (
+            "a.md",
+            b"# A lamp\n\nTwo **la**mps.\n\n| a | b |\n|---|---|\n| lamp | 1 |\n\n```\nlamp\nx lamp\n```\n".as_slice(),
+        ),
+        ("a.json", br#"[{"a":"lamp","b":{"c":"a lamp"}},{"a":"x","b":1}]"#),
+        ("a.pdf", crate::demo::PDF),
+        ("a.docx", crate::demo::DOCX),
+        ("a.drawio", crate::demo::DIAGRAM.as_bytes()),
+    ] {
+        fs::write(folder.path().join(name), bytes).unwrap();
+    }
+    let mut bench = start(folder, &["a.md"], cx);
+    let count = |bench: &mut Bench, words: &str| {
+        bench.command(Command::Find);
+        bench.write(words);
+        let (text, is_good) = bench.outcome().expect("a search");
+        is_good.then(|| text.split(" / ").last().unwrap().to_owned())
+    };
+    // The text itself first: one word is cut by its bold letters.
+    assert_eq!(count(&mut bench, "lamp").as_deref(), Some("4"));
+    bench.keys("escape ctrl-shift-m ctrl-shift-m");
+    bench.settle();
+    assert_eq!(bench.view(), View::Preview);
+    assert_eq!(count(&mut bench, "lamp").as_deref(), Some("5"));
+    assert_eq!(bench.view(), View::Preview);
+    assert_eq!(count(&mut bench, "nowhere"), None);
+    bench.keys("escape");
+    assert_eq!(bench.outcome(), None);
+
+    bench.open("a.json");
+    bench.keys("ctrl-shift-m ctrl-shift-m");
+    bench.settle();
+    // Also inside the value that has a table of its own.
+    assert_eq!(count(&mut bench, "lamp").as_deref(), Some("2"));
+
+    for (name, words) in [("a.docx", "lighthouse"), ("a.pdf", "lamp"), ("a.drawio", "database")] {
+        bench.open(name);
+        let found = count(&mut bench, words).unwrap_or_else(|| panic!("nothing in {name}"));
+        assert_ne!(found, "", "{name}");
+        // Capital letters count when they are told to.
+        bench.click("find-case");
+        let exact = bench.outcome().unwrap();
+        assert_ne!(exact.0, found, "{name}");
+        bench.click("find-case");
+        assert_eq!(count(&mut bench, "zzzz"), None, "{name}");
+        bench.keys("escape");
+        assert_eq!(bench.outcome(), None, "{name}");
+    }
+}
+
+#[gpui_kit::test]
+fn what_is_seen_can_be_printed(cx: &mut TestAppContext) {
+    use win::print::{Mark, Paper};
+    let paper = Paper {
+        width: 794.,
+        height: 1123.,
+        edge: 16.,
+    };
+    let folder = tempfile::tempdir().unwrap();
+    for (name, bytes) in [
+        ("a.md", crate::demo::MARKDOWN.as_bytes()),
+        ("a.json", crate::demo::JSON.as_bytes()),
+        ("a.pdf", crate::demo::PDF),
+        ("a.docx", crate::demo::DOCX),
+        ("a.drawio", crate::demo::DIAGRAM.as_bytes()),
+        ("a.svg", crate::demo::SVG.as_bytes()),
+        ("a.png", crate::demo::PICTURE),
+        ("a.rs", crate::demo::CODE.as_bytes()),
+    ] {
+        fs::write(folder.path().join(name), bytes).unwrap();
+    }
+    let mut bench = start(folder, &["a.rs"], cx);
+    // Whether there are letters and pictures in it.
+    let mut look = |name: &str, shown: bool| {
+        bench.open(name);
+        if shown {
+            bench.keys("ctrl-shift-m ctrl-shift-m");
+        }
+        bench.settle();
+        bench.settle();
+        let (title, pages) = bench
+            .workspace
+            .read_with(bench.cx, |workspace, cx| workspace.printable(cx))
+            .unwrap_or_else(|| panic!("nothing of {name}"));
+        assert_eq!(title, name);
+        let mut pages = pages.unwrap_or_else(|why| panic!("{name}: {why}"));
+        let count = pages.count(paper, &|| false);
+        let marks: Vec<Mark> = (0..count)
+            .flat_map(|index| pages.sheet(index).unwrap_or_else(|| panic!("{name}")).marks)
+            .collect();
+        let has_letters = marks.iter().any(|mark| matches!(mark, Mark::Text { .. }));
+        (
+            count,
+            has_letters,
+            marks.iter().any(|mark| matches!(mark, Mark::Picture { .. })),
+        )
+    };
+    assert_eq!(look("a.rs", false), (1, true, false));
+    let (count, letters, _) = look("a.md", true);
+    assert!(count >= 1 && letters);
+    // The text, also while its table is seen.
+    assert!(look("a.json", true).1);
+    assert_eq!(look("a.pdf", false), (3, false, true));
+    let (count, letters, _) = look("a.docx", false);
+    assert!(count >= 1 && letters);
+    let (count, letters, _) = look("a.drawio", false);
+    assert!(count >= 1 && letters);
+    assert_eq!(look("a.svg", true), (1, false, true));
+    assert_eq!(look("a.png", false), (1, false, true));
+
+    let path = bench.folder.path().join("no.pdf");
+    fs::write(path, include_bytes!("../../ui/preview/src/pdf/forbidden.pdf")).unwrap();
+    bench.open("no.pdf");
+    bench.settle();
+    let printable = |workspace: &Workspace, cx: &gpui_kit::App| workspace.printable(cx);
+    let (_, pages) = bench.workspace.read_with(bench.cx, printable).unwrap();
+    assert!(pages.is_err());
+}

@@ -1,16 +1,16 @@
-//! The bar that finds words in the pages.
+//! Finding words in the pages, some of them at a time: a long document shows its first results at once.
 
 use std::ops::Range;
 
-use gpui_kit::component::Sizable as _;
-use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::{prelude::*, *};
-use ui_kit::{hint_view, theme, tr};
+use buffer::search::Search;
+use gpui_kit::*;
+use ui_kit::find::{FindBox, FindEvent, Outcome, Wanted};
 
+use super::scan::Letters;
 use super::text::fold;
 use super::{PdfView, safely};
+use crate::find::compile;
 use crate::route::{P, Rect};
-use crate::stage::button;
 
 /// Places that are kept.
 const MOST: usize = 10_000;
@@ -19,15 +19,42 @@ const AT_ONCE: usize = 16;
 
 pub struct Finder {
     is_open: bool,
-    field: Entity<InputState>,
-    /// The last text that was looked for.
-    wanted: String,
+    card: Entity<FindBox>,
+    /// The last one that was looked for.
+    wanted: Wanted,
     /// In the order of the pages.
     found: Vec<Found>,
     current: Option<usize>,
     /// Pages are still being searched.
     work: Option<Task<()>>,
-    _typed: Subscription,
+    _events: Subscription,
+}
+
+/// What a page is compared with.
+#[derive(Clone)]
+enum Way {
+    /// Also over the end of a line, and with letters that are drawn as one.
+    Folded(String),
+    /// As the page is written.
+    Exact(Search),
+}
+
+impl Way {
+    /// `None`: there is nothing to look for, or it makes no sense.
+    fn new(wanted: &Wanted) -> Option<Self> {
+        if wanted.regex || wanted.case || wanted.word {
+            return compile(wanted).map(Self::Exact);
+        }
+        let folded = fold(&wanted.text);
+        (!folded.trim().is_empty()).then_some(Self::Folded(folded))
+    }
+
+    fn find(&self, letters: &Letters) -> Vec<Range<usize>> {
+        match self {
+            Self::Folded(wanted) => letters.find(wanted),
+            Self::Exact(search) => search.within(&letters.text).collect(),
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -44,29 +71,30 @@ impl PdfView {
         self.finder.as_ref().is_some_and(|finder| finder.is_open)
     }
 
-    pub(super) fn open_finder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn open_finder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let selected = self.chosen_words();
         let finder = self.finder.get_or_insert_with(|| {
-            let field = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Rechercher", "Find")));
-            let typed = cx.subscribe_in(&field, window, |view, _, event, window, cx| match event {
-                InputEvent::Change => view.search(cx),
-                InputEvent::PressEnter { shift, .. } => view.find(!shift, window, cx),
-                _ => {}
+            let card = cx.new(|cx| FindBox::new(window, cx));
+            let events = cx.subscribe_in(&card, window, |view, _, event, window, cx| match *event {
+                FindEvent::Changed => view.search(cx),
+                FindEvent::Go(forward) => view.find(forward, window, cx),
+                FindEvent::Closed => view.close_finder(window, cx),
             });
             Finder {
                 is_open: true,
-                field,
-                wanted: String::new(),
+                card,
+                wanted: Wanted::default(),
                 found: Vec::new(),
                 current: None,
                 work: None,
-                _typed: typed,
+                _events: events,
             }
         });
         finder.is_open = true;
-        finder.field.clone().update(cx, |field, cx| {
-            field.focus(window, cx);
-            field.select_all(window, cx);
-        });
+        finder
+            .card
+            .clone()
+            .update(cx, |card, cx| card.open(selected, window, cx));
         cx.notify();
     }
 
@@ -84,27 +112,26 @@ impl PdfView {
         let (Some(finder), Some(paper)) = (&mut self.finder, self.paper.clone()) else {
             return;
         };
-        let wanted = fold(&finder.field.read(cx).value());
-        // The field also says so for Enter, which changes nothing.
+        let wanted = finder.card.read(cx).wanted().clone();
         if wanted == finder.wanted {
             return;
         }
-        finder.wanted = wanted.clone();
+        finder.wanted = wanted;
         finder.found.clear();
         (finder.current, finder.work) = (None, None);
         cx.notify();
-        if wanted.trim().is_empty() {
-            return;
-        }
+        let Some(way) = Way::new(&finder.wanted) else {
+            return self.tell(cx);
+        };
         let shelf = self.shelf.clone();
         finder.work = Some(cx.spawn(async move |view, cx| {
             let pages: Vec<usize> = (page..count).chain(0..page).collect();
             for pages in pages.chunks(AT_ONCE) {
-                let (pages, paper, shelf, wanted) = (pages.to_vec(), paper.clone(), shelf.clone(), wanted.clone());
+                let (pages, paper, shelf, way) = (pages.to_vec(), paper.clone(), shelf.clone(), way.clone());
                 let look = move || {
                     let on = |page: usize| {
                         let letters = shelf.letters(&paper, page);
-                        let found = letters.find(&wanted).into_iter().filter_map(|range| {
+                        let found = way.find(&letters).into_iter().filter_map(|range| {
                             let place = *letters.rows(range.clone()).first()?;
                             Some(Found { page, range, place })
                         });
@@ -125,10 +152,30 @@ impl PdfView {
                 if let Some(finder) = &mut view.finder {
                     finder.work = None;
                 }
+                view.tell(cx);
                 cx.notify();
             })
             .ok();
         }));
+        self.tell(cx);
+    }
+
+    /// Writes into the card what became of the search.
+    fn tell(&self, cx: &mut Context<Self>) {
+        let Some(finder) = &self.finder else { return };
+        let is_blank = finder.wanted.text.trim().is_empty();
+        let outcome = if is_blank {
+            Outcome::Nothing
+        } else if Way::new(&finder.wanted).is_none() {
+            Outcome::Invalid
+        } else {
+            Outcome::Found {
+                count: finder.found.len(),
+                current: finder.current,
+                more: finder.work.is_some() || finder.found.len() >= MOST,
+            }
+        };
+        finder.card.update(cx, |card, cx| card.show(outcome, cx));
     }
 
     /// `false`: there are enough.
@@ -146,13 +193,14 @@ impl PdfView {
                 self.show_found();
             }
         }
+        self.tell(cx);
         cx.notify();
         self.finder.as_ref().is_some_and(|finder| finder.found.len() < MOST)
     }
 
     /// F3 and Enter.
     pub(super) fn find(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(finder) = self.finder.as_mut().filter(|finder| !finder.wanted.is_empty()) else {
+        let Some(finder) = self.finder.as_mut().filter(|finder| !finder.wanted.text.is_empty()) else {
             return self.open_finder(window, cx);
         };
         let count = finder.found.len();
@@ -165,6 +213,7 @@ impl PdfView {
             finder.current = Some(next);
             finder.is_open = true;
             self.show_found();
+            self.tell(cx);
         }
         cx.notify();
     }
@@ -202,93 +251,13 @@ impl PdfView {
             .collect()
     }
 
-    fn count_text(finder: &Finder) -> (String, bool) {
-        let count = finder.found.len();
-        if finder.wanted.trim().is_empty() {
-            return (String::new(), true);
-        }
-        if count == 0 {
-            let is_done = finder.work.is_none();
-            let text = if is_done {
-                tr("Aucun résultat", "No match")
-            } else {
-                tr("Recherche…", "Searching…")
-            };
-            return (text.into(), !is_done);
-        }
-        let more = if finder.work.is_some() || count >= MOST {
-            "+"
-        } else {
-            ""
-        };
-        (
-            format!("{} / {count}{more}", finder.current.map_or(0, |index| index + 1)),
-            true,
-        )
+    /// What the search says. `None`: it is not open.
+    pub fn find_outcome(&self, cx: &App) -> Option<ui_kit::find::Outcome> {
+        Some(self.find_card()?.read(cx).outcome())
     }
 
-    pub(super) fn finder_bar(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+    pub(super) fn find_card(&self) -> Option<Entity<FindBox>> {
         let finder = self.finder.as_ref().filter(|finder| finder.is_open)?;
-        let (count, is_right) = Self::count_text(finder);
-        let (border, colour) = if is_right {
-            (theme::field(), theme::faint_text())
-        } else {
-            (theme::danger(), theme::danger())
-        };
-        let press = |id: &'static str, sign: &'static str, hint: &'static str| {
-            button(id, sign)
-                .h(px(26.))
-                .bg(theme::button())
-                .tooltip(move |_, cx| hint_view(hint.into(), None, cx))
-        };
-        Some(
-            div()
-                .flex_none()
-                .w_full()
-                .px(px(8.))
-                .py(px(6.))
-                .flex()
-                .items_center()
-                .gap(px(6.))
-                .bg(theme::panel())
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w(px(80.))
-                        .h(px(26.))
-                        .flex()
-                        .items_center()
-                        .rounded(px(3.))
-                        .border_1()
-                        .border_color(border)
-                        .bg(theme::field())
-                        .child(
-                            Input::new(&finder.field)
-                                .appearance(false)
-                                .small()
-                                .text_color(theme::text()),
-                        ),
-                )
-                .child(
-                    div()
-                        .flex_none()
-                        .min_w(px(96.))
-                        .text_right()
-                        .text_color(colour)
-                        .child(count),
-                )
-                .child(
-                    press("found-before", "↑", tr("Précédent (Maj+F3)", "Previous (Shift+F3)"))
-                        .on_click(cx.listener(|view, _, window, cx| view.find(false, window, cx))),
-                )
-                .child(
-                    press("found-next", "↓", tr("Suivant (F3)", "Next (F3)"))
-                        .on_click(cx.listener(|view, _, window, cx| view.find(true, window, cx))),
-                )
-                .child(
-                    press("found-close", "×", tr("Fermer (Échap)", "Close (Esc)"))
-                        .on_click(cx.listener(|view, _, window, cx| view.close_finder(window, cx))),
-                ),
-        )
+        Some(finder.card.clone())
     }
 }

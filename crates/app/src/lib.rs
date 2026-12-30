@@ -11,6 +11,7 @@ mod early;
 mod menu;
 mod notice;
 mod part;
+mod printing;
 mod saving;
 mod session;
 mod settings;
@@ -151,6 +152,8 @@ pub fn start(line: Vec<PathBuf>) {
         );
         win::window::tell(NAME, text, false);
     }
+    // The window is gone, but a printer still waits for its pages.
+    win::print::finish();
 }
 
 /// The program that goes on after this one, with these files.

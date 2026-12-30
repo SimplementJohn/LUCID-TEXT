@@ -14,8 +14,10 @@ use ui_kit::{fonts, theme, tr};
 use crate::contents::moon;
 use crate::drawio::{self, Across, Colour, Down, Form, Item, Label, Shape, Sheet, Tip};
 use crate::dusk;
+use crate::find::{Finder, Finds, Look};
 use crate::outline::outline;
 use crate::pictures::{self, Loaded};
+use crate::print::{self, DiagramPages, Printable};
 use crate::route::{P, Rect};
 use crate::stage::{Fit, Stage, button};
 
@@ -25,13 +27,15 @@ const LARGEST: usize = 64 << 20;
 const MOST_PICTURES: usize = 256 << 20;
 /// Smaller letters are not drawn: nobody could read them.
 const SMALLEST_TEXT: f32 = 2.5;
-const LINE: f32 = 1.2;
+pub(crate) const LINE: f32 = 1.2;
 /// On the screen. What is smaller is a plain block: a frame with thousands of them stays fast.
 const SMALL: f32 = 9.;
 /// Arrows and round corners that nobody would see.
 const UNSEEN: f32 = 2.5;
+/// Letters that were looked for are at least this large.
+const READABLE: f32 = 10.;
 /// Between a shape and its text.
-const INSET: f32 = 4.;
+pub(crate) const INSET: f32 = 4.;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Trouble {
@@ -45,15 +49,15 @@ pub enum DiagramEvent {
     Light(bool),
 }
 
-struct Drawing {
-    sheets: Vec<Sheet>,
+pub(crate) struct Drawing {
+    pub(crate) sheets: Vec<Sheet>,
     /// The same ones in the colours of the program.
     dusk: Vec<Sheet>,
-    pictures: Vec<Option<Shown>>,
+    pub(crate) pictures: Vec<Option<Shown>>,
 }
 
-struct Shown {
-    loaded: Loaded,
+pub(crate) struct Shown {
+    pub(crate) loaded: Loaded,
     /// In the colours of the program, if it has any of its own.
     dusk: Option<Loaded>,
     /// Dark lines on nothing, which a dark ground would hide.
@@ -70,6 +74,8 @@ pub struct DiagramView {
     is_light: bool,
     stage: Stage,
     reading: Task<()>,
+    /// The sheet, and the item with the words.
+    finder: Option<Finder<(usize, usize)>>,
 }
 
 impl Focusable for DiagramView {
@@ -94,6 +100,7 @@ impl DiagramView {
             is_light: false,
             stage: Stage::new(Fit::Whole),
             reading: Task::ready(()),
+            finder: None,
         }
     }
 
@@ -135,6 +142,7 @@ impl DiagramView {
                             forget(&old, cx);
                         }
                         view.place_again();
+                        view.search(false, cx);
                     }
                     // The last drawing stays: a text is not whole while somebody writes it.
                     Err(trouble) => view.trouble = Some(trouble),
@@ -172,7 +180,29 @@ impl DiagramView {
         cx.notify();
     }
 
-    fn key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+    pub fn print(&self, cx: &App) -> Printable {
+        let drawing = self.drawing.clone().ok_or_else(print::nothing)?;
+        Ok(Box::new(DiagramPages {
+            drawing,
+            text: cx.text_system().clone(),
+            paper: None,
+        }))
+    }
+
+    /// What the search says. `None`: it is not open.
+    pub fn find_outcome(&self, cx: &App) -> Option<ui_kit::find::Outcome> {
+        Some(self.find_card()?.read(cx).outcome())
+    }
+
+    pub fn show_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_finder(window, cx);
+    }
+
+    fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        // The rest belongs to the field while somebody types in it.
+        if self.find_key(event, window, cx) || !self.focus.is_focused(window) {
+            return;
+        }
         let key = &event.keystroke;
         if key.modifiers.control || key.modifiers.alt || key.modifiers.platform {
             return;
@@ -323,6 +353,17 @@ impl Render for DiagramView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (drawing, sheet, is_light) = (self.drawing.clone(), self.sheet, self.is_light);
         let view = cx.entity();
+        let marks: Vec<(usize, Rgba)> = self.finder.as_ref().map_or_else(Vec::new, |finder| {
+            let found = finder.within(|place| place.0 < sheet, |place| place.0 == sheet);
+            let colour = |is_current| {
+                if is_current {
+                    theme::found_current()
+                } else {
+                    theme::found()
+                }
+            };
+            found.map(|(place, is_current)| (place.1, colour(is_current))).collect()
+        });
         let page = canvas(
             move |bounds, _, cx| {
                 view.update(cx, |view, _| {
@@ -332,6 +373,7 @@ impl Render for DiagramView {
             },
             move |bounds, (corner, zoom, seen), window, cx| {
                 let Some(drawing) = drawing else { return };
+                let mut lit = Vec::new();
                 let pen = Pen {
                     origin: bounds.origin,
                     corner,
@@ -341,6 +383,14 @@ impl Render for DiagramView {
                 };
                 let sheets = if is_light { &drawing.sheets } else { &drawing.dusk };
                 let items = &sheets[sheet].items;
+                for (item, colour) in &marks {
+                    if let Some(label) = items.get(*item).and_then(|item| item.label.as_ref())
+                        && touches(label.reach, seen, 20.)
+                    {
+                        let around = pen.bounds(label.reach).dilate(px(3.));
+                        lit.push((*item, around, *colour));
+                    }
+                }
                 let label = |item: &Item, window: &mut Window, cx: &mut App| {
                     if let Some(label) = &item.label
                         && touches(label.reach, seen, 20.)
@@ -360,6 +410,10 @@ impl Render for DiagramView {
                 }
                 for item in items.iter().filter(|item| item.is_over) {
                     label(item, window, cx);
+                }
+                // Over the drawing: a shape would hide what is behind it.
+                for (_, around, colour) in lit {
+                    window.paint_quad(fill(around, colour).corner_radii(px(3.)));
                 }
             },
         )
@@ -433,8 +487,61 @@ impl Render for DiagramView {
                             cx.notify();
                         }),
                     )
-                    .child(page),
+                    .child(page)
+                    .relative()
+                    .children(self.find_card()),
             )
+    }
+}
+
+impl Finds for DiagramView {
+    type Place = (usize, usize);
+
+    fn finder(&self) -> Option<&Finder<Self::Place>> {
+        self.finder.as_ref()
+    }
+
+    fn finder_mut(&mut self) -> &mut Option<Finder<Self::Place>> {
+        &mut self.finder
+    }
+
+    fn look(&self) -> Option<Look<Self::Place>> {
+        let drawing = self.drawing.clone()?;
+        Some(Box::new(move |search| {
+            let items = drawing.sheets.iter().enumerate().flat_map(|(sheet, one)| {
+                let items = one.items.iter().enumerate();
+                items.filter_map(move |(index, item)| Some(((sheet, index), item.label.as_ref()?)))
+            });
+            let has_words = |label: &Label| {
+                let lines: Vec<&str> = label.lines.iter().map(|line| &*line.text).collect();
+                search.within(&lines.join(" ")).next().is_some()
+            };
+            items
+                .filter(|(_, label)| has_words(label))
+                .map(|(place, _)| place)
+                .collect()
+        }))
+    }
+
+    fn nearest(&self, found: &[Self::Place]) -> usize {
+        let nearest = found.partition_point(|(sheet, _)| *sheet < self.sheet);
+        if nearest == found.len() { 0 } else { nearest }
+    }
+
+    fn go_to_found(&mut self, &(sheet, item): &Self::Place, cx: &mut Context<Self>) {
+        if sheet != self.sheet {
+            self.show_sheet(sheet, cx);
+        }
+        let drawing = self.drawing.as_ref();
+        let label = drawing.and_then(|drawing| drawing.sheets.get(sheet)?.items.get(item)?.label.as_ref());
+        let Some(label) = label else { return };
+        let size = label.lines.iter().map(|line| line.size).fold(0., f32::max);
+        let place = label.reach;
+        if size * self.stage.zoom < READABLE {
+            self.stage
+                .zoom_by(READABLE / (size * self.stage.zoom).max(0.01), self.stage.view.center());
+        }
+        self.stage.reveal(place);
     }
 }
 
@@ -668,31 +775,11 @@ impl Pen<'_> {
     }
 
     fn tip(&self, tip: Tip, from: P, to: P, width: f32, colour: Colour, window: &mut Window) {
-        let length = (to.x - from.x).hypot(to.y - from.y);
-        if tip == Tip::None || length == 0. {
+        if (7. + 2. * width) * self.zoom < UNSEEN {
             return;
         }
-        let (dx, dy) = ((to.x - from.x) / length, (to.y - from.y) / length);
-        let size = 7. + 2. * width;
-        if size * self.zoom < UNSEEN {
+        let Some((points, is_full)) = tip.points(from, to, width) else {
             return;
-        }
-        // So far back along the line, and so far beside it.
-        let at = |back: f32, beside: f32| {
-            P::new(
-                to.x - dx * back * size - dy * beside * size,
-                to.y - dy * back * size + dx * beside * size,
-            )
-        };
-        let (points, is_full) = match tip {
-            Tip::None => return,
-            Tip::Full => (vec![at(0., 0.), at(1., 0.45), at(0.75, 0.), at(1., -0.45)], true),
-            Tip::Open => (vec![at(1., 0.5), at(0., 0.), at(1., -0.5)], true),
-            Tip::Diamond(full) => (vec![at(0., 0.), at(0.8, 0.45), at(1.6, 0.), at(0.8, -0.45)], full),
-            Tip::Oval(full) => {
-                let round = (0..16).map(|step| (step as f32 * std::f32::consts::TAU / 16.).sin_cos());
-                (round.map(|(sin, cos)| at(0.35 * cos, 0.35 * sin)).collect(), full)
-            }
         };
         let line = Item {
             shape: Shape::Area(Vec::new()),
@@ -771,6 +858,35 @@ impl Pen<'_> {
             _ = line.paint(bounds.origin, height, align, Some(bounds), window, cx);
             top += size.height;
         }
+    }
+}
+
+impl Tip {
+    /// Its corners at the end of a line, and whether it is filled with the colour of the line.
+    pub(crate) fn points(self, from: P, to: P, width: f32) -> Option<(Vec<P>, bool)> {
+        let length = (to.x - from.x).hypot(to.y - from.y);
+        if self == Self::None || length == 0. {
+            return None;
+        }
+        let (dx, dy) = ((to.x - from.x) / length, (to.y - from.y) / length);
+        let size = 7. + 2. * width;
+        // So far back along the line, and so far beside it.
+        let at = |back: f32, beside: f32| {
+            P::new(
+                to.x - dx * back * size - dy * beside * size,
+                to.y - dy * back * size + dx * beside * size,
+            )
+        };
+        Some(match self {
+            Self::None => return None,
+            Self::Full => (vec![at(0., 0.), at(1., 0.45), at(0.75, 0.), at(1., -0.45)], true),
+            Self::Open => (vec![at(1., 0.5), at(0., 0.), at(1., -0.5)], true),
+            Self::Diamond(full) => (vec![at(0., 0.), at(0.8, 0.45), at(1.6, 0.), at(0.8, -0.45)], full),
+            Self::Oval(full) => {
+                let round = (0..16).map(|step| (step as f32 * std::f32::consts::TAU / 16.).sin_cos());
+                (round.map(|(sin, cos)| at(0.35 * cos, 0.35 * sin)).collect(), full)
+            }
+        })
     }
 }
 

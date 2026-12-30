@@ -14,6 +14,8 @@ pub struct Arguments {
     /// In place of the one that was chosen, for the pictures.
     pub theme: Option<Theme>,
     pub material: Option<Material>,
+    /// With the demo: prints what is seen into this PDF file, without a question, then ends.
+    pub print_to: Option<PathBuf>,
     pub install: bool,
     pub uninstall: bool,
     /// Uninstalls without a question.
@@ -85,6 +87,7 @@ impl Arguments {
                 Some(told) if told.starts_with("--lang=") => arguments.language = Language::of(&told[7..]),
                 Some(told) if told.starts_with("--theme=") => arguments.theme = Theme::of(&told[8..]),
                 Some(told) if told.starts_with("--material=") => arguments.material = Material::of(&told[11..]),
+                Some(told) if told.starts_with("--print-to=") => arguments.print_to = Some(folder.join(&told[11..])),
                 Some("--install") => arguments.install = true,
                 Some("--uninstall") => arguments.uninstall = true,
                 Some("--quiet") => arguments.quiet = true,

@@ -93,6 +93,13 @@ colours! {
     night = rgb(0x303841);
     /// Behind a diagram, whose own colours are made for it.
     paper = rgb(0xffffff);
+    // What is printed.
+    paper_ink = rgb(0x1b1f24);
+    paper_faint = rgb(0x5c6670);
+    /// Borders and rules.
+    paper_line = rgb(0xc4cad1);
+    /// Behind code.
+    paper_ground = rgb(0xf1f3f5);
     /// Selected letters on it.
     paper_selection = rgb(0xb4d2f0);
     /// A page of a document in the colours of the program, a little lighter than the ground.
@@ -351,6 +358,11 @@ fn contrast(one: Rgba, other: Rgba) -> f32 {
     };
     let (one, other) = (light(one), light(other));
     one.max(other) / one.min(other)
+}
+
+/// One of our colours for letters on white paper: as dark as it takes to read it.
+pub fn on_paper(colour: Rgba) -> Rgba {
+    readable(colour, paper_ink(), paper())
 }
 
 /// The user may have chosen an accent that cannot be read on this ground: it goes towards the text until it can.

@@ -83,6 +83,8 @@ pub struct Workspace {
     pub settings: Option<Entity<Settings>>,
     /// A short word in the status bar, and the task that takes it away.
     pub said: Option<(SharedString, bool, Task<()>)>,
+    /// What is being printed, and who looks how far it is.
+    pub printing: Option<(Arc<win::print::Progress>, Task<()>)>,
     /// The share of the text when the preview is beside it.
     share: f32,
     divides: bool,
@@ -185,6 +187,7 @@ impl Workspace {
             dialog: None,
             settings: None,
             said: None,
+            printing: None,
             share: 0.5,
             divides: false,
             page: Rc::default(),
@@ -221,6 +224,11 @@ impl Workspace {
         host::follow(this.look().as_ref());
         if let Some(demo) = arguments.demo {
             this.show_demo(demo, window, cx);
+            if let Some(path) = arguments.print_to.clone() {
+                let has_files = !arguments.files.is_empty();
+                this.open_files(arguments.files, window, cx);
+                this.print_into(path, has_files && demo == Demo::Side, window, cx);
+            }
         } else {
             this.list_drafts(cx);
             this.restore(arguments.files, early, window, cx);
@@ -957,6 +965,45 @@ impl Workspace {
         }
     }
 
+    /// What the search over the active tab says. `None`: none is open.
+    #[cfg(test)]
+    pub fn find_outcome(&self, cx: &App) -> Option<ui_kit::find::Outcome> {
+        let document = self.active()?;
+        let text = document.editor().and_then(|editor| editor.read(cx).find_outcome(cx));
+        text.or_else(|| document.docx.as_ref()?.read(cx).find_outcome(cx))
+            .or_else(|| document.pages.as_ref()?.read(cx).find_outcome(cx))
+            .or_else(|| document.diagram.as_ref()?.read(cx).find_outcome(cx))
+            .or_else(|| document.table.as_ref()?.read(cx).find_outcome(cx))
+            .or_else(|| document.preview.as_ref()?.read(cx).find_outcome(cx))
+    }
+
+    /// Opens the search of what is shown without its text. `false`: the text itself is searched.
+    fn find_in_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(document) = self.active().filter(|document| document.view == View::Preview) else {
+            return false;
+        };
+        match document.kind(cx) {
+            Some(Kind::Word) if let Some(docx) = document.docx.clone() => {
+                docx.update(cx, |docx, cx| docx.show_find(window, cx));
+            }
+            Some(Kind::Pdf) if let Some(pages) = document.pages.clone() => {
+                return pages.update(cx, |pages, cx| pages.show_find(window, cx));
+            }
+            Some(Kind::Diagram) if let Some(diagram) = document.diagram.clone() => {
+                diagram.update(cx, |diagram, cx| diagram.show_find(window, cx));
+            }
+            Some(Kind::Json) if let Some(table) = document.table.clone() => {
+                table.update(cx, |table, cx| table.show_find(window, cx));
+            }
+            Some(Kind::Markdown) if let Some(preview) = document.preview.clone() => {
+                self.end_part(cx);
+                preview.update(cx, |preview, cx| preview.show_find(window, cx));
+            }
+            _ => return false,
+        }
+        true
+    }
+
     pub fn opening(&self, kind: Kind) -> Opening {
         self.preferences.openings.get(kind.code()).copied().unwrap_or_default()
     }
@@ -1215,6 +1262,8 @@ impl Workspace {
 
     fn bar_items(&self, index: usize, cx: &App) -> Vec<Item> {
         let has_text = self.editor().is_some();
+        let kind = self.active().and_then(|document| document.kind(cx));
+        let has_words = has_text || matches!(kind, Some(Kind::Word | Kind::Pdf));
         let view = self.active().map(|document| document.view).unwrap_or_default();
         match index {
             0 => {
@@ -1242,7 +1291,7 @@ impl Workspace {
                         Command::ClearRecent,
                     ));
                 }
-                vec![
+                let mut items = vec![
                     Item::new(tr("Nouveau", "New"), "Ctrl+N", Command::New),
                     Item::new(tr("Ouvrir...", "Open..."), "Ctrl+O", Command::Open),
                     Item::More {
@@ -1253,10 +1302,17 @@ impl Workspace {
                     Item::new(tr("Enregistrer", "Save"), "Ctrl+S", Command::Save).enabled(has_text),
                     Item::new(tr("Enregistrer sous...", "Save As..."), "Ctrl+Shift+S", Command::SaveAs)
                         .enabled(has_text),
+                ];
+                if win::print::can_print() {
+                    let print = Item::new(tr("Imprimer...", "Print..."), "Ctrl+P", Command::Print);
+                    items.push(print.enabled(self.can_print()));
+                }
+                items.extend([
                     Item::Line,
                     Item::new(tr("Fermer l'onglet", "Close Tab"), "Ctrl+W", Command::CloseTab),
                     Item::new(tr("Quitter", "Exit"), "Ctrl+Q", Command::Quit),
-                ]
+                ]);
+                items
             }
             1 => vec![
                 Item::new(tr("Annuler", "Undo"), "Ctrl+Z", Command::Undo).enabled(has_text),
@@ -1267,7 +1323,7 @@ impl Workspace {
                 Item::new(tr("Coller", "Paste"), "Ctrl+V", Command::Paste).enabled(has_text),
                 Item::new(tr("Tout sélectionner", "Select All"), "Ctrl+A", Command::SelectAll).enabled(has_text),
                 Item::Line,
-                Item::new(tr("Rechercher...", "Find..."), "Ctrl+F", Command::Find).enabled(has_text),
+                Item::new(tr("Rechercher...", "Find..."), "Ctrl+F", Command::Find).enabled(has_words),
                 Item::new(tr("Remplacer...", "Replace..."), "Ctrl+H", Command::Replace).enabled(has_text),
                 Item::new(tr("Aller à la ligne...", "Go to Line..."), "Ctrl+G", Command::GotoLine).enabled(has_text),
                 Item::Line,
@@ -1470,6 +1526,7 @@ impl Workspace {
             Command::Copy => edit!(copy),
             Command::Paste => edit!(paste),
             Command::SelectAll => edit!(select_all),
+            Command::Find if self.find_in_view(window, cx) => {}
             Command::Find | Command::Replace | Command::GotoLine => {
                 self.end_part(cx);
                 if self.active().is_some_and(|document| document.view == View::Preview) {
@@ -1545,6 +1602,12 @@ impl Workspace {
             }
             Command::ShowTongues => self.open_menu(Opened::Tongues, None, window, cx),
             Command::Tongue(language) => self.set_tongue(language, window, cx),
+            Command::Print => self.print(window, cx),
+            Command::StopPrinting => {
+                if let Some((progress, _)) = &self.printing {
+                    progress.stop();
+                }
+            }
             Command::ShowSettings if self.settings.is_some() => self.close_settings(window, cx),
             Command::ShowSettings => self.show_settings(window, cx),
             Command::SpeakAlways(extension, language) => {

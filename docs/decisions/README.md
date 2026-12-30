@@ -32,3 +32,4 @@ Write one when a future contributor would otherwise have to guess. Skip it for a
 | [0016](0016-themes-and-rustyfiles.md) | Themes, and an add-on of rustyfiles |
 | [0017](0017-materials-and-hyperglass.md) | Materials, and HyperGlass for everybody |
 | [0018](0018-settings.md) | A page of settings, and how each kind of file opens |
+| [0019](0019-search-and-paper.md) | One search for all views, and pages for a printer |

@@ -198,6 +198,18 @@ impl Stage {
         }
     }
 
+    /// Moves as little as it takes to have this in view.
+    pub fn reveal(&mut self, place: Rect) {
+        let seen = self.seen();
+        let is_there = place.y > seen.y + place.h && place.bottom() + place.h < seen.bottom();
+        let is_across = place.x > seen.x && place.right() < seen.right();
+        if !is_there || !is_across {
+            let left = if is_across { seen.x } else { place.x - seen.w * 0.3 };
+            let top = if is_there { seen.y } else { place.y - seen.h * 0.3 };
+            self.move_to(P::new(left, top));
+        }
+    }
+
     /// The line of the page that counts as the one in view: a third from the top, but the ends when nothing is behind them. A last page
     /// that is short never comes to the middle.
     pub fn reading(&self) -> f32 {

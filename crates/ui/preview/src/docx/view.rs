@@ -17,6 +17,8 @@ use super::shown::{self, Shown};
 use super::zip::{Old, Zip, old};
 use crate::address::Address;
 use crate::contents::{Entry, LightEvent, contents, moon};
+use crate::find::{Finder, Finds, Look, MOST};
+use crate::print::{self, Printable, WordPages};
 use crate::route::{P, Rect};
 use crate::stage::{Fit, Stage, button};
 
@@ -49,7 +51,7 @@ pub enum DocxEvent {
 struct Book {
     document: Arc<Document>,
     zip: Arc<Zip>,
-    pages: Pages,
+    pages: Arc<Pages>,
     places: Vec<Rect>,
     about: String,
 }
@@ -79,6 +81,7 @@ pub struct DocxView {
     pressed: Option<Point<Pixels>>,
     has_moved: bool,
     pointed: Option<LinkId>,
+    finder: Option<Finder<(Spot, Spot)>>,
 }
 
 impl EventEmitter<LightEvent> for DocxView {}
@@ -130,7 +133,7 @@ impl Book {
         Self {
             document,
             zip,
-            pages,
+            pages: Arc::new(pages),
             places,
             about,
         }
@@ -221,6 +224,7 @@ impl DocxView {
             pressed: None,
             has_moved: false,
             pointed: None,
+            finder: None,
         }
     }
 
@@ -296,6 +300,8 @@ impl DocxView {
             // So many small things are freed elsewhere.
             cx.background_executor().spawn(async move { drop(old) }).detach();
         }
+        // More pages may have more of the words.
+        self.search(false, cx);
         if let Some(name) = self.pending.take()
             && !self.go_to(&name)
             && !is_whole
@@ -519,7 +525,31 @@ impl DocxView {
         }
     }
 
-    fn key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+    pub fn print(&self, cx: &App) -> Printable {
+        let book = self.book.as_ref().ok_or_else(print::nothing)?;
+        Ok(Box::new(WordPages {
+            document: book.document.clone(),
+            zip: book.zip.clone(),
+            pages: book.pages.clone(),
+            text: cx.text_system().clone(),
+            svg: cx.svg_renderer(),
+        }))
+    }
+
+    /// What the search says. `None`: it is not open.
+    pub fn find_outcome(&self, cx: &App) -> Option<ui_kit::find::Outcome> {
+        Some(self.find_card()?.read(cx).outcome())
+    }
+
+    pub fn show_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_finder(window, cx);
+    }
+
+    fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        // The rest belongs to the field while somebody types in it.
+        if self.find_key(event, window, cx) || !self.focus.is_focused(window) {
+            return;
+        }
         let key = &event.keystroke;
         if key.modifiers.alt || key.modifiers.platform {
             return;
@@ -713,7 +743,20 @@ impl DocxView {
             if place.y > seen.bottom() {
                 break;
             }
+            let mut marks: Vec<(Spot, Spot, Rgba)> = Vec::new();
+            if let Some(finder) = &self.finder {
+                let found = finder.within(|(from, _)| from.page < index, |(from, _)| from.page == index);
+                marks.extend(found.map(|((from, to), is_current)| {
+                    let colour = if is_current {
+                        theme::found_current()
+                    } else {
+                        theme::found()
+                    };
+                    (*from, *to, colour)
+                }));
+            }
             let painter = Painter {
+                marks: &marks,
                 document: &book.document,
                 pages: &book.pages,
                 shades,
@@ -856,9 +899,105 @@ impl Render for DocxView {
                         .on_mouse_up(MouseButton::Middle, cx.listener(Self::release))
                         .on_mouse_move(cx.listener(Self::moved))
                         .child(page)
-                        .children(nothing),
+                        .children(nothing)
+                        .children(self.find_card()),
                 ),
             )
+    }
+}
+
+/// The words of a page in one text, and for each byte the letter it comes from: its item, its start and its end.
+fn words_of(items: &[Item]) -> (String, Vec<(u32, u32, u32)>) {
+    let (mut words, mut from) = (String::new(), Vec::new());
+    for (index, item) in items.iter().enumerate() {
+        let Item::Text(text) = item else { continue };
+        if text.is_filling {
+            continue;
+        }
+        let index = index as u32;
+        // A phrase goes on in the next line.
+        if text.lead != Lead::Nothing && !words.is_empty() && !words.ends_with(' ') {
+            words.push(' ');
+            from.push((index, 0, 0));
+        }
+        for (at, letter) in text.text.char_indices() {
+            // Where a word may be cut, unseen.
+            if matches!(letter, '\u{200b}' | '\u{ad}') {
+                continue;
+            }
+            let letter = if letter == '\u{a0}' { ' ' } else { letter };
+            words.push(letter);
+            let end = at + text.text[at..].chars().next().map_or(1, char::len_utf8);
+            from.resize(words.len(), (index, at as u32, end as u32));
+        }
+    }
+    (words, from)
+}
+
+impl Finds for DocxView {
+    type Place = (Spot, Spot);
+
+    fn finder(&self) -> Option<&Finder<Self::Place>> {
+        self.finder.as_ref()
+    }
+
+    fn finder_mut(&mut self) -> &mut Option<Finder<Self::Place>> {
+        &mut self.finder
+    }
+
+    fn look(&self) -> Option<Look<Self::Place>> {
+        let pages = self.book.as_ref()?.pages.clone();
+        Some(Box::new(move |search| {
+            let mut found = Vec::new();
+            for (page, shown) in pages.pages.iter().enumerate() {
+                let (words, from) = words_of(&shown.items);
+                for range in search.within(&words) {
+                    let ((first, at, _), (last, _, end)) = (from[range.start], from[range.end - 1]);
+                    let spot = |item: u32, at: u32| Spot {
+                        page,
+                        item: item as usize,
+                        at: at as usize,
+                    };
+                    found.push((spot(first, at), spot(last, end)));
+                }
+                if found.len() >= MOST {
+                    found.truncate(MOST);
+                    break;
+                }
+            }
+            found
+        }))
+    }
+
+    fn nearest(&self, found: &[Self::Place]) -> usize {
+        let Some(book) = &self.book else { return 0 };
+        let (seen, page) = (self.stage.seen(), book.page_at(self.stage.seen().y));
+        let is_above = |(from, _): &Self::Place| {
+            let top = || Some(book.places.get(from.page)?.y + book.text(*from)?.bottom);
+            from.page < page || (from.page == page && top().is_some_and(|top| top < seen.y))
+        };
+        let nearest = found.partition_point(is_above);
+        if nearest == found.len() { 0 } else { nearest }
+    }
+
+    fn go_to_found(&mut self, (from, _): &Self::Place, _: &mut Context<Self>) {
+        let place = self.book.as_ref().and_then(|book| {
+            let (page, text) = (book.places.get(from.page)?, book.text(*from)?);
+            Some(Rect {
+                x: page.x + text.x,
+                y: page.y + text.top,
+                w: text.width,
+                h: text.bottom - text.top,
+            })
+        });
+        if let Some(place) = place {
+            self.stage.reveal(place);
+        }
+    }
+
+    fn selected_words(&self) -> Option<String> {
+        let (from, to) = self.selected()?;
+        Some(self.book.as_ref()?.copy(from, to))
     }
 }
 

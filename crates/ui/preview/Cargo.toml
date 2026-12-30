@@ -10,6 +10,7 @@ doctest = false
 
 [dependencies]
 base64.workspace = true
+buffer.workspace = true
 gpui-kit.workspace = true
 hayro.workspace = true
 image.workspace = true
@@ -20,6 +21,7 @@ ropey.workspace = true
 roxmltree.workspace = true
 syntax.workspace = true
 ui-kit.workspace = true
+win.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

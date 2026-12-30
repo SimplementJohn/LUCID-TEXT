@@ -8,6 +8,7 @@ use gpui_kit::{prelude::*, *};
 use ropey::Rope;
 use ui_kit::{fonts, theme, tr, tr_count};
 
+use crate::find::{Finder, Finds, Look, MOST};
 use crate::json::{Broken, Json, Kind, Level, Step, plain, title};
 use crate::scroll::{Hold, Scrolled, scroll_bar};
 
@@ -48,6 +49,8 @@ pub struct TableView {
     /// Of the rows, without the numbers.
     view: Size<f64>,
     reading: Task<()>,
+    /// The row and the column.
+    finder: Option<Finder<(usize, usize)>>,
 }
 
 impl EventEmitter<TableEvent> for TableView {}
@@ -71,6 +74,7 @@ impl TableView {
             left: 0.,
             view: Size::default(),
             reading: Task::ready(()),
+            finder: None,
         }
     }
 
@@ -120,6 +124,7 @@ impl TableView {
             (self.above, self.left) = (0., 0.);
         }
         self.scroll_to(self.above, self.left, cx);
+        self.search(false, cx);
     }
 
     /// The table of another value.
@@ -194,7 +199,20 @@ impl TableView {
         cx.notify();
     }
 
-    fn key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+    /// What the search says. `None`: it is not open.
+    pub fn find_outcome(&self, cx: &App) -> Option<ui_kit::find::Outcome> {
+        Some(self.find_card()?.read(cx).outcome())
+    }
+
+    pub fn show_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_finder(window, cx);
+    }
+
+    fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        // The rest belongs to the field while somebody types in it.
+        if self.find_key(event, window, cx) || !self.focus.is_focused(window) {
+            return;
+        }
         let key = &event.keystroke;
         if key.modifiers.control || key.modifiers.alt || key.modifiers.platform {
             return;
@@ -357,6 +375,17 @@ impl Render for TableView {
         let first = (self.above / height) as usize;
         let last = (((self.above + self.view.height) / height) as usize + 1).min(self.level.rows);
         let json = self.json.clone();
+        let marks: Vec<_> = self.finder.as_ref().map_or_else(Vec::new, |finder| {
+            let found = finder.within(|place| place.0 < first, |place| place.0 < last);
+            let colour = |is_current| {
+                if is_current {
+                    theme::found_current()
+                } else {
+                    theme::found()
+                }
+            };
+            found.map(|(place, is_current)| (*place, colour(is_current))).collect()
+        });
         let mut rows = Vec::new();
         for row in first..last.max(first) {
             let cells: Vec<_> = columns
@@ -366,7 +395,9 @@ impl Render for TableView {
                     let place = cell(column).id(("cell", column));
                     let Some(shown) = shown else { return place };
                     let text = div().truncate().child(shown.text);
+                    let mark = marks.iter().find(|(place, _)| *place == (row, column));
                     place
+                        .when_some(mark, |place, (_, colour)| place.bg(*colour))
                         .cursor_pointer()
                         .on_click(cx.listener(move |view, _, _, cx| view.click(row, column, cx)))
                         .child(match shown.kind {
@@ -514,9 +545,62 @@ impl Render for TableView {
                                     .text_color(theme::faint_text())
                                     .child(tr("Rien dans ce tableau", "Nothing in this table"))
                             }))
-                            .children(bars),
+                            .children(bars)
+                            .children(self.find_card()),
                     ),
             )
+    }
+}
+
+impl Finds for TableView {
+    type Place = (usize, usize);
+
+    fn finder(&self) -> Option<&Finder<Self::Place>> {
+        self.finder.as_ref()
+    }
+
+    fn finder_mut(&mut self) -> &mut Option<Finder<Self::Place>> {
+        &mut self.finder
+    }
+
+    /// Of the table that is open. A cell with a table of its own has all the words inside.
+    fn look(&self) -> Option<Look<Self::Place>> {
+        let (json, level) = (self.json.clone()?, self.level.clone());
+        Some(Box::new(move |search| {
+            let columns = level.columns.len();
+            let places = (0..level.rows).flat_map(|row| (0..columns).map(move |column| (row, column)));
+            let has_words = |&(row, column): &(usize, usize)| {
+                let Some(shown) = json.cell(&level, row, column) else {
+                    return false;
+                };
+                let inside = match shown.kind {
+                    Kind::Inside => json.written(&level, row, column).unwrap_or_default(),
+                    _ => &shown.text,
+                };
+                search.within(inside).next().is_some()
+            };
+            places.filter(has_words).take(MOST).collect()
+        }))
+    }
+
+    fn nearest(&self, found: &[Self::Place]) -> usize {
+        let first = (self.above / self.row_height()) as usize;
+        let nearest = found.partition_point(|(row, _)| *row < first);
+        if nearest == found.len() { 0 } else { nearest }
+    }
+
+    fn go_to_found(&mut self, &(row, column): &Self::Place, cx: &mut Context<Self>) {
+        let high = self.row_height();
+        let top = row as f64 * high;
+        let is_there = top >= self.above && top + high <= self.above + self.view.height;
+        let above = if is_there {
+            self.above
+        } else {
+            top - self.view.height / 3.
+        };
+        let start: f64 = (0..column).map(|column| self.column_width(column)).sum();
+        let is_across = start >= self.left && start + self.column_width(column) <= self.left + self.view.width;
+        self.scroll_to(above, if is_across { self.left } else { start }, cx);
     }
 }
 

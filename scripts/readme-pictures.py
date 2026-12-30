@@ -2,8 +2,8 @@
 
 Usage: python scripts/readme-pictures.py <folder with the pictures>
 
-The pictures are those of --demo=<name>, as <name>.png, and <name>-light.png after a click on the moon. theme-<name>.png is --demo=side with --theme=<name>. The folder t has
-the frames of the typing effect, 0000.bmp and so on, and times.txt with the milliseconds of each.
+The pictures are those of --demo=<name>, as <name>.png, and <name>-light.png after a click on the moon. theme-<name>.png is --demo=side with --theme=<name>. The folder paper has printed pages, word.png
+and so on. The folder t has the frames of the typing effect, 0000.bmp and so on, and times.txt with the milliseconds of each.
 """
 
 import sys
@@ -129,6 +129,20 @@ def bands(pictures: list[Image.Image]) -> Image.Image:
     return result
 
 
+def papers(pages: list[Image.Image]) -> Image.Image:
+    """Printed sheets beside each other, as on a desk."""
+    size = (1700, 860)
+    result = lit(size, [(0.08, 0.1, 0.3, ORANGE), (0.92, 0.9, 0.34, BLUE)])
+    angles = (5, 2, -2, -5)
+    for index, (page, angle) in enumerate(zip(pages, angles)):
+        page = page.convert("RGB")
+        page.thumbnail((520, 640), Image.LANCZOS)
+        sheet = framed(page).rotate(angle, Image.BICUBIC, expand=True)
+        middle = 270 + index * 387
+        result.alpha_composite(sheet, (max(0, min(middle - sheet.width // 2, size[0] - sheet.width)), (size[1] - sheet.height) // 2))
+    return rounded(result, 24)
+
+
 def typing(folder: Path) -> None:
     times = [int(time) for time in (folder / "times.txt").read_text().split(",")]
     box = (8, 91, 600, 131)
@@ -173,12 +187,14 @@ def main() -> None:
         ("svg", "svg", BLUE, GREEN),
         ("setup", "setup", ORANGE, BLUE),
         ("settings", "files", VIOLET, BLUE),
+        ("search", "search", GREEN, ORANGE),
     ):
         save(name, staged(shot[source], first, second))
     save("themes", staged(bands([shot[f"theme-{name}"] for name in ("lucid-text", "light", "dark", "black")]), ORANGE, VIOLET))
     save("menu", staged(shot["menu"].crop((0, 0, 640, 300)), BLUE, ORANGE, 40))
     save("tabs", staged(shot["json"].crop((0, 0, 1080, 110)), ORANGE, BLUE, 40))
     save("update", staged(shot["update"].crop((0, 0, 1080, 230)), GREEN, ORANGE, 40))
+    save("print", papers([Image.open(folder / f"paper/{name}.png") for name in ("word", "code", "markdown", "drawio")]))
     typing(folder / "t")
 
 

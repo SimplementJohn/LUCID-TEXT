@@ -58,6 +58,9 @@ pub enum Command {
     Material(Option<ui_kit::host::Material>),
     ShowTongues,
     ShowSettings,
+    Print,
+    /// Those of the pages that are not printed yet.
+    StopPrinting,
     /// The colours of the texts with this extension. `None`: found out by the program.
     SpeakAlways(String, Option<syntax::Language>),
     /// The language of the program. `None`: the one of the system.
@@ -84,6 +87,7 @@ impl Command {
                 | Self::ShowTongues
                 | Self::Tongue(_)
                 | Self::ShowSettings
+                | Self::StopPrinting
                 | Self::SpeakAlways(..)
         )
     }
@@ -94,12 +98,13 @@ impl Command {
 #[action(namespace = lucid, no_json)]
 pub struct Run(pub Command);
 
-const KEYS: [(&str, Command); 20] = [
+const KEYS: [(&str, Command); 21] = [
     ("ctrl-n", Command::New),
     ("ctrl-t", Command::New),
     ("ctrl-o", Command::Open),
     ("ctrl-s", Command::Save),
     ("ctrl-shift-s", Command::SaveAs),
+    ("ctrl-p", Command::Print),
     ("ctrl-w", Command::CloseTab),
     ("ctrl-f4", Command::CloseTab),
     ("ctrl-shift-t", Command::ReopenTab),

@@ -35,6 +35,8 @@ pub struct Painter<'a> {
     /// Where the page has its corner.
     pub corner: Point<Pixels>,
     pub selected: Option<(Spot, Spot)>,
+    /// What was found on this page.
+    pub marks: &'a [(Spot, Spot, Rgba)],
 }
 
 fn run(font: Font, colour: Colour, len: usize) -> TextRun {
@@ -273,10 +275,30 @@ impl Painter<'_> {
     }
 
     fn selection(&self, text: &Text, shaped: &Shaped, spot: Spot, window: &mut Window) {
-        let Some((from, to)) = self.selected else { return };
         if text.is_filling {
             return;
         }
+        let chosen = if self.shades.is_light {
+            theme::paper_selection()
+        } else {
+            theme::sheet_selection()
+        };
+        let chosen = self.selected.map(|(from, to)| (from, to, chosen));
+        for (from, to, colour) in self.marks.iter().copied().chain(chosen) {
+            self.band(text, shaped, spot, (from, to), colour, window);
+        }
+    }
+
+    /// Behind the letters from one place to another, as far as they are in this text.
+    fn band(
+        &self,
+        text: &Text,
+        shaped: &Shaped,
+        spot: Spot,
+        (from, to): (Spot, Spot),
+        colour: Rgba,
+        window: &mut Window,
+    ) {
         let end = Spot {
             at: text.text.len(),
             ..spot
@@ -296,11 +318,6 @@ impl Painter<'_> {
             point(left + shaped.x(from.at), self.y(text.top)),
             point(right, self.y(text.bottom)),
         );
-        let colour = if self.shades.is_light {
-            theme::paper_selection()
-        } else {
-            theme::sheet_selection()
-        };
         window.paint_quad(fill(place, colour));
     }
 

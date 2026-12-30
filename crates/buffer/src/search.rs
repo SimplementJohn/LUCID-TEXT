@@ -66,6 +66,12 @@ impl Query {
 }
 
 impl Search {
+    /// All matches in a text that is not in a file. Those without any letter are left out.
+    pub fn within<'a>(&'a self, text: &'a str) -> impl Iterator<Item = Range<usize>> + 'a {
+        let found = self.regex.find_iter(text).map(|one| one.range());
+        found.filter(|range| !range.is_empty())
+    }
+
     /// `most`: of the matches. `wanted`: asked now and then, `None` once it says no.
     pub fn all(&self, text: &Rope, most: usize, wanted: impl Fn() -> bool) -> Option<Found> {
         let mut found = Found::default();

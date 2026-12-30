@@ -4,6 +4,7 @@ mod address;
 
 pub mod files;
 pub mod i18n;
+pub mod print;
 
 #[cfg(windows)]
 pub mod glass;

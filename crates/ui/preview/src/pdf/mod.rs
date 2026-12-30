@@ -20,11 +20,13 @@ use gpui_kit::{prelude::*, *};
 use ui_kit::{fonts, hint_view, theme, tr};
 
 use self::drawing::{LARGEST_SIDE, Looks};
-use self::file::{Link, Paper, Spot, Target, Trouble, describe};
+pub(crate) use self::file::Paper;
+use self::file::{Link, Spot, Target, Trouble, describe};
 use self::finder::Finder;
 use self::scan::Letters;
 use self::text::{Caret, Shelf};
 use crate::contents::{LightEvent, contents, moon};
+use crate::print::{self, PdfPages, Printable};
 use crate::route::{P, Rect};
 use crate::stage::{Fit, Stage, button};
 use crate::view::PreviewEvent;
@@ -136,6 +138,11 @@ impl Focusable for PdfView {
     fn focus_handle(&self, _: &App) -> FocusHandle {
         self.focus.clone()
     }
+}
+
+/// Slow. As it is on paper, for a printer.
+pub(crate) fn draw_on_paper(paper: &Paper, page: usize, part: Rect, scale: f32) -> Option<Arc<RenderImage>> {
+    safely(|| drawing::draw(paper, &Looks::default(), page, part, scale, true)).flatten()
 }
 
 pub fn is_pdf(bytes: &[u8]) -> bool {
@@ -606,6 +613,24 @@ impl PdfView {
         let start = if page == from.page { from.byte } else { 0 };
         let end = if page == to.page { to.byte } else { usize::MAX };
         Some(start..end)
+    }
+
+    pub fn print(&self) -> Printable {
+        let pdf = self.paper.clone().ok_or_else(print::nothing)?;
+        if !pdf.may_print() {
+            return Err(tr(
+                "L’auteur de ce PDF interdit de l’imprimer",
+                "The author of this PDF does not allow printing it",
+            ));
+        }
+        Ok(Box::new(PdfPages { pdf, paper: None }))
+    }
+
+    /// Those that are chosen, when they are on one page.
+    fn chosen_words(&self) -> Option<String> {
+        let page = self.chosen?.0.page;
+        let range = self.chosen_on(page)?;
+        self.read.get(&page)?.letters.text.get(range).map(str::to_owned)
     }
 
     fn choose_all(&mut self) {
@@ -1104,9 +1129,9 @@ impl Render for PdfView {
                         .on_mouse_move(cx.listener(Self::moved))
                         .child(page)
                         .children(self.links(cx))
+                        .children(self.find_card())
                         .children(nothing),
                 ),
             )
-            .children(self.finder_bar(cx))
     }
 }

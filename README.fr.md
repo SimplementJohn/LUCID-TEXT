@@ -122,7 +122,7 @@ De vraies pages, un sommaire à cliquer, des liens, la copie. Aucune suite burea
 
 Un fichier `.docx` ou `.pdf` s'ouvre avec ses pages l'une sous l'autre, pour être lu. Les titres sont sur le côté : cliquez-en un pour y aller. Les liens marchent aussi, même ceux d'un sommaire dans la page.
 
-Les pages prennent les couleurs sombres du programme, et la lune en haut en fait des feuilles blanches, comme dans le fichier. La molette fait défiler, `Ctrl` et la molette zoome, `Début` et `Fin` vont à la première et à la dernière page. Sélectionnez un texte à la souris et copiez-le avec `Ctrl+C`. Dans un PDF, `Ctrl+F` cherche, `Alt+Gauche` revient après un lien, et un mot de passe est demandé si le fichier en a un.
+Les pages prennent les couleurs sombres du programme, et la lune en haut en fait des feuilles blanches, comme dans le fichier. La molette fait défiler, `Ctrl` et la molette zoome, `Début` et `Fin` vont à la première et à la dernière page. Sélectionnez un texte à la souris et copiez-le avec `Ctrl+C`. `Ctrl+F` cherche. Dans un PDF, `Alt+Gauche` revient après un lien, et un mot de passe est demandé si le fichier en a un.
 
 </details>
 
@@ -180,6 +180,50 @@ Les fichiers PNG, JPEG, GIF, BMP, WebP et ICO s'ouvrent en image, une icône ave
 Un GIF animé est joué, autant de fois que son fichier le dit. `Espace` ou le bouton en haut l'arrête et le relance.
 
 Une image se lit seulement, et `Ctrl+Maj+M` montre ses octets.
+
+</details>
+
+### Recherche
+
+**`Ctrl+F`, partout où il y a des mots.**
+
+Code, Markdown, Word, PDF, tableau JSON, toutes les pages d’un draw.io : la même petite fenêtre, et rien ne bouge dessous.
+
+<p align="center">
+  <img src="docs/images/search.webp" alt="La recherche au-dessus d’un fichier Word, avec les résultats éclairés" width="100%">
+</p>
+
+<details>
+<summary>Tous les détails</summary>
+
+Le mot sélectionné est déjà dans le champ. `Entrée` et `Maj+Entrée`, ou `F3` et `Maj+F3`, vont au résultat suivant et au précédent, et `Échap` ferme. Trois boutons : respecter la casse, mot entier, expression régulière. Dans un texte, `Ctrl+H` ajoute le remplacement.
+
+Les images et les fichiers montrés en octets n'ont pas de recherche.
+
+</details>
+
+### Impression
+
+**`Ctrl+P`, toujours sur blanc.**
+
+Sombre à l’écran, de l’encre sur le papier. Le code garde ses couleurs, le Markdown sa mise en page, un schéma ses traits nets.
+
+<p align="center">
+  <img src="docs/images/print.webp" alt="Des pages imprimées : un fichier Word, du code, du Markdown et un schéma" width="100%">
+</p>
+
+<details>
+<summary>Tous les détails</summary>
+
+`Ctrl+P` ou **Fichier > Imprimer** ouvre la fenêtre de Windows, avec l'imprimante, les pages et les copies. « Microsoft Print to PDF » fait un fichier PDF. Les pages partent en arrière-plan : continuez à écrire, ou annulez dans la barre d'état.
+
+- **Texte et code** : les longues lignes sont coupées, avec le nom du fichier et le numéro de page en bas.
+- **Markdown** : l'aperçu quand vous le voyez, sinon le texte.
+- **Word et PDF** : leurs propres pages. Celles d'un PDF sont imprimées en images de 300 points par pouce. Un PDF dont l'auteur interdit l'impression n'est pas imprimé.
+- **draw.io, SVG et images** : une feuille chacun, couchée quand c'est mieux. D'un GIF, l'image que vous voyez.
+- **JSON** : son texte, pas son tableau. Les fichiers montrés en octets ne s'impriment pas.
+
+Sous Windows seulement pour l'instant.
 
 </details>
 
@@ -314,6 +358,7 @@ LUCID-TEXT peut aussi être un module du gestionnaire de fichiers [rustyfiles](h
 |---|---|
 | `Ctrl+N`, `Ctrl+O` | Nouvel onglet, ouvrir |
 | `Ctrl+S`, `Ctrl+Maj+S` | Enregistrer, enregistrer sous |
+| `Ctrl+P` | Imprimer |
 | `Ctrl+W`, `Ctrl+Maj+T` | Fermer l'onglet, rouvrir l'onglet fermé |
 | `Ctrl+Tab`, `Ctrl+Maj+Tab` | Onglet suivant, précédent |
 | `Ctrl+Maj+M` | Texte, côte à côte, aperçu (un tableau pour du JSON, un dessin pour draw.io et SVG) |

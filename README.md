@@ -122,7 +122,7 @@ Real pages, a table of contents to click, links, copy. No office suite to wait f
 
 A `.docx` or a `.pdf` file opens with its pages one below the other, to be read. The headings are at the side: click one to go there. Links work too, also those of a table of contents on the page.
 
-The pages have the dark colours of the program, and the moon at the top turns them into white sheets of paper, as the file has them. The wheel scrolls, `Ctrl` and the wheel zooms, `Home` and `End` go to the first and the last page. Select a text with the mouse and copy it with `Ctrl+C`. In a PDF, `Ctrl+F` searches, `Alt+Left` goes back after a link, and a password is asked for when the file needs one.
+The pages have the dark colours of the program, and the moon at the top turns them into white sheets of paper, as the file has them. The wheel scrolls, `Ctrl` and the wheel zooms, `Home` and `End` go to the first and the last page. Select a text with the mouse and copy it with `Ctrl+C`. `Ctrl+F` searches. In a PDF, `Alt+Left` goes back after a link, and a password is asked for when the file needs one.
 
 </details>
 
@@ -180,6 +180,50 @@ PNG, JPEG, GIF, BMP, WebP and ICO files open as pictures, an icon with each of i
 A GIF that moves plays, as often as its file says. `Space` or the button at the top stops it and lets it go on.
 
 A picture is only read, and `Ctrl+Shift+M` shows its bytes.
+
+</details>
+
+### Search
+
+**`Ctrl+F`, wherever there are words.**
+
+Code, Markdown, Word, PDF, a JSON table, every page of a draw.io file: the same small card, and nothing moves under it.
+
+<p align="center">
+  <img src="docs/images/search.webp" alt="The search card over a Word file, with the matches lit" width="100%">
+</p>
+
+<details>
+<summary>All the details</summary>
+
+The selected word is already in the field. `Enter` and `Shift+Enter`, or `F3` and `Shift+F3`, go to the next and the previous match, and `Esc` closes. Three buttons: match case, whole word, regular expression. In a text, `Ctrl+H` adds the replacing.
+
+Pictures and files shown as bytes have no search.
+
+</details>
+
+### Printing
+
+**`Ctrl+P`, always on white.**
+
+Dark on the screen, ink on the paper. Code keeps its colours, Markdown its layout, a diagram its sharp lines.
+
+<p align="center">
+  <img src="docs/images/print.webp" alt="Printed pages: a Word file, code, Markdown and a diagram" width="100%">
+</p>
+
+<details>
+<summary>All the details</summary>
+
+`Ctrl+P` or **File > Print** opens the window of Windows, with the printer, the pages and the copies. "Microsoft Print to PDF" makes a PDF file. The pages are sent in the background: go on writing, or stop it in the status bar.
+
+- **Text and code**: long lines are broken, with the name of the file and the page number below.
+- **Markdown**: the preview when you see it, else the text.
+- **Word and PDF**: their own pages. Those of a PDF are printed as pictures with 300 dots to an inch. A PDF whose author forbids printing is not printed.
+- **draw.io, SVG and pictures**: one page each, on a sheet that lies when that fits better. Of a GIF, the picture you see.
+- **JSON**: its text, not its table. Files shown as bytes are not printed.
+
+Windows only for now.
 
 </details>
 
@@ -317,6 +361,7 @@ LUCID-TEXT can also be an add-on of the file manager [rustyfiles](https://github
 | `Ctrl+N` | New tab |
 | `Ctrl+O` | Open |
 | `Ctrl+S`, `Ctrl+Shift+S` | Save, save as |
+| `Ctrl+P` | Print |
 | `Ctrl+W` | Close the tab |
 | `Ctrl+Shift+T` | Open the closed tab again |
 | `Ctrl+Tab`, `Ctrl+Shift+Tab` | Next tab, previous tab |
@@ -330,7 +375,7 @@ LUCID-TEXT can also be an add-on of the file manager [rustyfiles](https://github
 | Text | |
 |---|---|
 | `Ctrl+F`, `F3`, `Shift+F3` | Find, next, previous |
-| `Ctrl+H` | Replace |
+| `Ctrl+H` | Replace, in a text |
 | `Ctrl+G` | Go to a line |
 | `Ctrl+D` | Select the word, then the next same one, with a caret in each |
 | `Ctrl`+click | One more caret |

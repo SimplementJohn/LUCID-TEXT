@@ -420,6 +420,7 @@ impl Render for Editor {
             return div().w_full().h(height).flex().flex_col().child(text);
         }
         let whole = div()
+            .relative()
             .size_full()
             .flex()
             .flex_col()

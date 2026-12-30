@@ -15,6 +15,7 @@ use crate::contents::LightEvent;
 use crate::film::{self, Film, Next};
 use crate::pdf::{PdfView, is_pdf};
 use crate::pictures::{self, Loaded};
+use crate::print::{self, PicturePages, Printable};
 use crate::route::Rect;
 use crate::stage::{Fit, Stage, button};
 use crate::view::PreviewEvent;
@@ -164,6 +165,43 @@ impl PagesView {
         if let Some(pdf) = &self.pdf {
             pdf.update(cx, |pdf, cx| pdf.set_light(light, cx));
         }
+    }
+
+    /// Of a film: the picture that is seen. Of an icon: the largest one.
+    pub fn print(&self, cx: &App) -> Printable {
+        if let Some(pdf) = &self.pdf {
+            return pdf.read(cx).print();
+        }
+        let book = self.book.clone().ok_or_else(print::nothing)?;
+        let size = |page: &Page| page.place.w * page.place.h;
+        let largest = book.pages.iter().enumerate();
+        let largest = largest.max_by(|(_, a), (_, b)| size(a).total_cmp(&size(b)));
+        let (index, page) = largest.ok_or_else(print::nothing)?;
+        let (width, height, now) = (page.place.w, page.place.h, self.now.clone());
+        let is_drawing = matches!(book.source, Source::Svg(_));
+        let draw = move |dots: f32| match &book.source {
+            Source::Pixels(pictures) => now.clone().or_else(|| pictures.get(index).cloned()),
+            Source::Svg(_) => draw(&book, index, dots / width),
+        };
+        Ok(Box::new(PicturePages {
+            width,
+            height,
+            is_drawing,
+            draw: Box::new(draw),
+            paper: None,
+        }))
+    }
+
+    pub fn find_outcome(&self, cx: &App) -> Option<ui_kit::find::Outcome> {
+        self.pdf.as_ref()?.read(cx).find_outcome(cx)
+    }
+
+    /// `false`: a picture has no words.
+    pub fn show_find(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if let Some(pdf) = &self.pdf {
+            pdf.update(cx, |pdf, cx| pdf.open_finder(window, cx));
+        }
+        self.pdf.is_some()
     }
 
     /// The bytes of a file that [`is_picture`].
