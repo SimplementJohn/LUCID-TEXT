@@ -708,7 +708,8 @@ fn no_name_of_a_file_comes_after_the_button(cx: &mut TestAppContext) {
 fn who_writes_without_a_pause_is_kept_too(cx: &mut TestAppContext) {
     let folder = tempfile::tempdir().unwrap();
     let mut bench = start(folder, &[], cx);
-    for _ in 0..20 {
+    // Longer than the longest pause between two writes, which a slow disk brings.
+    for _ in 0..60 {
         bench.write("x");
         bench.cx.executor().advance_clock(std::time::Duration::from_millis(300));
         bench.cx.run_until_parked();
