@@ -15,6 +15,10 @@ Où en est LUCID-TEXT, jour par jour. Le plus récent en premier. Les règles de
   7. [ ] Faire relire les traductions par des personnes dont c'est la langue
 - **À savoir** : même base que RUSTY-RDC pour le dépôt, les mises à jour et l'installation. La clé de RUSTY-RDC ne sert jamais ici.
 
+## 2026-12-31
+
+- Boutique de rustyfiles : le mainteneur a relu le code de la demande n° 7910 (réseau, système, mises à jour) et n'a rien trouvé de nocif. Il demandait le lien VirusTotal du zip ARM64, oublié : 0 sur 65, ajouté à la demande. Sa décision est attendue. Toujours pas essayé : un PC ARM.
+
 ## 2026-12-30
 
 - Boutique de rustyfiles : la demande n° 7910 propose maintenant la 0.18.0 au lieu de la 0.15.0, avec « .drawio, .pdf and .docx viewer » en haut de la fiche. Leurs tests automatiques sont verts, la relecture est attendue. VirusTotal, zip x64 : 0 sur 68.
