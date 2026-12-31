@@ -15,8 +15,14 @@ Où en est LUCID-TEXT, jour par jour. Le plus récent en premier. Les règles de
   7. [ ] Faire relire les traductions par des personnes dont c'est la langue
 - **À savoir** : même base que RUSTY-RDC pour le dépôt, les mises à jour et l'installation. La clé de RUSTY-RDC ne sert jamais ici.
 
+## 2026-12-31
+
+- Boutique de rustyfiles : le mainteneur a relu le code de la demande n° 7910 (réseau, système, mises à jour) et n'a rien trouvé de nocif. Il demandait le lien VirusTotal du zip ARM64, oublié : 0 sur 65, ajouté à la demande. Sa décision est attendue. Toujours pas essayé : un PC ARM.
+
 ## 2026-12-30
 
+- Boutique de rustyfiles : la demande n° 7910 propose maintenant la 0.18.0 au lieu de la 0.15.0, avec « .drawio, .pdf and .docx viewer » en haut de la fiche. Leurs tests automatiques sont verts, la relecture est attendue. VirusTotal, zip x64 : 0 sur 68.
+- Zip publié de la 0.18.0 essayé dans une copie à part de rustyfiles 1.3.5 : mise à jour depuis la 0.15.0 pendant qu'elle tourne, ouvrir deux fois, thèmes clair et noir en marche, retrait avec un texte jamais enregistré, installation neuve. Bon. Pas essayé ainsi : HyperGlass, le zip ARM64.
 - Version 0.18.0 : un clic molette à côté des onglets en ouvre un. `Ctrl+Maj+↑` et `Ctrl+Maj+↓` sélectionnent, comme ailleurs ; déplacer une ligne passe à `Alt+↑` et `Alt+↓`.
 - Version 0.18.0 : page des paramètres redessinée, avec les thèmes en petites fenêtres, une explication sous les réglages et des icônes. La recherche trouve aussi par les choix (« mica »), sans les accents, range les résultats par page et marque les mots. Cinq textes de plus dans les 33 langues, traduits par IA.
 - Version 0.18.0, essayé dans une vraie fenêtre, avec de vraies touches : la sélection et le déplacement de lignes, le clic molette à côté d'un onglet et dessus, la recherche « mica ». Démarrage : meilleur temps de 0,61 s, comme la 0.17.0, sur un ordinateur occupé.
